@@ -169,6 +169,16 @@ def build_workspace():
     if VENV and not os.path.exists(p(".venv")):
         os.symlink(os.path.abspath(VENV), p(".venv"))
     open(p(".env"), "w").write("SUPAGEN_API_KEY=offline-test-not-a-key\nSUPAGEN_WORKSPACE_ID=offline-test\n")
+    # Supagen set up just in time: generate.sh checks the template is recorded, so the
+    # workspace records every character template as created and active (offline).
+    shutil.copy(os.path.join(TEMPLATE, "scripts", "supagen.py"), p("scripts", "supagen.py"))
+    tpl = {t["slug"]: {"version": next((v["name"] for v in t["versions"] if v.get("activate")),
+                                       t["versions"][0]["name"]), "active": True, "ts": "fixture",
+                       "source": "fixture"}
+           for t in rj(os.path.join(TEMPLATE, "scripts", "character", "templates.json"))["templates"]}
+    wj(p("pipeline", "state", "pipeline.json"), {"version": 1, "projects": {}, "setup": {"status": "done"},
+                                                 "supagen": {"status": "done", "intent": "plan:fixture",
+                                                             "ts": "fixture", "templates": tpl}})
     # The handle's world: two sets, two generated cats and one real cat.
     for f in ("references/face.png", "references/sets/kitchen.png", "references/sets/hallway.png",
               "references/subject-pip.png", "references/subject-biscuit.png"):
