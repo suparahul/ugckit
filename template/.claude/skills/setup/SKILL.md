@@ -45,8 +45,7 @@ Checked and unchanged, so nothing to do: `research/<project>/<app>/…` (the led
 `NETWORK.md`, `TEARDOWN.md`, the handle folders), `research/<project>/searches/`,
 `research/<project>/NOTES.md`, `pipeline/` (every stage folder, `state/pipeline.json`,
 `feedback.jsonl`), `.env` and `.mcp.json`. New folders the installer made:
-`brain/` (read-only), `apps/README.md`, `.agents/skills`. Retired skills it removed:
-`discover`, `triage`.
+`brain/` (read-only), `apps/README.md`, `.agents/skills`.
 
 Do it for every `research/<project>/PRODUCT.md` whose `apps/<slug>/APP.md` does not
 exist yet. The old file stays where it is; nothing under `research/`, `pipeline/` or

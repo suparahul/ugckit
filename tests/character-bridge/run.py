@@ -169,6 +169,16 @@ def build_workspace():
     if VENV and not os.path.exists(p(".venv")):
         os.symlink(os.path.abspath(VENV), p(".venv"))
     open(p(".env"), "w").write("SUPAGEN_API_KEY=offline-test-not-a-key\nSUPAGEN_WORKSPACE_ID=offline-test\n")
+    # Supagen set up just in time: generate.sh checks the template is recorded, so the
+    # workspace records every character template as created and active (offline).
+    shutil.copy(os.path.join(TEMPLATE, "scripts", "supagen.py"), p("scripts", "supagen.py"))
+    tpl = {t["slug"]: {"version": next((v["name"] for v in t["versions"] if v.get("activate")),
+                                       t["versions"][0]["name"]), "active": True, "ts": "fixture",
+                       "source": "fixture"}
+           for t in rj(os.path.join(TEMPLATE, "scripts", "character", "templates.json"))["templates"]}
+    wj(p("pipeline", "state", "pipeline.json"), {"version": 1, "projects": {}, "setup": {"status": "done"},
+                                                 "supagen": {"status": "done", "intent": "plan:fixture",
+                                                             "ts": "fixture", "templates": tpl}})
     # The handle's world: two sets, two generated cats and one real cat.
     for f in ("references/face.png", "references/sets/kitchen.png", "references/sets/hallway.png",
               "references/subject-pip.png", "references/subject-biscuit.png"):
@@ -773,9 +783,9 @@ def motion_copy(assemble_on):
     mutate(v_, "a motion keyframe not made from the clip's first frame",
            video_fn=lambda v: wj(shp, {**sh, "keyframe_references": sh["keyframe_references"][:1]}),
            contains="the clip's first frame")
-    mutate(v_, "the retired edit route",
+    mutate(v_, "a motion-copy route that does not exist",
            video_fn=lambda v: wj(shp, {**sh, "motion_copy": {**sh["motion_copy"], "route": "edit"}}),
-           contains="is retired")
+           contains="motion_copy.route 'edit'")
     mutate(v_, "a motion-copy length that is not the clip's",
            video_fn=lambda v: wj(shp, {**sh, "video": {**sh["video"], "trim_to_seconds": 3}}),
            contains="its clip's 2.9 s")
@@ -897,7 +907,7 @@ def request_shape(v_, sd, sh, shp, clip_rel):
         expect(f"{v_}: generate.sh refuses {label}", gen, ok=False, contains=why,
                env={"ALLOW_REFS": "1", "REQUEST_ONLY": "1"})
     wj(shp, {**sh, "motion_copy": {**sh["motion_copy"], "route": "edit"}})
-    expect(f"{v_}: generate.sh refuses the retired edit route", gen, ok=False, contains="is retired",
+    expect(f"{v_}: generate.sh refuses a motion-copy route that does not exist", gen, ok=False, contains="motion_copy.route 'edit'",
            env={"ALLOW_REFS": "1", "REQUEST_ONLY": "1"})
     two = {**sh, "video": {**sh["video"], "references": sh["video"]["references"] + [
         {"file": "references/face.png", "kind": "hero", "role": "a second picture"}]}}
@@ -905,7 +915,7 @@ def request_shape(v_, sd, sh, shp, clip_rel):
     expect(f"{v_}: shots.py validate refuses two pictures on the motion route (Kling takes one)",
            [PY, f"{SC}/shots.py", "validate", v_], ok=False, contains="at most 1")
     wj(shp, sh)
-    for m in ("wan-2-7-edit-video", "kling-v3-0-pro-motion-control"):
+    for m in ("kling-v3-0-pro-motion-control", "wan-2-2-animate-replace"):
         expect(f"{v_}: state.py refuses {m} as the segment model",
                [PY, f"{SC}/state.py", "model", "set", m, "5"], ok=False, contains="never as the segment model")
 

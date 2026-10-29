@@ -83,8 +83,7 @@ notification. Do not poll with sleep.
     picture of the character's face; no text part. $0.005 a source frame: 89 frames is
     $0.45. Use it only when the user names it after a failed motion take.
   - `animate` (Wan 2.2 Animate move: it timed out on Supagen) and `guided` (MiniMax H3
-    reference-to-video, untested) are fallbacks. `edit` (Wan 2.7 Edit Video) is retired and
-    refused: it kept the reference person's face.
+    reference-to-video, untested) are fallbacks.
   The route's template must exist in Supagen: `scripts/supagen.py check <video>` names it
   when it is missing, and the `supagen-setup` skill creates it from
   `scripts/character/templates.json` with its version and activates that version (free; no

@@ -563,8 +563,6 @@ def cmd_validate(video):
                 bad(f"{name}: trim_to_seconds {trim!r}; a motion-copy reaction is its clip's {want:g} s")
             total += want
             route, rt, fr_lim = motion_route(shot)
-            if rt and rt.get("retired"):
-                bad(f"{name}: motion_copy.route {route!r} is retired: {rt['retired']}")
             if rt and rt.get("first_frame") == "keyframe":
                 fr_frame = f"segments/{name}/source/first-frame.png"
             if rt and rt["length"] == "exact" and dur is not None:

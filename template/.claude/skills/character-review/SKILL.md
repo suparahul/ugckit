@@ -83,8 +83,7 @@ it.** The checklist (the user sees the same list):
   measured. PASS needs a median similarity to the character of 0.363 or more and the face
   closer to the character than to the clip's person in 75% of those frames. NO FACE (no
   frame shows a face) measures nothing: your eye check decides alone. Recommend a reject on
-  a FAIL, whatever the face looks like at a glance: the retired edit route scored 0.18 to
-  the character and 0.90 to the reference. The decision is the user's. The face models (about 39 MB) are fetched once into
+  a FAIL, whatever the face looks like at a glance. The decision is the user's. The face models (about 39 MB) are fetched once into
   `scripts/character/face-models/` and checked by sha256. `qc.py` prints the same gate, and
   `review.py` runs it again. An approval over a FAIL (or a gate that could not run) is the
   user's (2026-10-21): it warns and records the gate, its result and their words in

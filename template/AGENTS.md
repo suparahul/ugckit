@@ -524,7 +524,7 @@ its scripts are in `scripts/character/`, its Supagen template is `ugc-character`
   by its checksum; the video is the original clip, padded to 3.0 s and trimmed back at
   assembly. **`replace`, the backup**: Wan 2.2 Animate replace on Supagen, the original
   clip and one face picture. `animate` (Wan 2.2 Animate move) and `guided` (MiniMax H3)
-  are fallbacks; `edit` (Wan 2.7 Edit Video) is retired. Every take passes the identity
+  are fallbacks. Every take passes the identity
   gate (`identity.py`: it measures the frames that show a face; a visible face is not
   needed) before gate B approves it; a FAIL is a warning the user may approve over, recorded
   with their words. `capabilities.json` `bridge.motion_copy` is true. The written route (the

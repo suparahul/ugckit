@@ -126,9 +126,8 @@ Mark the cut points on the frozen script first, then give each segment its lines
 
   `animate` (Wan 2.2 Animate move: the keyframe as on the motion route, no prompt) timed
   out on Supagen; `guided` (MiniMax H3 reference-to-video, a new clip guided by the masked
-  clip, `duration_seconds` 5, trimmed to the clip) is untested. `edit` (Wan 2.7 Edit Video)
-  is **retired**: it kept the reference person's face in every frame, and `shots.py
-  validate` and `generate.sh` refuse it.
+  clip, `duration_seconds` 5, trimmed to the clip) is untested. A route that is not in
+  `models.json` `motion_copy.routes` is refused by `shots.py validate` and `generate.sh`.
 
   **The written route** (`generation_input` `written`) only when the user names it, after a
   failed motion take or up front (2026-10-21), with their words in the plan's
@@ -175,7 +174,7 @@ Mark the cut points on the frozen script first, then give each segment its lines
   sets its end). The cut of the first clip is fixed when its frame is taken: set its
   `trim` or `trim_to_seconds` before gate B; a talking clip that is continued is not
   trimmed by word times at its end. A model with no continuity input
-  (`models.json` `continuity.input` none, Wan 2.7 Edit Video) cannot continue a clip.
+  (`models.json` `continuity.input` none) cannot continue a clip.
   Before gate A `validate` notes the frame as pending; after it, `validate` and
   `generate.sh` refuse a continuing shot whose previous clip has no approved last frame.
 - **The references, at most four pictures on the default model**, in this order: the

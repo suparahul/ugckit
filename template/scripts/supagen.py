@@ -146,8 +146,9 @@ def need_video(video):
 
     def route_tpl(route, why):
         rt = routes.get(route) or {}
-        if rt.get("retired"):
-            sys.exit(f"{why}: motion-copy route {route!r} is retired -- choose another in character-shots")
+        if not rt:
+            sys.exit(f"{why}: motion-copy route {route!r} is not in models.json motion_copy.routes "
+                     "-- choose another in character-shots")
         if rt.get("provider") == "fal":
             return                                  # fal.ai, not Supagen
         if rt.get("template"):

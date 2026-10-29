@@ -33,8 +33,6 @@
 #            clip's pose and expression. No prompt. After the download, identity.py runs.
 #   guided   MiniMax H3 reference-to-video on Supagen, the clip as a video reference and the
 #            character's face (untested).
-#   edit     Wan 2.7 Edit Video: retired (2026-10-04, the output kept the reference's face);
-#            refused.
 # A live motion-copy run is refused while capabilities.json bridge.motion_copy is false;
 # REQUEST_ONLY=1 writes the request it would send, with placeholder files, and spends nothing.
 #
@@ -183,8 +181,9 @@ if fr_mode:
         sys.exit(f"FATAL: {seg}: text is left on the reference clip ({rj['text_left']}): mask it before generation")
     kinds = [OLD_KIND.get(r.get("kind"), r.get("kind")) for r in json.load(open(refs)).get("references") or []]
     rt0 = (mspec.get("routes") or {}).get(fx.get("route")) or {}
-    if rt0.get("retired"):
-        sys.exit(f"FATAL: {seg}: motion_copy.route {fx.get('route')!r} is retired: {rt0['retired']} Nothing was spent.")
+    if not rt0:
+        sys.exit(f"FATAL: {seg}: motion_copy.route {fx.get('route')!r}; it is one of "
+                 f"{', '.join(sorted(mspec.get('routes') or {}))} (models.json motion_copy.routes). Nothing was spent.")
     if rt0.get("clip") == "original" and not rj.get("original"):
         sys.exit(f"FATAL: {seg}: reference.mp4 is the masked copy; the {fx.get('route')} route takes the original "
                  "clip -- run shots.py reference again")

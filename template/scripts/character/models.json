@@ -33,30 +33,6 @@
         "what": "As the H3 Max entry: references only, no first_frame field in the catalog (2026-10-14; its route lists 1 to 5 references in all, its constraints 9 pictures). The last frame is the first image part. Not measured. The catalog also lists supports_video_extension; the kit does not use it."
       }
     },
-    "wan-2-7-edit-video": {
-      "modes": [
-        "motion_copy_edit"
-      ],
-      "price_per_s": 0.1,
-      "max_resolution": "720p",
-      "max_reference_images": 1,
-      "source_video": {
-        "min_s": 2,
-        "max_s": 10,
-        "max_bytes": 104857600,
-        "formats": [
-          "mp4",
-          "mov"
-        ]
-      },
-      "output_length": "the source video's length (no duration setting)",
-      "retired": "2026-10-04: one paid run kept the reference person's face in every frame (see motion_copy.routes.edit)",
-      "continuity": {
-        "input": "none",
-        "status": "NOT SUPPORTED",
-        "what": "Every frame comes from the source video (the motion-copy clip); its one picture is the face. A motion-copy segment neither continues nor is continued."
-      }
-    },
     "wan-2-2-animate-move": {
       "provider": "supagen",
       "endpoint": "fal-ai/wan/v2.2-14b/animate/move",
@@ -179,7 +155,7 @@
   },
   "motion_copy": {
     "_comment": "Every X segment (a reaction hook) with a reference runs by motion copy (founder, 2026-10-19; named face_replace before then, and the scripts still read that name): the reference clip and the character's approved picture go to a model with the clip as a video input. The shot names its route (shots/<nn>-x.json motion_copy.route); a shot that names none takes default_route. generate.sh takes the model and the template from the route, not from state.json, and checks that the model lists the route's mode. The founder's paid tests (2026-10-04 to 2026-10-14, in a user workspace) are in decision and tests; the failures are in docs/character-model-known.md.",
-    "status": "LIVE (capabilities.json bridge.motion_copy true since 2026-10-14). Final decision: the motion route (Kling 3.0 Pro Motion Control on Supagen, template ugc-character-face-kling-motion) is the default. The replace route (Wan 2.2 Animate replace) is the backup. animate (Wan 2.2 Animate move) timed out on Supagen and stays a fallback; guided is untested; edit is retired. Every take is measured by identity.py over the frames of the clip's range that show a face; gate B refuses a FAIL, and with no face to measure (NO FACE) the eye check decides.",
+    "status": "LIVE (capabilities.json bridge.motion_copy true since 2026-10-14). Final decision: the motion route (Kling 3.0 Pro Motion Control on Supagen, template ugc-character-face-kling-motion) is the default. The replace route (Wan 2.2 Animate replace) is the backup. animate (Wan 2.2 Animate move) timed out on Supagen and stays a fallback; guided is untested. Every take is measured by identity.py over the frames of the clip's range that show a face; gate B refuses a FAIL, and with no face to measure (NO FACE) the eye check decides.",
     "routes": {
       "motion": {
         "model": "kling-v3-0-pro-motion-control",
@@ -223,25 +199,15 @@
         "duration_s": 5,
         "what": "UNTESTED FALLBACK. MiniMax H3 reference-to-video (minimax/h3/reference-to-video): the masked clip is a video reference and the character's face an image reference. It makes a new clip guided by the reference, so it does not keep the exact frames and timing: duration_seconds is the template's length (5 s, at least the clip's), trim_to_seconds the clip's length; gate B needs the file at least the clip's length, trims it at assembly, and adds the check that the reaction follows the clip (follows_reference).",
         "limits": "Video reference 2 to 15 s; 1 to 5 references in all (pictures, video, audio). Output 5 to 15 whole seconds, 768p. $0.06 a second at 768p: a 5 s run is $0.30. A clip longer than 5 s needs a template version at that length."
-      },
-      "edit": {
-        "model": "wan-2-7-edit-video",
-        "mode": "motion_copy_edit",
-        "template": "ugc-character-face-replace",
-        "length": "exact",
-        "what": "RETIRED. Wan 2.7 Edit Video (fal-ai/wan/v2.7/edit-video): the masked clip as the source video and the character's face as its one reference image.",
-        "limits": "Source video 2 to 10 s, mp4 or mov, at most 100 MB. One reference image. 720p or 1080p, 9:16. $0.10 a second at 720p ($0.15 at 1080p), billed on the output seconds: a 2.9 s clip is about $0.29 (generate.sh quotes whole seconds: $0.30).",
-        "retired": "2026-10-04, the founder's paid test: the output kept the reference person's face, hair and every pixel (identity.py: similarity 0.90 to the reference, 0.18 to the character). Wan 2.7 Edit Video is an instruction editor; its reference image guides an edit, it does not replace a person. generate.sh refuses this route."
       }
     },
     "request": "motion, replace, animate: Supagen templates (ugc-character-face-kling-motion, ugc-character-face-animate-replace, ugc-character-face-animate-move), messages-only: the original clip as a video part, then the picture as an image part; the motion route adds its prompt.txt as a text part first. Poll mode. guided: the Supagen template, the clip as a video part before the pictures.",
-    "not_offered": "Supagen's catalog (read 2026-10-06) now has wan-2-2-animate-replace (3a8c53c7-f83e-4d22-97a0-79d31e5243fe), wan-2-2-animate-move (f498eca0-1ae6-47be-8ace-0be74346e987), kling-v3-0-pro-motion-control ($0.168/s output) and kling-v3-0-std-motion-control ($0.126/s output). The replace route uses the first. Instruction editors with a source video and a face picture (kling-o3-pro-edit-video, kling-video-o1-edit-video, happyhorse-1-0-edit-video) are like the retired edit route.",
+    "not_offered": "Supagen's catalog (read 2026-10-06) now has wan-2-2-animate-replace (3a8c53c7-f83e-4d22-97a0-79d31e5243fe), wan-2-2-animate-move (f498eca0-1ae6-47be-8ace-0be74346e987), kling-v3-0-pro-motion-control ($0.168/s output) and kling-v3-0-std-motion-control ($0.126/s output). The replace route uses the first. Instruction editors with a source video and a face picture (kling-o3-pro-edit-video, kling-video-o1-edit-video, happyhorse-1-0-edit-video) keep the source video's person: not offered.",
     "fallback": "generation_input written (only the user names it, after a failed motion take; written_reason holds the user's words): the written expression beats, generated by the default model from the keyframe and the character's references. The old name none is read the same way.",
     "default_route": "motion",
     "next_improvement": "Kling motion control takes elements: one facial element (frontal_image_url + 1 to 3 reference_image_urls), with character_orientation video. Send the character's front anchor (and the three-quarter anchors) as that element once Supagen passes the field through; it is the main lever on the face score.",
     "tests": {
       "_comment": "The founder's paid tests, one reference reaction of 2.95 s (89 frames at 30 fps), identity.py: median similarity to the character / to the reference person / share of frames closer to the character (PASS needs 0.363 and 75%).",
-      "edit (Wan 2.7 Edit Video, 2026-10-04)": "kept the reference person's face, hair and every pixel: 0.18 / 0.90. Retired.",
       "replace (Wan 2.2 Animate replace, 2026-10-06)": "0.347 / 0.404 / 38%. The burned-in text was gone; the hair and clothes came from the face picture, the face shape stayed partly the reference person's, and most of the room changed. Pose, hand, mouth and timing followed the clip. $0.45.",
       "animate (Wan 2.2 Animate move, 2026-10-07)": "no output: provider_timeout after 610 s on Supagen.",
       "motion (Kling 3.0 Pro Motion Control, 2026-10-07)": "0.392 / 0.368 / 62%. No on-screen text; the room, the clothes and the blanket of the approved first frame; the expressions, eyes, mouth, hand and head followed the clip in time; 2.93 s from a 3.0 s input. $0.49.",

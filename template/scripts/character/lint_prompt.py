@@ -75,7 +75,7 @@ APP_WORDS = [r"green screen", r"phone screen", r"\bthe app\b", r"app screen", r"
 COUNT_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five"}
 COPY_WORDS = [r"reference (video|clip|reaction)", r"\bcopy\b", r"\brecreate\b", r"\breplicate\b",
               r"\bmimic\b", r"same as the (video|clip)"]
-# Editing models (the retired edit route of motion copy): an instruction to keep the clip as it is wins over the edit.
+# Editing models (a motion-copy route that edits or follows the clip): an instruction to keep the clip as it is wins over the edit.
 EDIT_MAX_CHARS = 1500
 FILE_NAME = r"\b[\w-]+\.(mp4|mov|png|jpe?g|webp)\b"
 KEEP_AS_IS = [r"keep (its|the) frames", r"(follow|match)\w* (the )?(input video|clip|reference)[^.]{0,40}\bexactly",
@@ -345,9 +345,9 @@ def lint(video, seg):
         if ref.get("video_path"):
             names.append(os.path.basename(str(ref["video_path"])))
         if fr_mode:
-            # Editing models (2026-10-04: Wan 2.7 Edit Video kept the clip's face under a
-            # long prompt that said to keep its frames): the edit first, short, the inputs by
-            # their role, nothing that says to keep the clip as it is.
+            # Editing models (a long prompt that says to keep the clip's frames keeps the clip's
+            # face): the edit first, short, the inputs by their role, nothing that says to keep
+            # the clip as it is.
             check("short (an editing model)", len(text) <= EDIT_MAX_CHARS,
                   f"{len(text)} characters (limit {EDIT_MAX_CHARS} for a prompt with an input video)")
             head_ = " ".join(text[:300].lower().split())

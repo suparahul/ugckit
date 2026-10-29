@@ -1313,7 +1313,7 @@ def check_segment_against_beats(plan, it, bmap, lines, assets, narrators, subjec
 
 
 MASK_HOW = {"crop", "blur", "box"}
-FR_ROUTES = ("motion", "animate", "replace", "guided")   # models.json motion_copy.routes, without the retired ones
+FR_ROUTES = ("motion", "animate", "replace", "guided")   # models.json motion_copy.routes
 
 
 def motion_route_name(fx):
@@ -1326,7 +1326,6 @@ def motion_route_name(fx):
         return fx["route"]
     spec = json.load(open(os.path.join(ROOT, "scripts", "character", "models.json")))
     return motion_spec(spec).get("default_route")
-FR_RETIRED = ("edit",)
 
 
 def band_sentence(masks, medium="video"):
@@ -1362,10 +1361,7 @@ def check_motion_copy_shot(name, r, fx, out):
         out.bad(f"{name}: a motion-copy reaction names its clip: motion_copy {{ref_id, route, clip, range_s, masks}}")
         return
     route = motion_route_name(fx)
-    if route in FR_RETIRED:
-        out.bad(f"{name}: motion_copy.route {route!r} is retired (models.json motion_copy.routes."
-                f"{route}.retired); use motion")
-    elif route not in FR_ROUTES:
+    if route not in FR_ROUTES:
         out.bad(f"{name}: motion_copy.route {route!r}; it is motion (the default: Kling 3.0 Pro Motion Control, the "
                 "approved first frame moved by the original clip), animate (Wan 2.2 Animate move; fallback), replace "
                 "(Wan 2.2 Animate replace; fallback) or guided (MiniMax H3; untested)")
