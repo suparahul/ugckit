@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Stage 3: the verbatim layer (local faster-whisper). Runs offline, costs nothing.
-# Usage: scripts/transcribe.sh <name> [model]
+# The read of a reference, part 3: the verbatim layer (local faster-whisper). Offline, free.
+# Usage: scripts/reference/transcribe.sh <reading-dir> [model]
 #
 # Two passes:
 #   1. VAD on  — clean verbatim transcript, the clean read.
@@ -9,15 +9,14 @@
 #      prompt; numbers are not.
 set -euo pipefail
 
-[ $# -ge 1 ] || { echo "usage: $0 <name> [model]" >&2; exit 2; }
-NAME=$1
+[ $# -ge 1 ] || { echo "usage: $0 <reading-dir> [model]" >&2; exit 2; }
+VRB=$(cd "$1" && pwd)
 MODEL=${2:-base.en}
-PROJ="$(cd "$(dirname "$0")/.." && pwd)"
-VRB="$PROJ/pipeline/03-verbatim/$NAME"
+PROJ="$(cd "$(dirname "$0")/../.." && pwd)"
 WAV="$VRB/seg.wav"
 PY="$PROJ/.venv/bin/python3"
 
-[ -f "$WAV" ] || { echo "missing $WAV — run scripts/ingest.sh first" >&2; exit 1; }
+[ -f "$WAV" ] || { echo "missing $WAV — run scripts/reference/ingest.sh first" >&2; exit 1; }
 [ -x "$PY" ]  || { echo "missing venv — run: python3 -m venv .venv && .venv/bin/pip install faster-whisper" >&2; exit 1; }
 
 "$PY" - "$WAV" "$MODEL" "$VRB" <<'PY'

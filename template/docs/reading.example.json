@@ -1,0 +1,64 @@
+{
+  "_comment": "One reading of a reference video (the reference-read skill), apps/<slug>/niche/video/readings/<key>/reading.json. scripts/reference/read.sh writes the measurements beside it; the agent writes this file; scripts/reference/reading.py check checks it and writes reading.check.json, which the Atlas reads. video-plan takes it as the brief's source; the locked plan pins it as reference {key, reading, sha256, mode}. A clip that fits none of the eight recipes has fit local_candidate, with local_candidate filled and recipe_id its id.",
+  "reading_version": 1,
+  "key": "tiktok-7512345678",
+  "app": "<slug>",
+  "source": {
+    "origin": "research",
+    "platform": "tiktok",
+    "post_id": "7512345678",
+    "handle": "@y",
+    "url": "https://www.tiktok.com/@y/video/7512345678",
+    "post_dir": "research/<project>/<app>/y/7512345678",
+    "video": "research/<project>/<app>/y/7512345678/video.mp4",
+    "sha256": "<written by read.sh in source.json>",
+    "range_s": [0, 12.4],
+    "views": 88410
+  },
+  "measured": {
+    "duration_s": 12.4,
+    "fps": 30,
+    "resolution": "1080x1920",
+    "cuts": [
+      {"t": 2.1, "band": "hard", "kept": true},
+      {"t": 8.0, "band": "probable", "kept": true}
+    ],
+    "shots": [
+      {"id": "s1", "start_s": 0, "end_s": 2.1, "framing": "face", "camera": "static", "subject": "a woman on a sofa", "action": "looks at her phone, then at the camera, shocked"},
+      {"id": "s2", "start_s": 2.1, "end_s": 8.0, "framing": "phone_over_shoulder", "camera": "handheld", "subject": "the phone screen", "action": "scrolls the app's result"},
+      {"id": "s3", "start_s": 8.0, "end_s": 12.4, "framing": "face", "camera": "push_in", "subject": "the woman", "action": "says what changed"}
+    ],
+    "speech": {"wpm": 229, "articulation_wpm": 244, "silence_pct": 6, "longest_pause_s": 0.5},
+    "overlays": [
+      {"start_s": 0, "end_s": 2.1, "text": "and I'm JUST NOW finding this??", "position": "top"}
+    ]
+  },
+  "classification": {
+    "lane": "discovery",
+    "filming_format": "hook_to_demo",
+    "hook": {
+      "job_id": "discovery_regret",
+      "channel": "text_visual",
+      "fill": {"familiar_activity": "<the reference's words>", "elapsed_time": "<the reference's words: never a fill for our video>", "discovery": "<the reference's words>"},
+      "spoken_verbatim": null,
+      "overlay_verbatim": "and I'm JUST NOW finding this??"
+    },
+    "recipe_id": "discovery_demo",
+    "fit": "recipe",
+    "local_candidate": null,
+    "beats": [
+      {"role": "attention", "start_s": 0, "end_s": 2.1, "shot_ids": ["s1"], "words": null, "action": "a shocked face, the hook as text", "product_seen": false},
+      {"role": "use_reveal", "start_s": 2.1, "end_s": 8.0, "shot_ids": ["s2"], "words": "<verbatim>", "action": "the app's real result on the phone", "product_seen": true},
+      {"role": "result", "start_s": 8.0, "end_s": 12.4, "shot_ids": ["s3"], "words": "<verbatim>", "action": "she says what changed", "product_seen": false}
+    ],
+    "product": {"role": "story_solution", "timing": "middle"},
+    "conflicts": ["the report calls shot 3 static; the sheets show a slow push-in: the sheets win"]
+  },
+  "limits": {
+    "length_s": 12.4,
+    "pace": {"wpm": 229, "longest_pause_s": 0.5},
+    "cut_tolerance_s": 0.25,
+    "pace_tolerance": 0.15
+  },
+  "limitations": ["the caption was not read; the comments were not read"]
+}

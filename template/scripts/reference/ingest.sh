@@ -1,24 +1,25 @@
 #!/usr/bin/env bash
-# Stage 1: prep the reference file, then measure it objectively.
-# Usage: scripts/ingest.sh <input-video> <name> [start-seconds] [length-seconds]
-#   start defaults to 0, length defaults to 30 (trim before you analyse).
+# The read of a reference, part 1: trim the reference file, then measure it objectively.
+# Usage: scripts/reference/ingest.sh <input-video> <reading-dir> [start-seconds] [length-seconds]
+#   start defaults to 0, length defaults to 30 (trim before you analyse). Normally run by
+#   scripts/reference/read.sh, which picks the reading folder
+#   (apps/<slug>/niche/video/readings/<key>/).
 set -euo pipefail
 
 if [ $# -lt 2 ]; then
-  echo "usage: $0 <input-video> <name> [start-seconds] [length-seconds]" >&2
+  echo "usage: $0 <input-video> <reading-dir> [start-seconds] [length-seconds]" >&2
   exit 2
 fi
 
 IN=$1
-NAME=$2
+DIR=$2
+NAME=$(basename "$DIR")
 SS=${3:-0}
 LEN=${4:-30}
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)/pipeline"
-SRC="$ROOT/00-source/$NAME"
-OBJ="$ROOT/01-objective/$NAME"
-VRB="$ROOT/03-verbatim/$NAME"
-mkdir -p "$SRC" "$OBJ/sheets" "$VRB"
+# One folder holds the whole reading: the segment, the measurements, the audio.
+SRC="$DIR"; OBJ="$DIR"; VRB="$DIR"
+mkdir -p "$DIR/sheets"
 
 echo "== probe source =="
 ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate \
@@ -27,7 +28,7 @@ HAS_AUDIO=$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name
 echo "audio_codec=${HAS_AUDIO:-none}" | tee -a "$SRC/probe-source.txt"
 
 echo
-echo "== trim to the segment being recreated (ss=${SS}s len=${LEN}s) =="
+echo "== trim to the segment being read (ss=${SS}s len=${LEN}s) =="
 SEG="$SRC/seg.mp4"
 ffmpeg -y -loglevel error -ss "$SS" -t "$LEN" -i "$IN" \
   -c:v libx264 -crf 23 -preset fast -c:a aac -b:a 128k "$SEG"

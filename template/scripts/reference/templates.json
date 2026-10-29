@@ -1,0 +1,24 @@
+{
+  "_comment": "The read of a reference video (reference-read) in Supagen. The supagen-setup skill creates it, VIA MCP and just in time, when a recreation idea is first read (scripts/supagen.py need --reading). system_instructions_file is relative to this folder. Resolve model_slug -> model_id with list_models at that time; the id hints may go stale.",
+  "templates": [
+    {
+      "slug": "video-watching-layer",
+      "name": "video-watching-layer",
+      "output_type": "text",
+      "required": true,
+      "description": "The watching layer of reference-read. Takes the trimmed reference (seg.mp4 of a reading folder) and returns the six-section scene report: verbatim transcript, delivery, shot list, physical details, audio, on-screen text. A second opinion: the measured cuts and Whisper win.",
+      "versions": [
+        {
+          "name": "v1-gemini-3-8-flash",
+          "activate": true,
+          "model_slug": "gemini-3-8-flash",
+          "model_id_hint": "96ae6edd-49a6-4734-8b8f-a01f1b24993c",
+          "_model_note": "Measured against Gemini 3.1 Pro Preview on byte-identical instructions: 5x cheaper, faster, more detailed, and it does not misreport burned-in captions as speech -- 3.1 Pro did, consistently. Do not downgrade.",
+          "temperature": 0.2,
+          "max_tokens": 32768,
+          "system_instructions_file": "prompts/watching-layer.txt"
+        }
+      ]
+    }
+  ]
+}

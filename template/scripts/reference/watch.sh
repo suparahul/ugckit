@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
-# Stage 2: the watching layer.
-# Supagen template `video-watching-layer`. Model is whatever version is active there.
-# Usage: scripts/watch.sh <name>
+# The read of a reference, part 2: the watching layer, a second opinion.
+# Supagen template `video-watching-layer` (scripts/reference/templates.json). Model is
+# whatever version is active there. About a cent a run.
+# Usage: scripts/reference/watch.sh <reading-dir>
 #
 # Goes over REST, not MCP: the MCP client aborts tool calls at 60s.
 set -euo pipefail
 
-[ $# -ge 1 ] || { echo "usage: $0 <name>" >&2; exit 2; }
-NAME=$1
-PROJ="$(cd "$(dirname "$0")/.." && pwd)"
-SEG="$PROJ/pipeline/00-source/$NAME/seg.mp4"
-MAN="$PROJ/pipeline/01-objective/$NAME/manifest.json"
-OUT="$PROJ/pipeline/02-watching/$NAME"
+[ $# -ge 1 ] || { echo "usage: $0 <reading-dir>" >&2; exit 2; }
+DIR=$(cd "$1" && pwd)
+PROJ="$(cd "$(dirname "$0")/../.." && pwd)"
+SEG="$DIR/seg.mp4"
+MAN="$DIR/manifest.json"
+OUT="$DIR/watch"          # the request and the response; the report is $DIR/analysis.md
 mkdir -p "$OUT"
 
-[ -f "$SEG" ] || { echo "missing $SEG — run scripts/ingest.sh first" >&2; exit 1; }
+[ -f "$SEG" ] || { echo "missing $SEG — run scripts/reference/read.sh first" >&2; exit 1; }
 set -a; . "$PROJ/.env"; set +a
 [ -n "${SUPAGEN_API_KEY:-}" ] || { echo "SUPAGEN_API_KEY not set in .env -- run the supagen-setup skill" >&2; exit 1; }
 [ -n "${SUPAGEN_WORKSPACE_ID:-}" ] || { echo "SUPAGEN_WORKSPACE_ID not set in .env -- run the supagen-setup skill" >&2; exit 1; }
@@ -59,7 +60,7 @@ CODE=$(/usr/bin/curl -s -m 900 -X POST "https://supagen.dev/api/v1/invoke" \
   -H "Authorization: Bearer $SUPAGEN_API_KEY" -H "Content-Type: application/json" \
   --data-binary @"$REQ" -o "$RESP" -w "%{http_code}")
 
-python3 - "$RESP" "$OUT/analysis.md" "$CODE" <<'PY'
+python3 - "$RESP" "$DIR/analysis.md" "$CODE" <<'PY'
 import json, sys
 resp, out, code = sys.argv[1], sys.argv[2], sys.argv[3]
 d = json.load(open(resp))
