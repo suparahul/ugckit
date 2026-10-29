@@ -60,7 +60,7 @@ The Organic Factory UI reads this file by these exact conventions:
     | 1 | 09-16 | maya | AM | … | tip list, 7 slides | Pawly slide 3 | `@x`, 1,201,654, https://www.tiktok.com/@x/photo/… | #a #b #c #d #e | slideshow |
     | 2 | 09-17 | maya | PM | the vet-tech tip nobody gives you | video-plan | Pawly payoff | `@y`, 88,410, https://www.tiktok.com/@y/video/… | #a #b #c #d #e | video | talking_head | | gratitude_discovery | 15 |
     (optional columns after `Kind`, found by their headers: `Platforms` (see "Two platforms"), and
-     for a video row `Video type`, `Hook`, `Hook job`, `Length` (see "A video row"))
+     for a video row `Video type`, `Hook`, `Hook job`, `Length`, `Recreate` (see "A video row"))
 
     ## Day-7 read
     | Handle | Format verdict | Experiments to read | What settles each |
@@ -69,9 +69,10 @@ The posts table: `Handle` is the short name (the part of the handle before the f
 dot); `Date` is `MM-DD` in the plan's year; `Source` carries the source post's handle,
 its view count and its exact url ("no URL held" when none); `Kind` is `slideshow` or
 `video`; a missing column or cell means `slideshow`. A row with `kind: video` names its
-maker in `Format / variation`: a character video names `video-plan`, planned to a locked plan by
-the video planning skills (AGENTS.md § Video planning); a recreation names `originate`
-(stage 5) and joins production at `post` (the studio leaves recreation rows out for now).
+maker in `Format / variation`: `video-plan`, planned to a locked plan by the video planning
+skills (AGENTS.md § Video planning) and made by the character pipeline. A video that
+recreates its source post says so in `Recreate` (see "A video row"); it is planned the same
+way, from the reading of that post.
 Two handles at two a day for seven days is 28 rows; write every row with a source.
 
 ## A video row
@@ -86,6 +87,16 @@ five `Tags`, as for a slideshow. Optional, after `Kind`, each in its own column:
 | `Hook` | the hook text, exactly as the user wants it | the user |
 | `Hook job` | one of the twelve hook jobs of the brain | the brain |
 | `Length` | a length band of the brain (`10`, `15`, `20`, `30`, `35-60`) or seconds | the brain |
+| `Recreate` | `close` (a close copy of the `Source` post: its beat times, cuts and pace pinned) or `structure` (its hook job, recipe and beat order only) | the user |
+
+**A recreation.** A row with `Recreate` recreates the video post in its `Source` (a TikTok
+or Instagram post URL, or a post folder under `research/` or `apps/<slug>/niche/batches/`).
+The reference must be a video post: a photo post has nothing to read. The route is
+`reference-read` (the reading: ingest, watch, transcribe, breakdown, the classification),
+then `video-fit`, `video-plan` with the reading as its source, `video-script`, `video-lock`,
+`supagen-setup` and the character pipeline; the Atlas shows the reading as the post's
+Reference stage. A post the research or the niche read found worth recreating (the
+teardown's winner, a **Study** post) comes in this way: as a row with `Recreate`.
 
 A filled optional cell is the user's decision: `video-plan` keeps it verbatim, with status
 `user`. An empty cell (blank or `—`) is chosen by `video-plan`. Ask nothing else at the idea

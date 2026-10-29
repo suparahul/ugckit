@@ -22,11 +22,14 @@ the row of the user's plan. The idea is already chosen; this step does not choos
 1. The fit: the handle's section of `strategy/VIDEO-FIT.md` for this video type.
 2. The row: the exact row of the user's plan, verbatim, and the handle's hook table. In
    `production/PLAN.md` a video row carries its idea fields in their own columns (the `plan`
-   skill, "A video row"): `Video type`, and optionally `Hook`, `Hook job`, `Length`. Copy them
-   into `strategy_ref.row_fields`. A filled one is the user's decision: keep it verbatim, as a
+   skill, "A video row"): `Video type`, and optionally `Hook`, `Hook job`, `Length`,
+   `Recreate`. Copy them into `strategy_ref.row_fields`. A filled one is the user's decision: keep it verbatim, as a
    choice with status `user`; an empty one is yours to choose.
 3. The brain: the hook job and the recipe in `brain/video-patterns.json`, the slots in
    `brain/VIDEO-ANATOMY.md`; the local overlay when it exists.
+   **A recreation** (the row's `Recreate` is `close` or `structure`): its reading first,
+   `apps/<slug>/niche/video/readings/<key>/reading.json` with `breakdown.md` (the
+   `reference-read` skill; no checked reading yet, run that skill first).
 4. The handle's world, characters, narrators; the app's screen library and `APP.md`;
    `PRODUCT-SCREENS.md` for which screen answers the video's story (its **Fits**, **Does
    not fit** and **Corrections** lines), chosen here, in the brief, never later.
@@ -47,7 +50,12 @@ Lowercase, digits and hyphens. It is the folder name here and under `pipeline/ch
                        "disposition": "scheduled|candidate|stopped|avoid",
                        "post": "<YYYY-MM-DD>/<short>/<n>: the studio's post key, for a PLAN.md row",
                        "row_fields": {"video_type": "...|null", "hook": "...|null",
-                                      "hook_job": "...|null", "length": "...|null"}},
+                                      "hook_job": "...|null", "length": "...|null",
+                                      "recreate": "close|structure|null"}},
+      "source": {"kind": "reading", "key": "<platform>-<post_id>",
+                 "reading": "apps/<slug>/niche/video/readings/<key>/reading.json",
+                 "sha256": "...", "mode": "close|structure"},
+                (only for a recreation: the row's Recreate; leave it out otherwise)
       "taxonomy_version": "...", "catalogue_digest": "sha256:...", "local_overlay": null,
       "idea": "<one line>", "viewer_moment": "<one concrete situation>", "topic": "...",
       "metric": "<how the objective is read>",
@@ -93,9 +101,30 @@ Lowercase, digits and hyphens. It is the folder name here and under `pipeline/ch
 - **The row's fields are the user's.** For each filled field of `row_fields`, a choice with
   status `user`: `video_type` as `filming_format` (or `hook_channel` for `reaction`), `hook` as
   `hook_text` (h1, verbatim, selected), `hook_job` as `hook_job`, `length` as `length_band` (or
-  `length_s` for seconds). `video_plan.py brief` checks each one. `post` is the row's key in the
+  `length_s` for seconds), `recreate` as `reference_mode` (and the brief's `source`).
+  `video_plan.py brief` checks each one. `post` is the row's key in the
   studio (`<date>/<short>/<n>`, n the row's order that day for the handle): the Atlas finds the
   video by it. A row from another file has no `post` and `row_fields` null.
+- **A recreation takes its reading as its source** (the plan, `REFERENCE-INTO-RECIPES-PLAN.md`).
+  The reading's hook job, recipe and beat roles are the choices, with status `user` (the
+  user chose to recreate) and the reading's key as the source id. With `close`, also the
+  beat times, the cut times, the length, each shot's camera and the pace (`video-script`
+  writes them; `video_plan.py` notes a beat more than 0.25 s off, or a pace more than 15 %
+  off). With `structure`, only the hook job, the recipe and the beat order; the times are
+  planned in the length band. Never pinned, in either mode: the cast (the handle's
+  character, never the reference's person), the set, the narrator, the app's screens (the
+  real ones). The words are ours, written for the handle and the app; the reference's words
+  are shown beside ours in REVIEW.md, and keeping them verbatim is the user's choice,
+  recorded. A fill the reference states (an elapsed time, a result, a quote) is not a fill
+  for this video: the handle's facts or a missing input. Every rule below still applies:
+  the handle's rules first, its defaults, the fact checks, real or missing. A reading whose
+  `fit` is `local_candidate` gives `recipe_id` `local:<slug>:<id>` with status `experiment`
+  and `experiment.axis` named: the video is an experiment, and the brain is unchanged.
+- **A hook from research is quoted or named.** A hook taken
+  from a teardown, a niche post or the hook library (`scripts/library.py`, when
+  `LIBRARY_DIR` is set) is the source's words verbatim, typos and capitals kept, or a stated
+  variation that names what it varies. Never attach a view count to a line that did not
+  earn it.
 - **The plan's words first.** A hook the plan writes is hook alternative h1, verbatim. Up to
   two more alternatives, inside the same hook job and the same body, each a different idea
   (not a changed noun), each with its reason. Never more than three; never a bank.

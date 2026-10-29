@@ -812,6 +812,26 @@
           "continues_previous": {
             "type": "boolean",
             "description": "Optional. true: this beat's picture continues the previous beat's in one take, across the join (a beat longer than one clip, or one movement over two beats). Production seeds this beat's first clip with the last frame of the previous beat's clip (scripts/character/continuity.py) and cuts the two without a repeated frame. Both beats are generated (no source asset, layout sequence, not the app, not a motion-copy reaction) in the same set. Absent or false: an ordinary cut."
+          },
+          "camera": {
+            "enum": [
+              "static",
+              "push_in",
+              "handheld",
+              "pan",
+              "cut_in"
+            ]
+          },
+          "delivery_pace": {
+            "type": "object",
+            "properties": {
+              "wpm": {
+                "type": "number"
+              },
+              "longest_pause_s": {
+                "type": "number"
+              }
+            }
           }
         }
       }
@@ -1271,6 +1291,35 @@
           }
         }
       }
+    },
+    "reference": {
+      "type": "object",
+      "required": [
+        "key",
+        "reading",
+        "sha256",
+        "mode"
+      ],
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "reading": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "close",
+            "structure"
+          ]
+        }
+      }
+    },
+    "quick_test": {
+      "type": "boolean"
     }
   }
 }

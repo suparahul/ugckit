@@ -50,6 +50,11 @@ try:
     import demo  # the demo source of an app beat (scripts/character/demo.py)
 except ImportError:  # the character pipeline is not installed: its check runs there
     demo = None
+sys.path.insert(0, os.path.join(ROOT, "scripts", "reference"))
+try:
+    import reading as reading_mod  # the reading of a reference video (scripts/reference/reading.py)
+except ImportError:
+    reading_mod = None
 
 MAX_WORDS_PER_S = 15 / 4        # the speech ceiling
 READ_WORDS_PER_S = 3.0          # an overlay stays up words / 3 s
@@ -71,9 +76,15 @@ def load(p):
         return json.load(f)
 
 
-def taxonomy():
+def taxonomy(slug=None):
+    """The brain's patterns, plus the app's local candidates (ids local:<slug>:<id>, from a
+    reference that fits none of the eight recipes: a video planned on one is an experiment)."""
     t = load(PATTERNS)
-    t["_by_id"] = {p["id"]: p for p in t["patterns"]}
+    pats = list(t["patterns"])
+    local = os.path.join(ROOT, "apps", slug, "niche", "video", "patterns.json") if slug else None
+    if local and os.path.exists(local):
+        pats += [p for p in load(local).get("patterns") or [] if str(p.get("id", "")).startswith("local:")]
+    t["_by_id"] = {p["id"]: p for p in pats}
     return t
 
 
@@ -157,8 +168,16 @@ def app_names(plan, brief=None):
 
 
 # ------------------------------------------------------------------------------- brief
+def check_reference_block(ref, slug, out, plan=None):
+    """A recreation's reference: the brief's source, or the plan's reference."""
+    if reading_mod is None:
+        out.no("scripts/reference/reading.py is missing: re-run install.sh")
+        return None
+    return reading_mod.check_reference(ref, slug, out.no, out.note, plan)
+
+
 def check_brief(b, out):
-    t = taxonomy()
+    t = taxonomy(b.get("app"))
     S = t["slots"]
     for k in ("brief_version", "video_id", "app", "handle", "strategy_ref", "anatomy",
               "choices", "hook_alternatives", "selected_hook", "facts", "assets_needed",
@@ -196,8 +215,11 @@ def check_brief(b, out):
         out.no("anatomy.hook.framing outside the allowed modifiers")
     rp = t["_by_id"].get(a.get("recipe_id"))
     if not rp or rp["kind"] != "recipe":
-        out.no(f"anatomy.recipe_id {a.get('recipe_id')!r} is not one of the eight recipes")
+        out.no(f"anatomy.recipe_id {a.get('recipe_id')!r} is not one of the eight recipes, nor a local "
+               "candidate of this app")
     else:
+        if str(rp["id"]).startswith("local:"):
+            out.note(f"recipe {rp['id']} is a local candidate, not one of the eight: this video is an experiment")
         # The pairing is guidance (2026-10-21): the user's pick stands, with its reason in the choices.
         if a.get("lane") not in rp["allowed_lanes"]:
             out.note(f"recipe {rp['id']} is listed for lanes {rp['allowed_lanes']}, not {a.get('lane')!r}; say why in the choices")
@@ -258,6 +280,15 @@ def check_brief(b, out):
     if b.get("selected_hook") not in {h.get("id") for h in alts}:
         out.no(f"selected_hook {b.get('selected_hook')!r} is not one of the alternatives")
     check_row_fields(b, t, out)
+    src = b.get("source")
+    if src is not None:
+        if (src or {}).get("kind") != "reading":
+            out.no("source.kind is reading (a recreation's reference)")
+        else:
+            check_reference_block({k: src.get(k) for k in ("key", "reading", "sha256", "mode")}, b.get("app"), out)
+    rc = ((b.get("strategy_ref") or {}).get("row_fields") or {}).get("recreate")
+    if rc and (src or {}).get("mode") != rc:
+        out.no(f"the row recreates its source ({rc}): the brief's source is that reading, mode {rc!r}")
     for c in b.get("choices") or []:
         if c.get("status") not in S["choice_status"]:
             out.no(f"choice {c.get('slot')}: status {c.get('status')!r}; one of {S['choice_status']}")
@@ -295,7 +326,7 @@ def check_brief(b, out):
 # Hook job, Length). A filled cell is the user's decision: kept verbatim, status user. An empty one is
 # null and video-plan chooses it. A brief written before these columns has no row_fields: nothing to check.
 ROW_SLOTS = {"video_type": ("filming_format", "hook_channel"), "hook": ("hook_text",),
-             "hook_job": ("hook_job",), "length": ("length_band", "length_s")}
+             "hook_job": ("hook_job",), "length": ("length_band", "length_s"), "recreate": ("reference_mode",)}
 
 
 def check_row_fields(b, t, out):
@@ -334,7 +365,7 @@ def check_row_fields(b, t, out):
 
 # -------------------------------------------------------------------------- the contract
 def check_contract(plan, out, brief=None):
-    t = taxonomy()
+    t = taxonomy(plan.get("app"))
     S = t["slots"]
     if plan.get("schema_version") != 2:
         out.no("schema_version is 2 for a planned video")
@@ -383,6 +414,16 @@ def check_contract(plan, out, brief=None):
     if not rp or rp["kind"] != "recipe":
         out.no(f"editorial.recipe_id {ed.get('recipe_id')!r} is not a recipe")
         rp = None
+    elif str(rp["id"]).startswith("local:") and (ed.get("experiment") or {}).get("axis") in (None, "none"):
+        out.note(f"recipe {rp['id']} is a local candidate: name the experiment (editorial.experiment)")
+    # A recreation: the plan carries the brief's reference, checked against its reading.
+    bsrc = (brief or {}).get("source")
+    if plan.get("reference") is not None:
+        check_reference_block(plan["reference"], plan.get("app"), out, plan)
+        if bsrc and (bsrc.get("reading"), bsrc.get("mode")) != (plan["reference"].get("reading"), plan["reference"].get("mode")):
+            out.no("the plan's reference is not the brief's source (reading and mode)")
+    elif bsrc:
+        out.no("the brief recreates a reference: the plan carries it as reference {key, reading, sha256, mode}")
     elif ed.get("lane") not in rp["allowed_lanes"] or ff not in rp["allowed_formats"]:
         out.note(f"recipe {rp['id']} is listed for other lanes or formats than {ed.get('lane')!r} with {ff!r} "
                  "(the user's choice; the brief's choices say why)")
@@ -520,7 +561,12 @@ def check_contract(plan, out, brief=None):
                 out.no(f"beat {bid}: asset {aid} is not in assets[]")
         generated = not src and lay == "sequence"
         if generated and fr == "face" and ck not in ("human", "mascot") and not b.get("app_on_screen"):
-            out.no(f"beat {bid}: a generated face needs a pinned cast")
+            if plan.get("quick_test") is True:
+                # The quick test (AGENTS.md § QUICK START): a face from words alone, on the text
+                # route, never posted. The one plan with no pinned cast for a face.
+                out.note(f"beat {bid}: the quick test: a face described in words, no pinned character")
+            else:
+                out.no(f"beat {bid}: a generated face needs a pinned cast")
         if b.get("app_on_screen"):
             app_beats.append(b)
             if not plan.get("app_insertion"):
@@ -1095,6 +1141,36 @@ def write_review(draft_path):
             mark = "**selected**" if a.get("id") == brief.get("selected_hook") else "alternative"
             w(f"- {mark} `{a.get('id')}`: “{a.get('text')}” ({a.get('channel')}) — {a.get('note', '')}")
         w("")
+    ref = plan.get("reference")
+    rdg = load(os.path.join(ROOT, ref["reading"])) if isinstance(ref, dict) and ref.get("reading") \
+        and os.path.exists(os.path.join(ROOT, ref["reading"])) else None
+    if rdg:
+        mode = {"close": "a close copy: the beat times, the cuts and the pace are pinned",
+                "structure": "the structure only: the hook job, the recipe and the beat order"}.get(ref.get("mode"), ref.get("mode"))
+        src = rdg.get("source") or {}
+        c = rdg.get("classification") or {}
+        w("## The reference")
+        w("")
+        w(f"`{rdg.get('key')}` by {src.get('handle') or '—'} ({src.get('url') or src.get('post_dir') or src.get('video')}), "
+          f"{fmt_t(*(src.get('range_s') or [0, 0]))}; {mode}. Hook job `{(c.get('hook') or {}).get('job_id')}`, recipe "
+          f"`{c.get('recipe_id')}`" + (" (a local candidate: this video is an experiment)" if c.get("fit") == "local_candidate" else "") + ".")
+        w("")
+        w("| # | The reference | Its words | This plan | Our words |")
+        w("|---|---|---|---|---|")
+        pb = plan.get("beats") or []
+        rb = c.get("beats") or []
+        for i in range(max(len(pb), len(rb))):
+            r = rb[i] if i < len(rb) else {}
+            p = pb[i] if i < len(pb) else {}
+            ours = " ".join(lines[l]["line"] for l in p.get("lines") or [] if l in lines)
+            w(f"| {i + 1} | {r.get('role', '—')} {fmt_t(r['start_s'], r['end_s']) if r else ''} | {r.get('words') or '—'} "
+              f"| {p.get('role', '—')} {fmt_t(p['start_s'], p['end_s']) if p.get('start_s') is not None else ''} | {ours or '—'} |")
+        w("")
+        sp = ((rdg.get("measured") or {}).get("speech") or {})
+        if sp.get("wpm"):
+            w(f"The reference speaks at {sp['wpm']:g} wpm, longest pause {sp.get('longest_pause_s', '—')} s. "
+              "The reference's words are shown beside ours; keeping them verbatim is the user's choice.")
+            w("")
     w("## The words")
     w("")
     w("| Line | Beat | Speaker | Words | Delivery |")
@@ -1309,6 +1385,12 @@ def pin(draft_path):
             if obj.get(sha) != h:
                 obj[sha] = h
                 n += 1
+    ref = plan.get("reference")
+    if isinstance(ref, dict) and ref.get("reading") and os.path.exists(os.path.join(ROOT, ref["reading"])):
+        h = sha256_file(os.path.join(ROOT, ref["reading"]))
+        if ref.get("sha256") != h:
+            ref["sha256"] = h
+            n += 1
     for r in plan.get("reaction_refs") or []:
         if r.get("generation_input") == "written" and not r.get("written_reason"):
             r["written_reason"] = WRITTEN_DEFAULT

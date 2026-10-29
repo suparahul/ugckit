@@ -25,6 +25,9 @@ script, never by hand).
    `motion_design`: its section of `apps/<slug>/PRODUCT-SCREENS.md` (**Shows**, **Source**,
    **In-app text**, **Corrections**) and the app code it names. Supplied clips: their source
    metadata and ranges.
+5. **A recreation** (the brief has a `source`): the reading (`reading.json`, `breakdown.md`,
+   `transcript.txt`, `prosody.txt` in its folder). Its beats, shots and pace are the
+   skeleton you write over.
 
 ## Write `plan.draft.json` — the v2 contract
 
@@ -47,7 +50,11 @@ fields. Production's check is `scripts/character/bridge.py`; the schema, when sh
                  "media_origin": "generated|supplied|mixed",
                  "app_on_screen": false, "screen_id": null, "viewer_must": null,
                  "demo_source": null, "demo_source_reason": null, "screen_story": null,
-                 "fact_refs": [], "source_asset_ids": [], "subject_ids": [], "set_id": null}],
+                 "fact_refs": [], "source_asset_ids": [], "subject_ids": [], "set_id": null,
+                 "camera": "static|push_in|handheld|pan|cut_in (optional)",
+                 "delivery_pace": {"wpm": <number>, "longest_pause_s": <number>} (optional)}],
+      "reference": {"key", "reading", "sha256", "mode"} (a recreation only: the brief's source;
+                    pin fills the sha256),
       "set": {"<character>": "<set-id>"}, "outfit": {"<character>": "<outfit-id>"},
       "hero_strings": {"<screen id>": "<exact string, or null until the real screen is indexed>"},
       "source": "<the plan row and the source post or research>",
@@ -77,6 +84,14 @@ reports every one.
 
 ## How to write it
 
+- **A recreation writes over its reading.** `close`: one beat per reference beat, the same
+  roles, start and end times (within 0.25 s), the length, each beat's `camera` from its
+  shots, and each spoken beat's `delivery_pace` from the reference's pace (within 15 %); the
+  overlays at the reference's times with our text. `structure`: the same roles in the same
+  order, times planned in the length band. Our words, for the handle and the app: the
+  reference's words stay in REVIEW.md beside ours, and are used verbatim only when the user
+  chooses it (record it in the brief's choices). `video_plan.py check` notes each drift; the
+  user's choice stands.
 - **Beats are the recipe's roles, in order** (guidance: a structure the user wants is
   noted, never refused, 2026-10-21). Several beats may share a role where the
   recipe repeats it; a beat is a semantic job, not a shot. Beats meet end to start, from 0

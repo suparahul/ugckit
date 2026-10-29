@@ -277,6 +277,23 @@ Never call a value runnable before its capability exists. Never replace a reques
 4. Select the recipe; fill each beat with exact words, action, time and proof (`video-script`).
 5. Show the full draft; record the user's approval of that exact revision (`video-lock`).
 
+## A reference as a source
+
+A video idea can recreate an existing video post (a `PLAN.md` row with `Recreate`). The
+post is read (`reference-read`) and classified on this anatomy: one hook job, one recipe,
+its beats with their real times, its shots with their camera, its pace. The reading is the
+brief's source, in one of two modes:
+
+| Mode | Pinned from the reading | Planned as usual |
+|---|---|---|
+| `close` | the hook job, the recipe, the beat roles and order, the beat and cut times (within 0.25 s), the length, the camera per beat, the pace (within 15 %), the overlay times | the words, the cast, the set, the narrator, the app's screens |
+| `structure` | the hook job, the recipe, the beat roles and order | everything else |
+
+A fill the reference states (an elapsed time, a result, a quote) is its words, not a fill
+for the handle's video. A reference that fits none of the eight recipes becomes a local
+candidate (`local:<slug>:<id>`, in the app's overlay), and the video planned on it is an
+experiment. One video never makes a recipe.
+
 ## How to run an experiment
 
 1. Pick one slot.

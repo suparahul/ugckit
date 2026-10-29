@@ -105,6 +105,11 @@
             "head": "<the head movement>"
           }
         ]
+      },
+      "camera": "<optional: static | push_in | handheld | pan | cut_in; a close copy takes the reference shot's>",
+      "delivery_pace": {
+        "wpm": "<optional: words per minute; a close copy takes the reference's>",
+        "longest_pause_s": "<optional>"
       }
     },
     {
@@ -132,7 +137,12 @@
       "item_index": null,
       "app_on_screen": false,
       "screen_id": null,
-      "viewer_must": null
+      "viewer_must": null,
+      "camera": "<optional: static | push_in | handheld | pan | cut_in; a close copy takes the reference shot's>",
+      "delivery_pace": {
+        "wpm": "<optional: words per minute; a close copy takes the reference's>",
+        "longest_pause_s": "<optional>"
+      }
     },
     {
       "id": "b2",
@@ -172,7 +182,12 @@
       ],
       "app_on_screen": "<true only with app_insertion true>",
       "screen_id": "<row id in apps/<slug>/screens/SCREENS.md>",
-      "viewer_must": "read | recognise | believe"
+      "viewer_must": "read | recognise | believe",
+      "camera": "<optional: static | push_in | handheld | pan | cut_in; a close copy takes the reference shot's>",
+      "delivery_pace": {
+        "wpm": "<optional: words per minute; a close copy takes the reference's>",
+        "longest_pause_s": "<optional>"
+      }
     }
   ],
   "overlays": [
@@ -251,6 +266,13 @@
     "music_note": "<a note only; the file stays music-free>"
   },
   "source": "<a reference post, or a research brief>",
+  "reference": {
+    "_comment": "Only for a recreation (a PLAN.md row with Recreate): the reading of the reference video, checked by scripts/reference/reading.py, pinned by its sha256 (video_plan.py pin). mode close pins the beat times, the cuts and the pace (within 0.25 s and 15 %); structure pins the hook job, the recipe and the beat order. Leave it out otherwise.",
+    "key": "<tiktok-<post_id>>",
+    "reading": "apps/<slug>/niche/video/readings/<key>/reading.json",
+    "sha256": "<written by video_plan.py pin>",
+    "mode": "<close | structure>"
+  },
   "approved": {
     "words": "<the user's words, quoted>",
     "date": "<YYYY-MM-DD>"

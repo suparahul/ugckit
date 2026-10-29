@@ -23,8 +23,9 @@ cost: those are production gates.
    stops on them: a character not `live` (part A), a set or subject not in `world.json`, a
    narrator voice not approved, a bridge capability production has not declared. Say each
    one in one line with its owner. Never drop a requested format to pass.
-2. **Pin.** When supplied files or a reaction reference exist, run `pin`, then `video_plan.py review` again: the
-   checksums are part of what is approved.
+2. **Pin.** When supplied files, a reaction reference or a recreation's reading exist, run
+   `pin`, then `video_plan.py review` again: the checksums are part of what is approved. A
+   reading changed after the pin is refused at the lock: read it again into the plan.
 3. **Show.** Show `REVIEW.md` in full, with its revision and content digest. Ask for
    approval of that revision in the user's own words. A change request goes back to
    `video-script`; it is a new revision. The user can also read `REVIEW.md` on the post's page

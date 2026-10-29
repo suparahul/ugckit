@@ -20,7 +20,10 @@ A requested type that production cannot make yet stays requested, with its gap n
    controlled values, the twelve hook jobs, the eight recipes, the rules),
    `brain/learnings-video.md` for the reasons.
 2. The local overlay, when it exists: `apps/<slug>/niche/video/patterns.json` (scoped
-   evidence on the same ids). None yet: say "starter-backed", and go on; do not block.
+   evidence on the same ids, and the local candidates of references that fit no recipe).
+   None yet: say "starter-backed", and go on; do not block. The readings of the app's
+   references (`apps/<slug>/niche/video/readings/*/reading.json`, `reference-read`) are
+   evidence too: cite a reading's key in `Source ids`.
 3. The user's plan: `strategy/HANDLE-STRATEGIES.md`, `production/PLAN.md`, or the file the
    user names. Read the handle's section in full: who the handle is, its rules ("Never…"),
    its video formats, its hook table and its dated rows.
