@@ -1,6 +1,6 @@
 ---
 name: character-generate
-description: P2 of the character pipeline — generate one segment of a character video through the ugc-character Supagen template. Spends real money; each run needs the user's yes to its computed cost. Refuses before any cost when the storyboard is not approved, the character is not live, or a reference is of a kind the pipeline does not allow.
+description: P2 of the character pipeline — generate one segment of a character video through the template of its route (ugc-character by default; ugc-recreation for the text route, ugc-continuation for the image route). Spends real money; each run needs the user's yes to its computed cost. Refuses before any cost when the storyboard is not approved, the character is not live, or a reference is of a kind the pipeline does not allow.
 ---
 
 # P2 — generate one segment
@@ -10,6 +10,14 @@ description: P2 of the character pipeline — generate one segment of a characte
 One segment per run, from its folder `pipeline/character/<video>/segments/<nn>-<type>/`
 (`prompt.txt`, `refs.json`): T, O, G, S, H, F or B. Only `character-assemble` knows the
 whole video.
+
+**The route** is the shot's `video.model`'s (`models.json` `routes`; `character-shots` §
+3): `reference` (`ugc-character`, the default; `ALLOW_REFS=1`), `image`
+(`ugc-continuation`: one picture, the first frame, checked against gate A; no
+`ALLOW_REFS`), or `text` (`ugc-recreation`: no `refs.json`, the prompt alone; it says that
+the character's identity is not carried). Each route has its own model record
+(`scripts/character/state.py model`), and the shot's model must be it. The quick test
+(`quick_test` true in the plan) runs on the text route only.
 
 ## Before the first run of a video
 

@@ -714,12 +714,28 @@ def cmd_refs(video, only):
                   "binding": f"the first frame: the last frame of {prev}, the clip this one continues",
                   "continuity": {"from": prev}}
             rows = [fr] + [r for r in rows if r["kind"] != "keyframe"]
-        out = {"_comment": "Written by scripts/character/shots.py refs from the shot file. "
-                           "generate.sh accepts only these kinds.",
-               "references": rows}
-        json.dump(out, open(os.path.join(sdir, "refs.json"), "w"), indent=2)
-        nv = sum(1 for r in refs if r.get("kind") == "motion_clip")
-        msg = f"{name}: refs.json, {n} picture(s), {len(refs) - n - nv} audio" + (f", {nv} video" if nv else "")
+        route = "reference" if name.endswith("-x") else bridge.gen_route(shot)
+        rp = os.path.join(sdir, "refs.json")
+        if route == "text":
+            # Text-to-video takes no picture: the prompt alone (models.json routes.text).
+            if os.path.exists(rp):
+                os.remove(rp)
+            msg = f"{name}: no refs.json (the text route: the prompt alone, no reference picture)"
+        else:
+            if route == "image":
+                # Image-to-video takes one picture, the first frame: the previous clip's last
+                # frame when it continues, else the shot's keyframe (approved at gate A).
+                kf = [r for r in rows if r["kind"] == "keyframe"] or [{
+                    "kind": "keyframe", "file": os.path.relpath(os.path.join(vdir(video), "keyframes", f"{name}.png"), ROOT),
+                    "binding": "the first frame"}]
+                rows = [fr] if prev else kf[:1]
+            out = {"_comment": "Written by scripts/character/shots.py refs from the shot file. "
+                               "generate.sh accepts only these kinds.",
+                   "references": rows}
+            json.dump(out, open(rp, "w"), indent=2)
+            nv = sum(1 for r in refs if r.get("kind") == "motion_clip")
+            msg = (f"{name}: refs.json, the first frame only (the image route)" if route == "image" else
+                   f"{name}: refs.json, {n} picture(s), {len(refs) - n - nv} audio" + (f", {nv} video" if nv else ""))
         if prev:
             msg += f"; opens on the last frame of {prev}" + ("" if os.path.exists(os.path.join(ROOT, fr["file"]))
                                                             else " (taken when it is approved)")

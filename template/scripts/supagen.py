@@ -1,29 +1,34 @@
 #!/usr/bin/env python3
 """Supagen, just in time. Setup never asks for it: the research path does not use it.
 
-Supagen is needed only to generate video. The `supagen-setup` skill brings it in after a
-video plan is locked (video-lock), or when the user asks only for a quick generation test.
-This file is the record of that work, in pipeline/state/pipeline.json under "supagen":
+Supagen is needed only for video: to generate it, and to watch a reference video that a
+recreation idea names. The `supagen-setup` skill brings it in just in time: when a
+recreation idea's reference is first read (reference-read), after a video plan is locked
+(video-lock), or when the user asks only for a quick generation test. This file is the
+record of that work, in pipeline/state/pipeline.json under "supagen":
 
-    {"status": "none|pending|done", "intent": "plan:<video>|quick-test|existing", "ts": ...,
+    {"status": "none|pending|done", "intent": "plan:<video>|read:<key>|quick-test|existing", "ts": ...,
      "templates": {"<slug>": {"version": "<name>", "active": true, "ts": ..., "source": ...}}}
 
     supagen.py status                      the record, and what is still missing
-    supagen.py intent <plan:<video>|quick-test>   video intent appeared: status pending
+    supagen.py intent <plan:<video>|read:<key>|quick-test>   video intent appeared: status pending
     supagen.py done                        connection and key checked: status done
     supagen.py mcp                         write the Supagen server into .mcp.json and .cursor/mcp.json
-    supagen.py need <video> | --recreation [--watch] [--continuation]
-                                           the templates and versions that video needs, as json
+    supagen.py need <video> | --reading | --quick-test
+                                           the templates and versions needed, as json
     supagen.py record <slug> <version>     the agent saw it over MCP: it exists and is active
-    supagen.py check <video> | --recreation [--watch] [--continuation] | --template <slug>
+    supagen.py check <video> | --reading | --quick-test | --template <slug>
                                            exit 1, with what is missing, unless all is in place
 
 Which templates a character video needs: the storyboard's shots once they exist
 (pipeline/character/<video>/shots/*.json), else the locked plan.json. A segment of type
 C, M, R or P is never generated. An X shot runs its motion-copy route's template
-(scripts/character/models.json motion_copy); every other generated segment runs
-ugc-character. The storyboard can change a route, so `check` runs again before the first
-generation, and creating what it names is free.
+(scripts/character/models.json motion_copy); every other generated segment runs its
+generation route's template (models.json routes: ugc-character, ugc-recreation for the
+text route, ugc-continuation for the image route). The storyboard can change a route, so
+`check` runs again before the first generation, and creating what it names is free.
+The read of a reference needs video-watching-layer (scripts/reference/templates.json);
+the quick test needs ugc-recreation, the text route.
 
 An existing workspace (setup done and a SUPAGEN_API_KEY in .env, from before Supagen left
 setup) is read as done, with the templates the old setup created.
@@ -77,7 +82,7 @@ def save_state(d):
 def specs():
     """{slug: template} from both desired-state files."""
     out = {}
-    for rel in ("scripts/templates.json", "scripts/character/templates.json"):
+    for rel in ("scripts/reference/templates.json", "scripts/character/templates.json"):
         for t in (load_json(os.path.join(ROOT, rel)) or {}).get("templates", []):
             out[t["slug"]] = t
     return out
@@ -143,6 +148,8 @@ def need_video(video):
         sys.exit(f"no pipeline/character/{video} -- lock the plan first (video-lock)")
     default, routes = motion_routes()
     out = {}
+    sys.path.insert(0, os.path.join(ROOT, "scripts", "character"))
+    import bridge
 
     def route_tpl(route, why):
         rt = routes.get(route) or {}
@@ -166,15 +173,14 @@ def need_video(video):
                 fx = s.get("motion_copy") or s.get("face_replace") or {}
                 route_tpl(fx.get("route") or default, f"shot {seg}")
             else:
-                out.setdefault("ugc-character", f"shot {seg}")
+                s = load_json(p) or {}
+                out.setdefault(bridge.route_template(bridge.gen_route(s)), f"shot {seg}")
         return out, "the storyboard"
     plan = load_json(os.path.join(vd, "plan.json"))
     if not plan:
         sys.exit(f"no plan.json in pipeline/character/{video} -- lock the plan first (video-lock)")
     out["ugc-character"] = "the character's segments"
     try:
-        sys.path.insert(0, os.path.join(ROOT, "scripts", "character"))
-        import bridge
         for b in plan.get("beats") or []:
             if bridge.motion_copy_ref(plan, b):
                 route_tpl(default, f"beat {b.get('id')}")
@@ -184,13 +190,12 @@ def need_video(video):
     return out, "the locked plan"
 
 
-def need_recreation(watch, continuation):
-    out = {"ugc-recreation": "stage 6, generate"}
-    if watch:
-        out["video-watching-layer"] = "stage 2, watch (a reference video)"
-    if continuation:
-        out["ugc-continuation"] = "a piece longer than the model's cap"
-    return out, "the recreation path"
+def need_reading():
+    return {"video-watching-layer": "the watching layer of reference-read"}, "the read of a reference"
+
+
+def need_quick_test():
+    return {"ugc-recreation": "the quick test, on the text route"}, "the quick test"
 
 
 def with_versions(need):
@@ -200,24 +205,33 @@ def with_versions(need):
     rows = []
     for slug, why in need.items():
         model = None
-        if slug == "ugc-recreation":
-            model = (d.get("model") or {}).get("slug")
-        elif slug == "ugc-character":
-            model = ((load_json(CHAR_STATE) or {}).get("model") or {}).get("slug")
+        cs = load_json(CHAR_STATE) or {}
+        if slug == "ugc-character":
+            model = (cs.get("model") or {}).get("slug")
+        elif slug in ("ugc-recreation", "ugc-continuation"):
+            route = "text" if slug == "ugc-recreation" else "image"
+            model = ((cs.get("routes") or {}).get(route) or {}).get("slug")
+            if not model and slug == "ugc-recreation":
+                model = (d.get("model") or {}).get("slug")     # a workspace's model from before the routes
         t = sp.get(slug)
         if not t:
-            sys.exit(f"{slug} is not in scripts/templates.json or scripts/character/templates.json")
+            sys.exit(f"{slug} is not in scripts/reference/templates.json or scripts/character/templates.json")
         rows.append({"slug": slug, "version": version_for(t, model), "why": why,
-                     "file": "scripts/character/templates.json" if slug.startswith("ugc-character")
-                     else "scripts/templates.json"})
+                     "file": "scripts/reference/templates.json" if slug == "video-watching-layer"
+                     else "scripts/character/templates.json"})
     return rows
 
 
 def parse_need(args):
     if not args:
-        sys.exit("usage: supagen.py need|check <video> | --recreation [--watch] [--continuation]")
-    if args[0] == "--recreation":
-        return need_recreation("--watch" in args, "--continuation" in args)
+        sys.exit("usage: supagen.py need|check <video> | --reading | --quick-test")
+    if args[0] in ("--recreation", "--watch", "--continuation"):
+        sys.exit(f"{args[0]}: the recreation path is now a planned video. Read the reference: need --reading; "
+                 "after the lock: need <video> (each shot's route names its template)")
+    if args[0] == "--reading":
+        return need_reading()
+    if args[0] == "--quick-test":
+        return need_quick_test()
     return need_video(args[0])
 
 
@@ -276,8 +290,8 @@ def main():
         print(json.dumps(s, indent=2))
         return
     if cmd == "intent":
-        if not a or not (a[0] == "quick-test" or a[0].startswith("plan:")):
-            sys.exit("usage: supagen.py intent <plan:<video>|quick-test>")
+        if not a or not (a[0] == "quick-test" or a[0].startswith(("plan:", "read:"))):
+            sys.exit("usage: supagen.py intent <plan:<video>|read:<key>|quick-test>")
         s = d.get("supagen") or {"status": "none"}
         if s.get("status") != "done":
             s["status"] = "pending"
@@ -307,7 +321,7 @@ def main():
         slug, version = a[0], a[1]
         t = specs().get(slug)
         if not t:
-            sys.exit(f"{slug} is not in the desired state (scripts/templates.json, scripts/character/templates.json)")
+            sys.exit(f"{slug} is not in the desired state (scripts/reference/templates.json, scripts/character/templates.json)")
         if version not in [v.get("name") for v in t.get("versions") or []]:
             sys.exit(f"{version} is not a version of {slug} in its templates.json")
         s = d.get("supagen") or {"status": "pending"}

@@ -56,6 +56,21 @@ after gate C. It copies the export the user chose to `final/<video>.mp4` and wri
 `final/delivery.json` (the file, its checksum, the user's words, the segments, the
 computed spend), and marks P6 done.
 
+**Hand it over with an honest summary.** Be straight: what was asked and what the file
+is; what worked, with the measurement that proves it (the cut times against the plan in
+ms, the pitch spread in semitones, the transcript against the frozen script, the OCR of
+each hero string); what did not, with the timestamp where it shows; the computed spend
+(`scripts/character/state.py show <video>`); and what you would change next, and which
+step owns it (`video-script` for a word, `character-shots` for a framing or a prompt, gate
+B for a take). Never call something good because the numbers passed; if you did not look
+at it, say so. For a recreation, also say how close the cut is to the reference
+(`REVIEW.md` § The reference).
+
+A file over about 25 MB: send a preview beside the master's path:
+
+    ffmpeg -y -i <final> -vf scale=540:-2 -c:v libx264 -crf 24 -preset slow \
+      -c:a aac -b:a 128k <preview>
+
 **The pipeline ends here.** Posting, sound choice and the caption text of the post are
 outside it. The Atlas takes the file from `final/` as it is: the user approves it for
 posting there (the approval names this `sha256`), and the `post` skill sends it ("A video

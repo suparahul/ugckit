@@ -1,5 +1,5 @@
 {
-  "_comment": "The character pipeline's own model file. It is not the recreation pipeline's templates.json, and the recreation scripts never read it. The character scripts (scripts/character/generate.sh and the model command of scripts/character/state.py) read it to refuse an impossible request before it costs anything, and to compute cost. Same shape as known_model_limits in templates.json, plus min_duration_s and max_reference_images. MiniMax H3 Max reference-to-video is the default; MiniMax H3 reference-to-video stays as a second entry, and is also the guided motion-copy route. Wan 2.7 Edit Video, Wan 2.2 Animate and Kling 3.0 Pro Motion Control are motion-copy models only: they have no length range of their own, and state.py model set refuses them as the segment model. Add another model only with a measured cap and price. max_reference_images is the most pictures one run may attach; every image counts, the start frame too, and the voice clip does not.",
+  "_comment": "The character pipeline's own model file. The character scripts (scripts/character/generate.sh and the model command of scripts/character/state.py) read it to refuse an impossible request before it costs anything, and to compute cost. Each model: its price and cap, min_duration_s, max_reference_images, and for a text or image route model its route (models.json routes). MiniMax H3 Max reference-to-video is the default; MiniMax H3 reference-to-video stays as a second entry, and is also the guided motion-copy route. Wan 2.2 Animate and Kling 3.0 Pro Motion Control are motion-copy models only: they have no length range of their own, and state.py model set refuses them as the segment model. Add another model only with a measured cap and price. max_reference_images is the most pictures one run may attach; every image counts, the start frame too, and the voice clip does not.",
   "default": "minimax-h3-max-reference-to-video",
   "known_model_limits": {
     "minimax-h3-max-reference-to-video": {
@@ -124,6 +124,70 @@
         "what": "A motion-copy model: its first frame is the shot's own keyframe in the reference clip's pose (motion, animate) or the clip's own frame (replace), and its motion is the clip's. A motion-copy segment neither continues nor is continued (continuity.py rules)."
       },
       "start_picture": "Measured 2026-10-14: the output takes the room, the light and the camera of the picture. A cropped portrait (a front anchor) as the picture gave a still camera in a bright room, and the reaction read as a yawn. The picture is a keyframe that copies the clip's first frame: its room, light, camera height and angle, the clothes, the pose mid-motion and the mouth as it starts (character-shots)."
+    },
+    "minimax-h3-max-text-to-video": {
+      "max_duration_s": 15,
+      "price_per_s": 0.04,
+      "max_resolution": "768p",
+      "route": "text",
+      "min_duration_s": 1
+    },
+    "wan-3-prime-text-to-video": {
+      "max_duration_s": 30,
+      "price_per_s": 0.14,
+      "max_resolution": "1080p",
+      "route": "text",
+      "min_duration_s": 1
+    },
+    "gemini-omni-flash-1-1-text-to-video": {
+      "max_duration_s": 10,
+      "price_per_s": 0.1,
+      "max_resolution": "4k",
+      "route": "text",
+      "min_duration_s": 1
+    },
+    "seedance-2-fast-text-to-video": {
+      "max_duration_s": 15,
+      "price_per_s": null,
+      "max_resolution": "720p",
+      "route": "text",
+      "min_duration_s": 1
+    },
+    "minimax-h3-max-image-to-video": {
+      "max_duration_s": 15,
+      "price_per_s": 0.04,
+      "max_resolution": "768P",
+      "route": "image",
+      "min_duration_s": 1,
+      "continuity": {
+        "input": "first_frame",
+        "status": "UNVERIFIED",
+        "what": "The first frame of the run is the image part of the request (the keyframe, or the previous clip's last frame). video_settings.source_image is ignored at invoke level; the message image part is what generate.sh sends. Verify with one paid run before relying on it."
+      }
+    },
+    "wan-3-prime-image-to-video": {
+      "max_duration_s": 30,
+      "price_per_s": 0.28,
+      "max_resolution": "1080p",
+      "route": "image",
+      "min_duration_s": 1,
+      "continuity": {
+        "input": "first_frame",
+        "status": "UNVERIFIED",
+        "what": "The first frame of the run is the image part of the request (the keyframe, or the previous clip's last frame). video_settings.source_image is ignored at invoke level; the message image part is what generate.sh sends. Verify with one paid run before relying on it."
+      }
+    },
+    "gemini-omni-flash-1-1-image-to-video": {
+      "max_duration_s": 10,
+      "price_per_s": 0.1,
+      "max_resolution": "4k",
+      "route": "image",
+      "min_duration_s": 1,
+      "continuity": {
+        "input": "first_frame",
+        "status": "UNVERIFIED",
+        "what": "The first frame of the run is the image part of the request (the keyframe, or the previous clip's last frame). video_settings.source_image is ignored at invoke level; the message image part is what generate.sh sends. Verify with one paid run before relying on it."
+      }
     }
   },
   "output": {
@@ -133,7 +197,7 @@
     "final_resolution": "1080x1920"
   },
   "duration_rules": {
-    "_comment": "The recreation rules (state.py model set, generate.sh, AGENTS.md rules 6 and 7), restated for the character copies, with this model's minimum.",
+    "_comment": "The duration rules (AGENTS.md rules 6 and 7) for every route, with each model's minimum.",
     "whole_seconds": "The duration is a whole number of seconds, from min_duration_s (5) to max_duration_s (15). Supagen allows 5 to 15 for both models. A segment planned shorter than 5 s is generated at 5 s and trimmed at assembly.",
     "cap": "Check the range when the model is chosen (state.py model set) and again before each generation (generate.sh).",
     "unknown_model": "Refuse a model slug that is not in known_model_limits.",
@@ -214,5 +278,31 @@
       "motion (Kling 3.0 Pro Motion Control, 2026-10-14, a second video)": "first take rejected at gate B: the start picture was a cropped front anchor, so Kling kept its bright room and still camera and the reaction read as a yawn. Second take, from a keyframe that copies the clip's first frame (the dark room, the phone below the face, the clothes, mid-step): approved by the founder, written into approval.json by hand. Every frame with a face was closer to the character (median 0.522 to the character, 0.233 to the reference), but identity.py read FAIL (a face in 4 of 8 frames): three of its samples fell in the 3.0 s padding after the 2.0 s range, and one in the range had the hand over the mouth. The review length gate also compared the padded 2.93 s file with the 2.0 s range. Both now measure the clip's range (identity.py samples inside it; review.py accepts the padded length)."
     },
     "decision": "Founder, 2026-10-07, final 2026-10-14: Kling 3.0 Pro Motion Control on Supagen (the motion route, template ugc-character-face-kling-motion) is the route of every reaction video with a reference. It gave correct text removal, motion, timing, clothes, room and hair, and the closest face. Wan 2.2 Animate replace (the replace route) is the backup: name it in the shot (motion_copy.route replace) when the motion route fails. The start picture decides the room and the camera: make the keyframe from the clip's first frame."
+  },
+  "routes": {
+    "_comment": "The generation route of a generated shot (shot generation.route; the default reference). Each route is one Supagen template with one version per model, and its own model record (scripts/character/state.py model set records the slug under the route its model belongs to). A motion-copy X shot takes motion_copy.routes instead.",
+    "reference": {
+      "template": "ugc-character",
+      "what": "reference-to-video: the character's anchors, the keyframe and the set as reference pictures (refs.json). The default."
+    },
+    "text": {
+      "template": "ugc-recreation",
+      "what": "text-to-video, no reference picture: the prompt alone. The character's identity is not carried (a note, never a refusal)."
+    },
+    "image": {
+      "template": "ugc-continuation",
+      "what": "image-to-video: one picture, the first frame: the keyframe approved at gate A, or the previous clip's approved last frame for a continuing shot."
+    }
+  },
+  "unsupported": {
+    "_comment": "Looks available, is not. Do not spend time rediscovering these.",
+    "gemini-omni-flash-1-1-reference-to-video": "Unreachable through Supagen. The adapter builds a fixed payload (aspect_ratio, duration, generate_audio, num_videos, prompt, resolution) and silently drops references sent as message parts, reference_images, source_video, or any extensions key; type:image is explicitly rejected. The fal endpoint requires image_url or reference_video_url, so the model cannot be invoked at all."
+  },
+  "provider_quirks": {
+    "_comment": "Field-level traps. Each cost a round trip or a wasted generation.",
+    "duration": "Never set video_settings.duration to an integer -- every fal model serialises it as \"20s\" and rejects its own string. Set it null and put the integer in extensions.duration.",
+    "minimax_resolution": "Put resolution in extensions as '768P' (uppercase). Supagen lowercases the top-level video_settings.resolution and fal rejects '768p'.",
+    "version_number": "The REST /api/v1/invoke endpoint silently ignores version_number and runs the ACTIVE version. Only the MCP tool honours it. Switch models with activate_version.",
+    "source_image": "Ignored at invoke level -- a bogus URL generated anyway instead of erroring. UNVERIFIED whether a message image content part works; test before relying on it."
   }
 }

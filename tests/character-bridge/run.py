@@ -1171,6 +1171,97 @@ def continuity_test(assemble_on):
     open(vj, "w").write(keep_v)
 
 
+def routes_test():
+    """The text and image routes (models.json routes; the recreation templates, now routes of
+    the character pipeline): the template each run names, what refs.json carries, the model
+    record per route, and the refusals before any cost. REQUEST_ONLY=1: nothing is sent."""
+    v_ = "v2-continuous"
+    vd = p("pipeline", "character", v_)
+    sp1, sp2 = (os.path.join(vd, "shots", f"{n}.json") for n in ("01-b", "02-b"))
+    keep1, keep2 = open(sp1).read(), open(sp2).read()
+    ro = {"REQUEST_ONLY": "1"}
+
+    def request(seg):
+        rq = os.path.join(vd, "segments", seg, "generated", "request-draft.json")
+        req = rj(rq) if os.path.exists(rq) else {}
+        for x in glob.glob(os.path.join(vd, "segments", seg, "generated", "*draft*")):
+            os.remove(x)
+        parts = ((req.get("messages") or [{}])[0]).get("content") or []
+        return req.get("template_slug"), [(x.get("type"), (x.get("source") or {}).get("file_id")) for x in parts
+                                          if x.get("type") != "text"]
+
+    # The image route: the continuing 02-b opens on 01-b's last frame, one picture, no opt-in.
+    sh2 = json.loads(keep2)
+    wj(sp2, {**sh2, "video": {**sh2["video"], "model": "minimax-h3-max-image-to-video"}})
+    gen2 = ["bash", f"{SC}/generate.sh", v_, "02-b"]
+    expect(f"{v_}: the image route with no model selected stops before any cost", gen2, ok=False,
+           contains="no image model is selected", env=ro)
+    expect(f"{v_}: state.py files an image-to-video model under the image route",
+           [PY, f"{SC}/state.py", "model", "set", "minimax-h3-max-image-to-video", "5"], contains="route image")
+    expect(f"{v_}: shots.py refs writes the first frame only for the image route",
+           [PY, f"{SC}/shots.py", "refs", v_, "02-b"], contains="the first frame only")
+    r2 = rj(os.path.join(vd, "segments", "02-b", "refs.json"))["references"]
+    frame = f"pipeline/character/{v_}/segments/01-b/last-frame.png"
+    out = expect(f"{v_}: generate.sh REQUEST_ONLY on the image route", gen2, env=ro, contains="IMAGE-TO-VIDEO")
+    tpl, shape = request("02-b")
+    ok = [x["file"] for x in r2] == [frame] and tpl == "ugc-continuation" and shape == [("image", f"offline:{frame}")] \
+        and "as the first frame of the run" in out
+    RESULTS.append((f"{v_}: the image route sends ugc-continuation one picture, 01-b's last frame", ok))
+    print(f"{'PASS' if ok else 'FAIL'}  {v_}: the image route sends ugc-continuation one picture, 01-b's last frame "
+          f"({tpl}, {shape})")
+    # The text route: no picture at all; a continuing shot cannot take it.
+    wj(sp2, {**sh2, "video": {**sh2["video"], "model": "minimax-h3-max-text-to-video"}})
+    expect(f"{v_}: state.py files a text-to-video model under the text route",
+           [PY, f"{SC}/state.py", "model", "set", "minimax-h3-max-text-to-video", "5"], contains="route text")
+    expect(f"{v_}: generate.sh refuses refs.json on the text route", gen2, ok=False,
+           contains="sends no reference picture", env=ro)
+    expect(f"{v_}: shots.py refs writes no refs.json for the text route", [PY, f"{SC}/shots.py", "refs", v_, "02-b"],
+           contains="no refs.json (the text route")
+    expect(f"{v_}: a continuing shot cannot take the text route", gen2, ok=False,
+           contains="the text route takes no picture", env=ro)
+    sh1 = json.loads(keep1)
+    wj(sp1, {**sh1, "video": {**sh1["video"], "model": "minimax-h3-max-text-to-video"}})
+    run([PY, f"{SC}/shots.py", "refs", v_, "01-b"])
+    pp1 = os.path.join(vd, "segments", "01-b", "prompt.txt")
+    keep_p1 = open(pp1).read() if os.path.exists(pp1) else None
+    open(pp1, "w").write("Vertical 9:16 phone video, a kitchen in daylight. Hands lift a small grey tabby. No text.")
+    gen1 = ["bash", f"{SC}/generate.sh", v_, "01-b"]
+    out = expect(f"{v_}: generate.sh REQUEST_ONLY on the text route", gen1, env=ro, contains="TEXT-TO-VIDEO")
+    tpl, shape = request("01-b")
+    ok = tpl == "ugc-recreation" and shape == [] and not os.path.exists(os.path.join(vd, "segments", "01-b", "refs.json"))
+    RESULTS.append((f"{v_}: the text route sends ugc-recreation the prompt alone", ok))
+    print(f"{'PASS' if ok else 'FAIL'}  {v_}: the text route sends ugc-recreation the prompt alone ({tpl}, {shape})")
+    wj(sp1, {**sh1, "video": {**sh1["video"], "model": "wan-3-prime-text-to-video"}})
+    expect(f"{v_}: a shot's model that is not its route's selected model stops before any cost", gen1, ok=False,
+           contains="the text route's selected model is minimax-h3-max-text-to-video", env=ro)
+    # The image route, not continuing: the keyframe approved at gate A, by its checksum.
+    wj(sp1, {**sh1, "video": {**sh1["video"], "model": "minimax-h3-max-image-to-video"}})
+    run([PY, f"{SC}/state.py", "model", "set", "minimax-h3-max-image-to-video", "5"])
+    run([PY, f"{SC}/shots.py", "refs", v_, "01-b"])
+    r1 = rj(os.path.join(vd, "segments", "01-b", "refs.json"))["references"]
+    ok = [x["kind"] for x in r1] == ["keyframe"]
+    RESULTS.append((f"{v_}: the image route's first frame is the shot's keyframe", ok))
+    print(f"{'PASS' if ok else 'FAIL'}  {v_}: the image route's first frame is the shot's keyframe ({r1})")
+    expect(f"{v_}: the image route refuses a keyframe not approved at gate A", gen1, ok=False,
+           contains="keyframe", env=ro)
+    # Supagen names each route's template from the storyboard.
+    out = expect(f"{v_}: supagen.py need names the route templates", [PY, p("scripts", "supagen.py"), "need", v_])
+    ok = '"ugc-continuation"' in out
+    RESULTS.append((f"{v_}: supagen.py need reads the shots' routes", ok))
+    print(f"{'PASS' if ok else 'FAIL'}  {v_}: supagen.py need reads the shots' routes")
+    open(sp1, "w").write(keep1)
+    open(sp2, "w").write(keep2)
+    if keep_p1 is None:
+        os.remove(pp1)
+    else:
+        open(pp1, "w").write(keep_p1)
+    run([PY, f"{SC}/shots.py", "refs", v_])
+    sd = p("pipeline", "character", "state.json")
+    st = rj(sd)
+    st.pop("routes", None)
+    wj(sd, st)
+
+
 # ---------------------------------------------------------------- per fixture
 def approve_segment(video, seg, f):
     rel = os.path.relpath(f, p("pipeline", "character", video, "segments", seg))
@@ -1957,6 +2048,7 @@ def main():
     motion_copy(assemble_on)
     # ---- v2: one take over two clips: 02-b opens on the last frame of 01-b
     continuity_test(assemble_on)
+    routes_test()
     motion_design_test(assemble_on)
     motion_phone_test(assemble_on)
     motion_panel_test(assemble_on)

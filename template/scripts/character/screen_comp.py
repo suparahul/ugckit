@@ -4,8 +4,8 @@
     screen_comp.py <plate> <insert.json> <out.mp4> <workspace> <work dir>
     screen_comp.py --propose-grade <plate> <insert.json> <workspace> <work dir>
 
-Started from scripts/screen_comp.py (the recreation compositor, which stays as it is);
-the character pipeline's insertion upgrades are here. Run it through
+The compositor of the kit (an insert.json written for the recreation stages from before
+still runs). Run it through
 scripts/character/composite.sh. For every frame it finds the green quad, warps the app
 into it, and composites through the green key, so what is not green over the screen (a
 thumb, a finger) stays in front.
@@ -409,7 +409,7 @@ def composite(plate, spec, out_path, proj, work):
                 zw = cv2.warpPerspective(zone, Mh, (W, H), flags=cv2.INTER_NEAREST) > 0.5
                 occl = ((green == 0) & ~(zw & dark)).astype(np.float32)
             else:
-                # The recreation rule: not green and not dark is a thumb; dark is the
+                # The first rule: not green and not dark is a thumb; dark is the
                 # model's notch or a shaded edge, and the app covers it.
                 occl = ((green == 0) & ~dark).astype(np.float32)
             occl = cv2.GaussianBlur(occl, (0, 0), soften)

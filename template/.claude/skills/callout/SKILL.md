@@ -51,8 +51,8 @@ deck selects it and how it is made.
    chroma green; then put the screen in: build the screen as HTML from its source, with the
    deck's in-app text, and screenshot it (headless Chrome); find the green quad on the
    plate, warp the screen into it and composite through the green mask, so fingers over
-   the screen stay in front (the method of `scripts/screen_comp.py`, which does this for
-   video). Keep the script in `files/<post>/callout/`. Deck: the product slide's image
+   the screen stay in front (the method of `scripts/character/screen_comp.py`, which does
+   this for video). Keep the script in `files/<post>/callout/`. Deck: the product slide's image
    prompt says "chroma", or the position names the phone, or the first Cards item names a
    phone. Placement in the prompt: "the phone is about N% of the frame width", "left edge
    at N% of the width", "top edge at about N% of the frame height", "running off the

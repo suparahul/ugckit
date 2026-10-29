@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Character pipeline state. The single source of truth for what is done, per video.
 
-A copy of the state logic of scripts/state.py, pointed at pipeline/character/state.json
-and scripts/character/models.json. The recreation state file is never read or written.
+The state of the character pipeline, pipeline/character/state.json, with the model of each
+generation route from scripts/character/models.json. pipeline/state/pipeline.json is never
+read or written here.
 A file existing on disk is not proof a stage completed -- it may be from an abandoned
 attempt. Only this file counts.
 
@@ -14,8 +15,10 @@ attempt. Only this file counts.
     state.py note <video> <text>
     state.py cost <video> <usd> <what>
     state.py videos
-    state.py model                                  # which generation model is active
-    state.py model set <slug> <duration_s>          # record a model switch
+    state.py model                                  # which generation model is active, per route
+    state.py model set <slug> <duration_s>          # record a model switch; a text or image
+                                                    # model (models.json routes) is filed
+                                                    # under its route
 """
 import json, os, sys, time
 
@@ -135,10 +138,17 @@ def main():
             lo = lim.get("min_duration_s") or 1
             if dur < lo:
                 trim, dur = dur, lo
-            d["model"] = {"slug": slug, "duration_s": dur,
-                          "price_per_s": lim.get("price_per_s"), "ts": now()}
+            rec = {"slug": slug, "duration_s": dur, "price_per_s": lim.get("price_per_s"), "ts": now()}
             if trim:
-                d["model"]["trim_to_s"] = trim
+                rec["trim_to_s"] = trim
+            route = lim.get("route")
+            if route:
+                # The text and image routes (models.json routes) keep their own record: a shot
+                # names its model, and the model names its route and template.
+                d.setdefault("routes", {})[route] = rec
+                print(f"route {route}: template {(spec.get('routes') or {}).get(route, {}).get('template')}")
+            else:
+                d["model"] = rec
             save(d)
             price = lim.get("price_per_s")
             cost = f"${price * dur:.2f}" if price else "unknown"
@@ -149,9 +159,9 @@ def main():
                   "(activate_version over MCP) -- REST invoke ignores version_number.")
         else:
             m = d.get("model") or {}
-            if not m:
+            if not m and not d.get("routes"):
                 sys.exit("no model selected -- run: scripts/character/state.py model set <slug> <seconds>")
-            print(json.dumps(m, indent=2))
+            print(json.dumps(dict(m, routes=d["routes"]) if d.get("routes") else m, indent=2))
         return
 
     if cmd == "videos":

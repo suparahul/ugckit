@@ -1,9 +1,8 @@
 """The green phone screen of a character plate: the key, the corner fit, the tracking
 modes and the geometry gates. Shared by screen_comp.py (P4) and qc.py (P3). Free, local.
 
-The corner fit is the recreation compositor's (scripts/screen_comp.py), unchanged in what
-it does for one region; the tracking modes, the join of several green regions and the
-gates are the character pipeline's.
+The corner fit finds one green region's true corners; the tracking modes, the join of
+several green regions and the gates are built on it.
 """
 import json, math
 import numpy as np
@@ -78,7 +77,7 @@ def screen_region(mask, join=False, min_frac=0.01):
 
 def screen_quad(mask, join=False, max_frac=0.9):
     """The true screen corners, TL, TR, BR, BL, from the outer envelope of the green on
-    all four sides, with the rounded corners skipped (the recreation fit)."""
+    all four sides, with the rounded corners skipped."""
     H, W = mask.shape
     r = screen_region(mask, join)
     if r is None:
@@ -252,7 +251,7 @@ def morph(quads):
 def stabilise(quads, areas, spec, log=print):
     """Pass 2: the quad of every frame of the insert window, by the track mode.
 
-    per-frame  the recreation tracker: a 9-frame median rejects a bad fit, a light
+    per-frame  the first tracker: a 9-frame median rejects a bad fit, a light
                smoother (`smooth`, 7 to 31) follows a bezel that really morphs.
     locked     one median quad for the whole window, when the phone drifts under
                `locked_if_drift_pct_under` % of its width and the bezel hardly morphs;

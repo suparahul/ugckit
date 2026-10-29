@@ -205,3 +205,10 @@ The keep rate per segment type and the usable rate per set, from every video's
 `approval.json`, beside the planning values. **The stop rule:** a segment type under 40%
 after ten generations is not retried; the prompt, the set or the model changes. Write the
 usable rate per set into the handle's `world.json`.
+
+## Iterative learnings and improvements
+
+A dated list that agents add to over time, from the user's feedback on reviewed takes
+(AGENTS.md rule 16). Add new entries at the bottom under a new date heading (`### <date> —
+<what>`), with short IDs; keep the IDs. Where an entry disagrees with older text in this
+file, the entry says so; the older text is not rewritten until the user decides.

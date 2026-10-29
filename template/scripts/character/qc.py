@@ -5,7 +5,7 @@
     scripts/character/qc.py <video> <segment> --keyframe         the flat-on gate on the keyframe (gate A)
     scripts/character/qc.py <video> <segment> --composite [mp4]  the insertion gates on the composite (P4)
 
-Started from scripts/qc.py, pointed at pipeline/character/<video>/segments/<segment>/.
+It reads pipeline/character/<video>/segments/<segment>/.
 
 On the plate it writes a contact sheet and per-shot frames next to the video and prints:
   - detected cuts vs the cut times the prompt asked for

@@ -1,5 +1,5 @@
 {
-  "_comment": "The character pipeline's desired state in Supagen. The supagen-setup skill creates from it, through MCP and just in time, only the templates a locked video plan needs (scripts/supagen.py need <video>); it never creates a slug or a version that already exists. It is separate from scripts/templates.json so that the recreation templates and their behaviour do not change. Model limits and prices are in models.json beside this file.",
+  "_comment": "The character pipeline's desired state in Supagen. The supagen-setup skill creates from it, through MCP and just in time, only the templates a locked video plan needs (scripts/supagen.py need <video>); it never creates a slug or a version that already exists. One template per generation route (models.json routes: ugc-character, ugc-recreation for the text route, ugc-continuation for the image route) and per motion-copy route; the watching layer of reference-read is in scripts/reference/templates.json. Model limits and prices are in models.json beside this file.",
   "templates": [
     {
       "slug": "ugc-character",
@@ -132,6 +132,133 @@
           }
         }
       ]
+    },
+    {
+      "slug": "ugc-recreation",
+      "name": "ugc-recreation",
+      "output_type": "video",
+      "required": false,
+      "description": "The text route of the character pipeline (a shot's generation.route text): text-to-video, no reference picture, one version per model. The character's identity is not carried. Created just in time when a plan's shot names the route (scripts/supagen.py need <video>).",
+      "_version_rules": "Every version here MUST keep system_instructions unset, variables empty, duration null, and the integer duration inside extensions. Those four together are AGENTS.md rules 4 and 6.",
+      "versions": [
+        {
+          "name": "v1-minimax-h3-max-15s-9x16",
+          "activate": true,
+          "default": true,
+          "model_slug": "minimax-h3-max-text-to-video",
+          "model_id_hint": "3c4a4c0c-c9b7-4626-8a1d-b078438c191b",
+          "_model_note": "DEFAULT. $0.04/s -- by far the cheapest that does the job, and a full 15s run costs $0.60 against $2.80 for 20s of Wan. Caps at 15s and 768p. Tuned for prompt adherence, which is what this pipeline leans on hardest.",
+          "video_settings": {
+            "aspect_ratio": "9:16",
+            "generate_audio": true,
+            "n": 1,
+            "duration": null,
+            "extensions": {
+              "duration": 15,
+              "resolution": "768P"
+            }
+          },
+          "_resolution_note": "resolution lives in extensions as '768P', NOT in top-level video_settings. Supagen lowercases the top-level field and fal rejects '768p' with \"Input should be '480P' or '768P'\". Verified against a working invocation. Same class of bug as duration."
+        },
+        {
+          "name": "v2-wan-3-prime-20s-9x16",
+          "activate": false,
+          "model_slug": "wan-3-prime-text-to-video",
+          "model_id_hint": "2e2b1be5-db36-49db-9c17-5589a4974bb7",
+          "_model_note": "Use when you need longer than 15s -- it is the only option that reaches 30s. $0.14/s, so 20s is $2.80. 720p.",
+          "video_settings": {
+            "aspect_ratio": "9:16",
+            "resolution": "720p",
+            "generate_audio": true,
+            "n": 1,
+            "duration": null,
+            "extensions": {
+              "duration": 20
+            }
+          }
+        },
+        {
+          "name": "v3-gemini-omni-1-1-10s-9x16",
+          "activate": false,
+          "model_slug": "gemini-omni-flash-1-1-text-to-video",
+          "model_id_hint": "c67f0a46-b311-424e-831a-cd879b8bc539",
+          "_model_note": "Best quality per second measured so far -- word-perfect dialogue, flatter green screen (within-frame G std 12.3 vs Wan's 14.6), genuine over-the-shoulder framing. Capped at 10s, so only for short pieces. $0.10/s.",
+          "video_settings": {
+            "aspect_ratio": "9:16",
+            "resolution": "720p",
+            "generate_audio": true,
+            "n": 1,
+            "duration": null,
+            "extensions": {
+              "duration": 10
+            }
+          }
+        }
+      ],
+      "route": "text"
+    },
+    {
+      "slug": "ugc-continuation",
+      "name": "ugc-continuation",
+      "output_type": "video",
+      "required": false,
+      "description": "The image route of the character pipeline (a shot's generation.route image): image-to-video. The first frame is the shot's keyframe approved at gate A, or, for a continuing shot, the previous clip's approved last frame. One version per model; Wan 3 Prime takes 30 s. Created just in time when a plan's shot names the route (scripts/supagen.py need <video>).",
+      "_seed_frame_status": "UNVERIFIED MECHANISM. video_settings.source_image is IGNORED at invoke level -- tested with a deliberately bogus image URL, which generated anyway instead of failing. The documented alternative is a message content part {\"type\":\"image\",\"source\":{\"file_id\":...}} alongside the prompt text, which is what extend.sh sends, but that has NOT been confirmed to reach the model. Verify with one cheap generation before relying on this.",
+      "versions": [
+        {
+          "name": "v1-minimax-h3-max-i2v-15s-9x16",
+          "activate": true,
+          "default": true,
+          "model_slug": "minimax-h3-max-image-to-video",
+          "model_id_hint": "df5ae310-219f-49ca-86ed-f972b0ffe531",
+          "_model_note": "$0.04/s, 15s cap, 768p. Pair with the MiniMax generation version.",
+          "video_settings": {
+            "aspect_ratio": "9:16",
+            "generate_audio": true,
+            "n": 1,
+            "duration": null,
+            "extensions": {
+              "duration": 15,
+              "resolution": "768P"
+            }
+          }
+        },
+        {
+          "name": "v2-wan-3-prime-i2v-20s-9x16",
+          "activate": false,
+          "model_slug": "wan-3-prime-image-to-video",
+          "model_id_hint": "0d9f038d-a590-459b-97be-d7b99bbfdb04",
+          "_model_note": "$0.28/s -- DOUBLE the text-to-video price. A 20s continuation is $5.60. Reaches 30s.",
+          "video_settings": {
+            "aspect_ratio": "9:16",
+            "resolution": "720p",
+            "generate_audio": true,
+            "n": 1,
+            "duration": null,
+            "extensions": {
+              "duration": 20
+            }
+          }
+        },
+        {
+          "name": "v3-gemini-omni-1-1-i2v-10s-9x16",
+          "activate": false,
+          "model_slug": "gemini-omni-flash-1-1-image-to-video",
+          "model_id_hint": "bc2a0468-f87e-4fef-be45-5be0c2a253e7",
+          "_model_note": "$0.10/s, 10s cap. Also supports an end frame, so two seeds can bracket a segment.",
+          "video_settings": {
+            "aspect_ratio": "9:16",
+            "resolution": "720p",
+            "generate_audio": true,
+            "n": 1,
+            "duration": null,
+            "extensions": {
+              "duration": 10
+            }
+          }
+        }
+      ],
+      "route": "image"
     }
   ]
 }

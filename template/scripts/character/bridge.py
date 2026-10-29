@@ -591,8 +591,9 @@ def check_beats(plan, beats, lines, length, pins, subjects, sets, assets, narrat
             check_reaction(plan, tag, b, i == 1, perf, framing, layout, src, cast, plan.get("overlays") or [],
                            ed, out)
         # The cast and the world.
-        if generated and framing == "face" and cast not in ("human", "mascot"):
-            out.bad(f"{tag}: a generated face needs a cast (cast_kind human or mascot)")
+        if generated and framing == "face" and cast not in ("human", "mascot") and plan.get("quick_test") is not True:
+            out.bad(f"{tag}: a generated face needs a cast (cast_kind human or mascot); only the quick "
+                    "test (quick_test true, the text route) has none")
         if generated and framing == "hands_only" and cast != "human":
             out.bad(f"{tag}: generated hands belong to a pinned human character (cast_kind human); "
                     "supplied hands come from a source asset")
@@ -687,6 +688,26 @@ def motion_block(shot):
 def motion_spec(spec):
     """models.json motion_copy (face_replace in a workspace not updated yet)."""
     return (spec or {}).get("motion_copy") or (spec or {}).get("face_replace") or {}
+
+
+GEN_ROUTES = ("reference", "text", "image")
+
+
+def gen_route(shot, spec=None):
+    """The generation route of a generated shot (models.json routes): the route of its
+    video.model (known_model_limits.<model>.route), else reference, the default
+    (ugc-character). text is text-to-video with no reference picture (ugc-recreation);
+    image is image-to-video from one first frame (ugc-continuation). A motion-copy X shot
+    takes motion_copy.routes instead."""
+    spec = spec or json.load(open(os.path.join(ROOT, "scripts", "character", "models.json")))
+    model = ((shot or {}).get("video") or {}).get("model")
+    return (spec["known_model_limits"].get(model) or {}).get("route") or "reference"
+
+
+def route_template(route, spec=None):
+    """The Supagen template of a generation route (models.json routes.<route>.template)."""
+    spec = spec or json.load(open(os.path.join(ROOT, "scripts", "character", "models.json")))
+    return ((spec.get("routes") or {}).get(route) or {}).get("template") or "ugc-character"
 
 
 def check_reaction_refs(plan, out, verify_files=False):

@@ -214,6 +214,25 @@ Then check them, and write each segment's `refs.json` (and, for a phone segment,
     scripts/character/shots.py refs <video>
     scripts/character/shots.py supplied <video>        # only for a C segment with insert
 
+**The generation route of a shot** is its `video.model`'s route in `models.json`
+(`routes`; `scripts/character/state.py model set` files the model under it):
+
+- `reference`, the default: `ugc-character`, reference-to-video, the anchors and the
+  keyframe as references. The character's identity holds.
+- `image`: `ugc-continuation`, image-to-video. One picture, the first frame: the shot's
+  keyframe approved at gate A, or the previous clip's last frame for a continuing shot. The
+  keyframe carries the character. MiniMax H3 Max ($0.04/s, 15 s), Wan 3 Prime ($0.14/s, up
+  to 30 s: one long take), Gemini Omni Flash 1.1 ($0.10/s, 10 s). Its first-frame input is
+  UNVERIFIED until one paid run per model.
+- `text`: `ugc-recreation`, text-to-video, no picture: the prompt alone. The same three
+  models. The character's identity is not carried: say so to the user, and use it only on
+  their choice (a shot with no pinned character in frame, or a quick test). A text shot
+  never continues a clip.
+
+`refs.json` follows the route: `shots.py refs` writes none for a text shot and only the
+first frame for an image shot. Ask how long the piece is before you recommend a model:
+length is what forces the choice.
+
 The refs.json of a continuing shot opens on
 `pipeline/character/<video>/segments/<prev>/last-frame.png`. The file does not exist yet:
 it is written when `<prev>` is approved at gate B.
@@ -270,13 +289,16 @@ line with its name in capitals:
     (opening look, no name)   vertical 9:16 phone video, the set, the light, the flaws by name
     REFERENCES                one line per refs.json file, naming the file: what it controls, what it does not
                               (a continuing shot: "last-frame.png is the first frame: the last frame of <prev>")
-    STRUCTURE                 shot count, exact cut times
+    STRUCTURE                 shot count, exact cut times; a recreation's beat camera ("a slow push-in
+                              from 1.2 s", "handheld, small sway") from the plan's `camera`
     SUBJECT                   the identity lock, pasted; the outfit; the signature details; counts as numbers
     SETTING                   the set lock, pasted; "no other location"
     ANIMALS/PROPS             when a fixed subject is in the shot: its true size; each prop's owner
     SHOT n (a to b s)         action first, then the line in quotes with its delivery note; "End state: ..."
     THE PHONE SCREEN          O, G, S, H, F only (below)
-    PERFORMANCE               "She speaks every line on camera with lip sync"; anti-monotone language
+    PERFORMANCE               "She speaks every line on camera with lip sync"; anti-monotone language;
+                              the beat's `delivery_pace` as numbers ("229 words a minute, the longest
+                              pause 0.5 s"), never an adjective
     AUDIO                     the voice reference binding; room sounds as events; no music
     DIALOGUE                  the frozen words, exactly
     CONSISTENCY               what cannot change: face, hair, outfit, props, counts, geography

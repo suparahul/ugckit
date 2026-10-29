@@ -4,8 +4,10 @@
 #   scripts/character/generate.sh <video> <segment> [template_slug] [prompt_file]
 #
 # <segment> is the folder name under pipeline/character/<video>/segments/, e.g. 01-t.
-# A copy of scripts/generate.sh, pointed at pipeline/character/ and
-# scripts/character/models.json. The recreation script is not changed.
+# The one generator of the kit. The shot's route (models.json routes, from its video.model)
+# names the template: ugc-character (reference-to-video, the default), ugc-recreation (text
+# route: text-to-video, no picture) or ugc-continuation (image route: image-to-video from the
+# approved keyframe or the previous clip's last frame); an X shot takes its motion-copy route.
 #
 # REST, not MCP: generation runs for minutes and MCP tool calls abort at 60s.
 # This is AGENTS.md rule 2 and it is not negotiable.
@@ -53,7 +55,7 @@ case "${SEG##*-}" in
   r|p|R|P) echo "FATAL: $SEG is not generated (R and P are the real recording, or a motion-designed screen rendered locally by motion_design.py: a video model never generates an app screen)" >&2; exit 1 ;;
 esac
 NAME="$VIDEO.$SEG"
-SLUG=${3:-ugc-character}
+SLUG=${3:-}
 PROJ="$(cd "$(dirname "$0")/../.." && pwd)"
 SEGDIR="$PROJ/pipeline/character/$VIDEO/segments/$SEG"
 PROMPT=${4:-$SEGDIR/prompt.txt}
@@ -62,21 +64,29 @@ mkdir -p "$OUT"
 rm -f "$OUT/.continuity"
 
 set -a; . "$PROJ/.env"; set +a
-# Who runs this segment: Supagen, or fal.ai for a motion-copy route with provider fal; and
-# whether it takes a prompt (a motion-copy route with prompt false takes none).
-read -r PROVIDER NEEDPROMPT < <(python3 - "$PROJ" "$VIDEO" "$SEG" <<'PROV'
+# Who runs this segment: Supagen, or fal.ai for a motion-copy route with provider fal;
+# whether it takes a prompt (a motion-copy route with prompt false takes none); and its
+# generation route (models.json routes: reference, text or image, from the shot's
+# video.model), which names the default template.
+read -r PROVIDER NEEDPROMPT ROUTE ROUTE_TPL < <(python3 - "$PROJ" "$VIDEO" "$SEG" <<'PROV'
 import json, os, sys
 root, video, seg = sys.argv[1:4]
 p = os.path.join(root, "pipeline", "character", video, "shots", f"{seg}.json")
-d = json.load(open(p)) if seg.lower().endswith("-x") and os.path.exists(p) else {}
+shot = json.load(open(p)) if os.path.exists(p) else {}
+d = shot if seg.lower().endswith("-x") else {}
 fx = d.get("motion_copy") or d.get("face_replace") or {}   # face_replace: a shot written before 2026-10-19
 spec = json.load(open(os.path.join(root, "scripts", "character", "models.json")))
+sys.path.insert(0, os.path.join(root, "scripts", "character"))
+import bridge
+route = "motion_copy" if fx else bridge.gen_route(shot, spec)
 if fx and not fx.get("route"):
     fx["route"] = (spec.get("motion_copy") or spec.get("face_replace") or {}).get("default_route")   # motion (founder, 2026-10-07)
 rt = ((spec.get("motion_copy") or spec.get("face_replace") or {}).get("routes") or {}).get(fx.get("route")) or {}
-print(rt.get("provider") or "supagen", 0 if rt.get("provider") == "fal" or rt.get("prompt") is False else 1)
+print(rt.get("provider") or "supagen", 0 if rt.get("provider") == "fal" or rt.get("prompt") is False else 1,
+      route, bridge.route_template(route, spec) if route != "motion_copy" else "-")
 PROV
 )
+[ -n "$SLUG" ] || SLUG=$([ "$ROUTE_TPL" = - ] && echo ugc-character || echo "$ROUTE_TPL")
 if [ "$PROVIDER" != fal ]; then
   [ -n "${SUPAGEN_API_KEY:-}" ] || { echo "SUPAGEN_API_KEY not set -- run the supagen-setup skill" >&2; exit 1; }
   [ -n "${SUPAGEN_WORKSPACE_ID:-}" ] || { echo "SUPAGEN_WORKSPACE_ID not set -- run the supagen-setup skill" >&2; exit 1; }
@@ -94,7 +104,17 @@ fi
 
 REFS=${REFS:-$SEGDIR/refs.json}
 USE_REFS=0
-if [ -f "$REFS" ]; then
+if [ "$ROUTE" = text ] && [ -f "$REFS" ]; then
+  echo "FATAL: $SEG is on the text route (text-to-video): it sends no reference picture, but refs.json is" \
+    "present -- run scripts/character/shots.py refs $VIDEO $SEG (it writes none for this route). Nothing was spent." >&2
+  exit 1
+elif [ "$ROUTE" = image ]; then
+  # Image-to-video: one picture, the first frame (the approved keyframe, or the previous
+  # clip's last frame). It starts the clip; it does not condition it, so no opt-in.
+  [ -f "$REFS" ] || { echo "FATAL: $SEG is on the image route: refs.json names its first frame --" \
+    "run scripts/character/shots.py refs $VIDEO $SEG. Nothing was spent." >&2; exit 1; }
+  USE_REFS=1
+elif [ -f "$REFS" ]; then
   if [ "${ALLOW_REFS:-0}" != "1" ]; then
     cat >&2 <<'WARN'
 refs.json is present, so this run is REFERENCE-TO-VIDEO.
@@ -110,11 +130,11 @@ WARN
 fi
 
 # ---- the gates before any cost: the storyboard, the character, the kinds of reference.
-python3 - "$PROJ" "$VIDEO" "$SEG" "$([ "$USE_REFS" = 1 ] && echo "$REFS")" <<'GATES' > "$OUT/.route" || exit 1
+python3 - "$PROJ" "$VIDEO" "$SEG" "$([ "$USE_REFS" = 1 ] && echo "$REFS")" "$ROUTE" <<'GATES' > "$OUT/.route" || exit 1
 import json, os, re, sys
 # The reference kinds before 2026-10-19, read as the new ones (bridge.OLD_KIND).
 OLD_KIND = {"face_replace_clip": "motion_clip", "face_replace_frame": "pose_frame"}
-root, video, seg, refs = sys.argv[1:5]
+root, video, seg, refs, route = sys.argv[1:6]
 vd = os.path.join(root, "pipeline", "character", video)
 ap = os.path.join(vd, "approval.json")
 a = (json.load(open(ap)).get("gate_a_storyboard") or {}) if os.path.exists(ap) else {}
@@ -151,12 +171,27 @@ mspec = mspec.get("motion_copy") or mspec.get("face_replace") or {}
 if isinstance(fx, dict) and not fx.get("route"):
     # A shot that names no route takes models.json motion_copy.default_route (motion, founder 2026-10-07).
     fx["route"] = mspec.get("default_route")
+# The text and image routes have their own model record (state.json routes.<route>).
+rec = {}
+if os.path.exists(st):
+    sd = json.load(open(st))
+    rec = (sd.get("model") if route == "reference" else (sd.get("routes") or {}).get(route)) or {}
+tpl_of = {"reference": "ugc-character", "text": "ugc-recreation", "image": "ugc-continuation"}
+if route in ("text", "image") and not fx:
+    if not rec.get("slug"):
+        sys.exit(f"FATAL: {seg} is on the {route} route but no {route} model is selected -- activate a version of "
+                 f"{tpl_of[route]} and run: scripts/character/state.py model set <slug> <seconds>. Nothing was spent.")
+    want_model = (shotd.get("video") or {}).get("model")
+    if want_model and want_model != rec.get("slug"):
+        sys.exit(f"FATAL: {seg} names {want_model} but the {route} route's selected model is {rec.get('slug')} -- "
+                 f"activate the {tpl_of[route]} version of {want_model} and run: scripts/character/state.py model "
+                 f"set {want_model} <seconds>. Nothing was spent.")
 if os.path.exists(shot) and os.path.exists(st) and not fx:
     want = (json.load(open(shot)).get("video") or {}).get("duration_seconds")
-    have = (json.load(open(st)).get("model") or {}).get("duration_s")
+    have = rec.get("duration_s")
     if want and have and int(want) != int(have):
         sys.exit(f"FATAL: {seg} is planned at {want}s but the selected length is {have}s -- activate "
-                 f"the ugc-character version at {want}s and run: scripts/character/state.py "
+                 f"the {tpl_of.get(route, 'ugc-character')} version at {want}s and run: scripts/character/state.py "
                  f"model set <slug> {want}")
 # A motion-copy reaction: the reference clip, trimmed and masked, is the motion input.
 fr ={x.get("id"): x for x in plan.get("reaction_refs") or []}.get((fx or {}).get("ref_id")) if fx else None
@@ -231,10 +266,35 @@ if refs:
                      "never attached as it is; a motion-copy reaction uses its trimmed, masked copy.")
         if seg.split("-")[-1].upper() == "X" and r.get("kind") == "voice":
             sys.exit(f"FATAL: {seg} is a silent reaction: no voice reference (a reaction hook is never spoken)")
+if plan.get("quick_test") is True and route != "text":
+    sys.exit(f"FATAL: {seg}: the quick test runs on the text route only (a text-to-video model in the shot's "
+             "video.model): it has no approved character to reference. Nothing was spent.")
+if route == "text" and plan.get("characters"):
+    print(f"note: {seg} is on the text route: no reference picture, so {', '.join(plan['characters'])} is "
+          "described by the prompt alone and may not look like the approved character (the user's choice)",
+          file=sys.stderr)
+# The image route: one picture, the first frame. Not continuing, it is this shot's keyframe,
+# exactly the one approved at gate A (by its checksum): the keyframe carries the character.
+if route == "image":
+    import hashlib
+    rl = json.load(open(refs)).get("references") or []
+    if len(rl) != 1 or rl[0].get("kind") not in ("keyframe", "neighbour-frame"):
+        sys.exit(f"FATAL: {seg} is on the image route: refs.json names one picture, the first frame (the keyframe, "
+                 f"or the previous clip's last frame) -- run scripts/character/shots.py refs {video} {seg}. Nothing was spent.")
+    if rl[0].get("kind") == "keyframe":
+        kp = os.path.join(root, rl[0].get("file", ""))
+        if not os.path.exists(kp):
+            sys.exit(f"FATAL: {seg}: no {rl[0].get('file')} -- make it (keyframes.sh) and get it approved at gate A")
+        if (a.get("keyframes_sha256") or {}).get(seg) != hashlib.sha256(open(kp, "rb").read()).hexdigest():
+            sys.exit(f"FATAL: {seg}: {rl[0].get('file')} is not the keyframe approved at gate A (approval.json "
+                     "gate_a_storyboard.keyframes_sha256). Show it to the user and record the approval again.")
 # Continuity: the previous clip's approved last frame, unchanged, first in refs.json.
 sys.path.insert(0, os.path.join(root, "scripts", "character"))
 import continuity
 cprev = continuity.source_of(shotd)
+if cprev and route == "text":
+    sys.exit(f"FATAL: {seg} continues from {cprev}, but the text route takes no picture: a continuing shot is on "
+             "the image or the reference route. Nothing was spent.")
 nf = [r for r in (json.load(open(refs)).get("references") or [] if refs else []) if r.get("kind") == "neighbour-frame"
       and isinstance(r.get("continuity"), dict)]
 if cprev or nf:
@@ -321,13 +381,15 @@ else:
 FRCOST
 )
 else
-  read -r MODEL DUR PRICE TRIM < <(python3 - "$PROJ" "$REFS_ARG" "$OUT/.continuity" <<'COST'
+  read -r MODEL DUR PRICE TRIM < <(python3 - "$PROJ" "$REFS_ARG" "$OUT/.continuity" "$ROUTE" <<'COST'
 import json, os, sys
-root, refs, cont = sys.argv[1], sys.argv[2], sys.argv[3]
+root, refs, cont, route = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 state = os.path.join(root, "pipeline", "character", "state.json")
 if not os.path.exists(state):
     sys.exit("no pipeline/character/state.json -- run: scripts/character/state.py model set <slug> <seconds>")
-m = (json.load(open(state)).get("model") or {})
+sd = json.load(open(state))
+# The text and image routes have their own model record (state.py model set files it by route).
+m = (sd.get("model") if route == "reference" else (sd.get("routes") or {}).get(route)) or {}
 if not m.get("slug"):
     sys.exit("no generation model selected -- run:\n"
              "  scripts/character/state.py model set <slug> <seconds>")
@@ -349,9 +411,11 @@ if refs and lim.get("max_reference_images"):
                  f"images but refs.json lists {n} -- drop the least needed ones")
 # A continuing run: the frame reaches the model only through its declared input.
 cin = (lim.get("continuity") or {}).get("input")
-if os.path.exists(cont) and cin != "reference":
+want_in = "first_frame" if route == "image" else "reference"
+if os.path.exists(cont) and cin != want_in:
     sys.exit(f"FATAL: {m['slug']} has continuity input {cin!r} (models.json known_model_limits.{m['slug']}.continuity): "
-             "only 'reference' has a request shape here; a clip on this model cannot continue. Nothing was spent.")
+             f"on the {route} route only {want_in!r} has a request shape here; a clip on this model cannot continue. "
+             "Nothing was spent.")
 print(m["slug"], dur, lim.get("price_per_s") or 0, m.get("trim_to_s") or 0)
 COST
 )
@@ -375,7 +439,11 @@ if [ -n "$FRINFO" ]; then
   elif [ "$FR_ROUTE" = motion ]; then MODE="MOTION COPY, motion route (Kling motion control: the approved first frame, the original clip's motion; Supagen)"
   else MODE="MOTION COPY, guided route (the clip guides a new clip; trimmed to the clip at assembly)"; fi
 else
-  MODE=$([ "$USE_REFS" = 1 ] && echo 'REFERENCE-TO-VIDEO (opted in)' || echo 'text-to-video')
+  case "$ROUTE" in
+    text)  MODE="TEXT-TO-VIDEO (the text route: the prompt alone; the character's identity is not carried)" ;;
+    image) MODE="IMAGE-TO-VIDEO (the image route: the first frame is the approved keyframe or the last frame before)" ;;
+    *)     MODE=$([ "$USE_REFS" = 1 ] && echo 'REFERENCE-TO-VIDEO (opted in)' || echo 'text-to-video') ;;
+  esac
 fi
 echo "project     $NAME"
 echo "template    $SLUG"
@@ -403,8 +471,10 @@ root, model, cont = sys.argv[1:4]
 c = json.load(open(cont))
 lim = json.load(open(os.path.join(root, "scripts", "character", "models.json")))["known_model_limits"][model]
 st = (lim.get("continuity") or {}).get("status", "UNVERIFIED")
-print(f"continuity  from {c['from']}: {os.path.basename(c['file'])} (sha256 {c['sha256'][:12]}) as the first "
-      f"reference image, in the keyframe's place ({st}: models.json continuity)")
+how = "first frame of the run" if (lim.get("continuity") or {}).get("input") == "first_frame" \
+    else "first reference image, in the keyframe's place"
+print(f"continuity  from {c['from']}: {os.path.basename(c['file'])} (sha256 {c['sha256'][:12]}) as the {how} "
+      f"({st}: models.json continuity)")
 CONT
 fi
 echo
