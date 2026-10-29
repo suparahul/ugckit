@@ -335,7 +335,7 @@ function readPlan() {
       if (c.length < 8) continue;
       const [day, md, short, slot, topic, format, arm, source] = c;
       const kind = kindOf(c, cols);
-      /* An old row that names originate (the retired stage 5) is a planned video like any other; the build names them in one warning. */
+      /* An old row that names originate (the stage 5 of the recreation path from before) is a planned video like any other; the build names them in one warning. */
       if (kind === "video" && namesOriginate(format)) originate++;
       const h = handles[short];
       if (!h) warn(`plan: row for unknown handle "${short}" (${md} ${slot})`);

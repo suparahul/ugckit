@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The hook library, queried rather than read. Input to the `originate` skill.
+"""The hook library, queried rather than read. Optional evidence for `video-plan` (a hook quoted, or a named variation).
 
 Points at a research corpus -- LIBRARY_DIR in .env -- holding library/hooks.jsonl and
 its companions. Thousands of hooks must not go through an agent's context, so every
@@ -31,7 +31,7 @@ def library_dir():
     d = os.path.expanduser(d)
     if not d:
         sys.exit("LIBRARY_DIR is not set. Add it to .env — it points at a research corpus\n"
-                 "checkout holding library/hooks.jsonl (see the originate skill).")
+                 "checkout holding library/hooks.jsonl (see the video-plan skill).")
     if not os.path.exists(os.path.join(d, "library", "hooks.jsonl")):
         sys.exit(f"{d} has no library/hooks.jsonl — LIBRARY_DIR is pointing at the wrong place.")
     return d

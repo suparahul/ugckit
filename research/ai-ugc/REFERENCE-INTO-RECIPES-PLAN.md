@@ -84,7 +84,8 @@ These were open; each takes the choice that keeps the most capability.
 - **D1. `ugc-recreation` and `ugc-continuation` become generation routes of the character
   pipeline.** They keep their slugs (a workspace that created them in Supagen keeps them)
   and move to `scripts/character/templates.json`; their models move to
-  `scripts/character/models.json`. A shot picks its route in `generation.route`:
+  `scripts/character/models.json`. A shot's route is the route of its `video.model`
+  (`known_model_limits.<model>.route`; no new field), named in `models.json` `routes`:
   - `reference` (the default): `ugc-character`, reference-to-video, as today;
   - `text`: `ugc-recreation`, text-to-video, no references: MiniMax H3 Max ($0.04/s, 15 s),
     Wan 3 Prime ($0.14/s, 30 s), Gemini Omni Flash 1.1 ($0.10/s, 10 s). The character's
@@ -175,7 +176,7 @@ reading's beats beside the draft's. The handle's rules, its defaults, the fact c
 ### 4.4 Supagen and production
 
 `video-lock` runs `supagen.py check <video>`, then `supagen-setup` creates only what the
-plan needs. `supagen.py need <video>` reads each shot's route: `ugc-character`,
+plan needs. `supagen.py need <video>` reads each shot's route (from its `video.model`): `ugc-character`,
 `ugc-recreation`, `ugc-continuation`, or a motion-copy route's template.
 `scripts/character/generate.sh` runs the route; `shots.py refs` writes no `refs.json` for
 a text shot and one picture (the keyframe, or the continuity frame) for an image shot.
@@ -226,9 +227,10 @@ is a planned video.
 ## 6. Files
 
 **New:** `.claude/skills/reference-read/SKILL.md`; `scripts/reference/{read.sh,
-ingest.sh, transcribe.sh, watch.sh, reading.py, templates.json}`;
-`scripts/reference/prompts/watching-layer.txt` (moved); `docs/reading.example.json`;
-`tests/reference-read/run.py`.
+reading.py, templates.json}`; moved into it with their history: `ingest.sh`,
+`transcribe.sh`, `watch.sh`, `prompts/watching-layer.txt`; `docs/reading.example.json`;
+`tests/reference-read/run.py`; the Atlas `lib/video-reference.ts`,
+`lib/video-reference.test.ts`, `components/production/VideoReference.tsx`.
 
 **Deleted:** the skills `ingest`, `watch`, `transcribe`, `breakdown`, `script`,
 `originate`, `generate`, `review`, `composite`, `deliver`; `scripts/ui.py`, `scripts/ui/`,
@@ -254,7 +256,7 @@ shot.example.json}`, `docs/character-model-known.md`, `brain/VIDEO-ANATOMY.md`, 
 - `--recreation`, `--watch`, `--continuation` and `need_recreation()` are removed. A call
   with one of them exits with one line naming the new commands.
 - New: `need --reading` (the watching layer) and `intent read:<key>`, for the read.
-- `need <video>` reads each shot's `generation.route` (D1).
+- `need <video>` reads each shot's route, from its `video.model` (D1).
 - `intent quick-test` stays (D8); `supagen-setup` then creates `ugc-recreation` for it.
 - `specs()` reads `scripts/character/templates.json` and `scripts/reference/templates.json`.
 - The record of an old workspace still lists the templates the old setup made; nothing is
@@ -302,4 +304,26 @@ Each was decided as above, to keep the most capability. Say if you want another 
 
 ## 10. Build log
 
-Filled in as the work is committed (§ 11 is the summary at the end).
+Branch `recreation-in-atlas`, from `setup-research-first` at `24c548e`. Not pushed.
+
+| Commit | What |
+|---|---|
+| Plan | this file |
+| Retired items | the `ugc-character-face-replace` template, the `edit` motion-copy route, the `wan-2-7-edit-video` model, their checks (bridge, shots, generate, supagen), their lines in the skills, AGENTS.md, `docs/character-model-known.md`, `capabilities.json`; an unknown route is now refused by name. The bridge test workspace records Supagen (it fixes the two failures the base branch had) |
+| Atlas | the `Recreate` column, the reference key, the Reference stage before the plan, the reading media, `originate` rows kept with a warning (a helper agent built it; 7 new tests) |
+| The read | `reference-read`, `scripts/reference/` |
+| Planning | the brief's `source`, the plan's `reference`, the close-copy notes, local recipes, `camera` and `delivery_pace`, REVIEW.md § The reference |
+| Routes | the text and image routes in `generate.sh`, `shots.py`, `state.py`, `models.json`, `templates.json`; `supagen.py` `--reading`, `--quick-test`; the quick test; route tests |
+| The recreation pipeline removed | the ten skills, the scripts, the Review UI, the stage folders, the stages in `state.py`; `doctor.py`, `ugckit`, `requirements.txt`, `.gitignore`, `.env.example`, `install.sh` (`RETIRED`), `setup` (the 0.5.0 migration), `teardown`, `product`, `apps`, `niche-read`, `atlas`, AGENTS.md, CLAUDE.md, README.md, VERSION 0.5.0; `tests/reference-read/` |
+
+Tests (all offline; nothing generated, Supagen not called): `tests/character-bridge` 396
+of 396 (380 before, with 2 failing on the base branch), `tests/reference-read` 33 of 33
+(new), `tests/video-planning` 43 of 43, `tests/reaction-library` 20 of 20,
+`tests/niche-marks` 12 of 12, Atlas `npm test` 217 of 217 (210 before), `tsc --noEmit`
+clean.
+
+Not done here: no paid run. The image route's first frame and the text route on a real
+Supagen workspace are unverified until one paid run each, with the user's yes. The
+migration was not run on the real workspace (`organic-factory`); `reading.py legacy` lists
+what it will offer there: six prompt folders, four plates, two composites, two
+transcripts.

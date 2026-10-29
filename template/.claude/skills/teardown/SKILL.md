@@ -1,6 +1,6 @@
 ---
 name: teardown
-description: Stage R5 — one thirteen-heading teardown per app, then hand the single best-performing post to stage 1 as the reference video. No script for the writing; pure synthesis.
+description: Stage R5 — one thirteen-heading teardown per app, then pick the single best video post worth recreating (a video row of the plan recreates it, through reference-read). No script for the writing; pure synthesis.
 ---
 
 # Stage R5 — teardown
@@ -23,7 +23,7 @@ is itself a finding. Do not add, drop or reorder them.
    alive or dead. Then the kill rule you can read off it.
 4. **Format portfolio** — every format tried, who uses it, its best post, and a verdict.
 5. **Hook patterns** — the reusable structures, quoted verbatim, with view counts as
-   evidence. This is the section the `originate` skill will actually use.
+   evidence. This is the section `video-plan` will actually use for a hook.
 6. **Product insertion** — where the app appears in the creative and in the caption,
    quoted verbatim. Including "it does not" where that is the answer.
 7. **Conversion strategy** — the whole path from view to install: bio link, pinned
@@ -50,32 +50,30 @@ point at where a claim came from, it belongs under heading 12, not stated as fac
 nothing to make a point land better. Where the sample is thin — one account, five posts —
 say the sample is thin in the sentence that makes the claim, not only in the caveat.
 
-## Then pick the winner and hand it over
+## Then pick the winner
 
-The last job of this stage is to choose the single post most worth recreating and give it
-to stage 1:
+The last job of this stage is to choose the single post most worth recreating. Choose on
+views first, then on whether it is recreatable: a post whose whole effect is a face and a
+phone is worth recreating; one that turns on a specific person's following is not. Say
+which you picked and why in one sentence.
 
-    scripts/handoff.sh <project> <app> <handle> <post-id>
+It is not made at once. When the user's plan has a video row for it (`production/PLAN.md`,
+the `plan` skill, "A video row"), the row's `Source` is this post and `Recreate` is `close`
+or `structure`; the `reference-read` skill reads it (`scripts/reference/read.sh <slug>
+research/<project>/<app>/<handle>/<post-id>`, which also marks it the handle's winner in
+the ledger), and video planning and the character pipeline make it. Without a plan yet,
+say the pick in the report and stop.
 
-It copies the post's `video.mp4` to `pipeline/00-source/<project>/reference.mp4`, ffprobes
-it, records the pick, and prints the `ingest.sh` line to run next.
-
-Choose on views first, then on whether it is recreatable: a post whose whole effect is a
-face and a phone is worth recreating; one that turns on a specific person's following is
-not. Say which you picked and why in one sentence.
-
-**If the best post is a slideshow, `handoff.sh` will refuse it, and it is right to.**
-There is no video for stage 1 to measure. Two honest options — hand over the best *video*
-post instead, or drop the reference half entirely and write the script from this teardown:
-
-    scripts/state.py entry <project> research      # then use the `originate` skill
+**If the best post is a slideshow, it cannot be read:** there is no video to measure
+(`read.sh` refuses a photo post). Pick the best *video* post instead, or plan the video
+from this teardown with no `Recreate`: `video-plan` reads the teardown as evidence.
 
 ## Finish
 
     scripts/state.py set <project> teardown done
 
 Report, per app, the thirteen headings' one-line findings; then the total computed spend
-for the whole research phase, and the post you handed over. Then run the `atlas` skill:
+for the whole research phase, and the post you picked. Then run the `atlas` skill:
 `scripts/atlas.sh` puts the whole network on screen at http://localhost:3210, and that is
 how the user should see what was found — not as a list in the chat. If heading 1 gave you
 App Store numbers with a source, write them to `research/<project>/<app>/app.json` first so

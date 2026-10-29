@@ -100,8 +100,7 @@ else:
     bad(".venv missing", "python3 -m venv .venv && .venv/bin/pip install -r requirements.txt")
 
 for mod, why in [("numpy", "frame maths"), ("cv2", "green-screen compositing"),
-                 ("faster_whisper", "transcription"), ("fastapi", "the local UI"),
-                 ("uvicorn", "the local UI")]:
+                 ("faster_whisper", "transcription")]:
     r = subprocess.run([PY, "-c", f"import {mod}"], capture_output=True)
     if r.returncode == 0:
         ok(mod, why)
@@ -325,7 +324,7 @@ else:
 
     lib = os.path.expanduser(env.get("LIBRARY_DIR", ""))
     if not lib:
-        say("  - LIBRARY_DIR not set (only the `originate` skill, research-led stage 5, reads it)")
+        say("  - LIBRARY_DIR not set (only `video-plan` reads it, as optional evidence for a hook)")
     elif not os.path.exists(os.path.join(lib, "library", "hooks.jsonl")):
         warn(f"LIBRARY_DIR has no library/hooks.jsonl ({lib})", "check the path")
     else:

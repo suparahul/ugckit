@@ -6,11 +6,11 @@
 __pycache__/
 *.pyc
 
-# Generated media is large and reproducible from the prompt. Keep the prompts, the
-# breakdowns and the state; leave the renders out of git.
-pipeline/00-source/*/
-pipeline/06-generated/*/*.mp4
-pipeline/07-composite/*/
+# The media of a reference's reading is large and reproducible from its source. Keep
+# reading.json, breakdown.md, the transcript and the state; leave the media out of git.
+apps/*/niche/video/readings/*/seg.mp4
+apps/*/niche/video/readings/*/seg.wav
+apps/*/niche/video/readings/*/sheets/
 !pipeline/*/.gitkeep
 
 # Scraped media is large and re-buyable; the analysis written from it is neither.

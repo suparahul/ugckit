@@ -29,7 +29,7 @@ Record it: `scripts/state.py niche <project> "<phrase>"`.
 If the user named an app, that app goes in the ledger first, and the search still runs:
 the point is to find its rivals.
 
-    scripts/state.py init <project> --entry research
+    scripts/state.py init <project>
     scripts/state.py app <project> <app> "named by the user"
 
 ## The first keyword list: every keyword carries the word "app"

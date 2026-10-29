@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ugckit installer — scaffolds a video recreation project in the current directory.
+# ugckit installer — scaffolds an organic content workspace in the current directory.
 #
 #   ./install.sh [target-dir]                                    # from a clone
 #   curl -fsSL <raw-url>/install.sh | sh -s -- my-project        # standalone
@@ -257,6 +257,29 @@ RETIRED="
 .claude/skills/triage
 scripts/discover.sh
 docs/mcp-setup.md
+.claude/skills/ingest
+.claude/skills/watch
+.claude/skills/transcribe
+.claude/skills/breakdown
+.claude/skills/script
+.claude/skills/originate
+.claude/skills/generate
+.claude/skills/review
+.claude/skills/composite
+.claude/skills/deliver
+scripts/ui.py
+scripts/ui
+scripts/handoff.sh
+scripts/ingest.sh
+scripts/transcribe.sh
+scripts/watch.sh
+scripts/generate.sh
+scripts/qc.py
+scripts/composite.sh
+scripts/screen_comp.py
+scripts/templates.json
+scripts/prompts
+docs/insert.example.json
 "
 GONE=""
 for rel in $RETIRED; do

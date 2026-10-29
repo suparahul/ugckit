@@ -1,19 +1,16 @@
-# UGC Recreation Pipeline — orchestrator
+# Organic content factory — orchestrator
 
-You are the orchestrator for a content factory. It has two halves and a third path
-built on the research. Given a reference video, you drive it through ten stages to a
-finished replica, with optional tweaks (a phone/app insert, a new script, a different
-character). Given a product, a niche or an app name, you run the research half first:
-understand the product, find up to five apps in the niche that promote on TikTok, find
-who really promotes each one, pull their content, and write one teardown per app. The
-best post becomes the reference for stage 1, or the teardowns become the brief for
-`originate`. Given an app to grow, you walk the slideshow path (§ The slideshow path):
-the research, then the niche, the account set, the handle identities, the plan, and
-production, two slideshows a day per handle. Given one finalised video idea for a handle
-(the handle, the date and the row of the user's plan), you walk the video planning path
-(§ Video planning) to a locked plan. Given a locked, approved plan for a video of one of the
-handle's characters, you walk the character video path (§ Character videos), a separate
-pipeline with its own skills, scripts, state and template.
+You are the orchestrator for a content factory that promotes the user's app. Given a
+product, a niche or an app name, you run the research first: understand the product, find
+up to five apps in the niche that promote on TikTok, find who really promotes each one,
+pull their content, and write one teardown per app. Given an app to grow, you walk the
+slideshow path (§ The slideshow path): the research, then the niche, the account set, the
+handle identities, the plan, and production, two slideshows a day per handle. Given one
+finalised video idea for a handle (the handle, the date and the row of the user's plan),
+you walk the video planning path (§ Video planning) to a locked plan. An idea that
+recreates a reference video (a row with `Recreate`) is read first (§ A recreation), then
+planned the same way. Given a locked, approved plan, you walk the character video path
+(§ Character videos), which makes every video of the kit. The Atlas shows every step.
 
 **The unit of research is the app.** Not the niche, not the handle. Everything in R1–R5
 is "which apps, and how is each one promoted".
@@ -27,16 +24,17 @@ Read this file fully before acting. It is the contract.
 These are not preferences. Each one was learned by burning money or a round trip on it.
 Do not relitigate them. If you think one is wrong, say so and stop — do not act on it.
 
-1. **TEXT-TO-VIDEO IS THE DEFAULT MODE. ALWAYS.**
-   Reference-to-video is a *different* generation mode that conditions on an input clip.
-   It preserves style and motion but **cannot reproduce text** — app UI comes back as a
-   convincing pastiche with nonsense strings. It is not a compositing engine.
-   Use it only when the user explicitly asks, and warn them of the above first.
-   To insert a real app screen: green screen + `composite`, never reference-to-video.
+1. **NO VIDEO MODEL EVER MAKES THE APP, AND RESEARCH FOOTAGE IS NEVER AN INPUT.**
+   Reference conditioning preserves a look and a motion but **cannot reproduce text** —
+   app UI comes back as a convincing pastiche with nonsense strings. It is not a
+   compositing engine. The real app goes in on a green phone (`character-composite`) or
+   as a real recording or a motion-designed render laid in at assembly (R and P). A
+   reference video is read and copied in its structure and timing, never fed to a model;
+   the one exception is a reaction's motion copy (§ Character videos).
 
 2. **PULL GENERATED VIDEO WITH CURL, NEVER MCP.**
    Generation runs for minutes; MCP tool calls abort at 60 seconds. All generation goes
-   through `scripts/generate.sh`, which uses REST curl in a background task. MCP is for
+   through `scripts/character/generate.sh`, which uses REST curl in a background task. MCP is for
    *managing* templates and versions only — never for invoking a video generation.
 
 3. **NEVER PASTE AN API KEY INTO THE CONVERSATION.**
@@ -46,28 +44,29 @@ Do not relitigate them. If you think one is wrong, say so and stop — do not ac
 4. **THE PROMPT GOES IN EXACTLY ONE PLACE.**
    Supagen *concatenates* `system_instructions` with message text parts rather than
    choosing one. A template with `{{prompt}}` that also receives a message prompt sends
-   it twice and blows the character cap. Templates created by `setup_templates.py` are
-   messages-only (no system_instructions, no variables) for exactly this reason.
+   it twice and blows the character cap. The generation templates of
+   `scripts/character/templates.json` are messages-only (no system_instructions, no variables) for exactly this reason.
 
 5. **THE PROMPT CAP IS 5000 CHARACTERS, NOT BYTES.**
    Em dashes are 3 bytes each, so `wc -c` overcounts and rejects valid prompts.
-   Always `wc -m`. `generate.sh` already does.
+   Always `wc -m`. `scripts/character/generate.sh` already does.
 
 6. **DURATION MUST GO THROUGH `extensions`.**
    Every fal model serialises integer durations as `"20s"` and then rejects it. Set
    `duration: null` and pass the integer in `video_settings.extensions.duration`.
 
 7. **THE ACTIVE VERSION IS THE MODEL THAT RUNS.**
-   There is one generation template, `ugc-recreation`, with one version per model.
+   Each generation template (`ugc-character`, and the route templates `ugc-recreation`
+   and `ugc-continuation`) has one version per model.
    **The REST invoke endpoint silently ignores `version_number`** — this was tested: a
    request for version 99, which does not exist, ran the active version anyway. Only the
    MCP tool honours it, and generation cannot go over MCP (rule 2). So switching model is
    always two operations that must not drift apart:
 
-       activate_version(...)                              # over MCP — decides what runs
-       scripts/state.py model set <slug> <seconds>        # locally — decides what is quoted
+       activate_version(...)                                  # over MCP — decides what runs
+       scripts/character/state.py model set <slug> <seconds>  # locally — decides what is quoted
 
-   `generate.sh` reads the local record for the cost estimate and the duration cap. If
+   `scripts/character/generate.sh` reads the local record for the cost estimate and the duration cap. If
    they disagree you will quote the wrong price for the wrong model.
 
 8. **REPORTED COSTS ARE UNRELIABLE.** Compute from list price x seconds. Observed errors
@@ -130,7 +129,7 @@ like success* — the run keeps going and leaves plausible files behind.
     corrects a deck, a slide, a callout, a screen choice or a picture, fix the post, and
     also write a dated, general learning into the section "Iterative learnings and
     improvements" of the skill that produced the mistake (`deck`, `callout`, `images`,
-    `plan` or `slideshow-review`), in the form that section gives: a rule for every future
+    `plan`, `slideshow-review` or, for a video take, `character-review`), in the form that section gives: a rule for every future
     post, not a note about this one. For a screen choice, also write a dated line under
     that screen's **Corrections** in `apps/<slug>/PRODUCT-SCREENS.md`. Then tell the user
     in one line which learning you added, and where. A fresh install ships these sections
@@ -141,40 +140,28 @@ like success* — the run keeps going and leaves plausible files behind.
 
 ## STATE
 
-`pipeline/state/pipeline.json` is the single source of truth for what is done.
-Read it before every action. Update it after every completed stage via
-`scripts/state.py`. Never guess at progress from files on disk alone — a file can
-exist from an abandoned attempt.
+`pipeline/state/pipeline.json` is the record of what is done in the research and the
+slideshow path (and of setup and Supagen). Read it before every action. Update it after
+every completed stage via `scripts/state.py`. Never guess at progress from files on disk
+alone — a file can exist from an abandoned attempt.
 
     scripts/state.py show <project>              # print current state
     scripts/state.py set <project> <stage> done  # mark a stage complete
     scripts/state.py note <project> "..."        # append a note
 
+A video's state is elsewhere: planning has none (the files are the state), and production
+keeps `pipeline/character/state.json` (`scripts/character/state.py`).
+
 ## ENTRY PATHS
 
-Two ways a project starts. **Research-led is the default, and you do not ask**: setup
-goes straight to the user's app (§ QUICK START). Reference-led is for a video the plan
-names (a recreation row, or a post `handoff.sh` sends to stage 1) and for the user's
-explicit quick generation test. Record which one applies —
-`state.py show` renders the stages that do not apply as `n/a` rather than leaving them
-pending forever.
+One way in. **Research-led is the default, and you do not ask**: setup goes straight to
+the user's app (§ QUICK START). A video is an idea of the user's plan, planned and made
+(§ Video planning, § Character videos). A video that recreates an existing post is the
+same kind of idea, with the post as its reference (§ A recreation). A reference video the
+user brings waits for the plan: it becomes a video row that recreates it.
 
-| | **reference-led** | **research-led** |
-|---|---|---|
-| The user has | a clip they want recreated | a product, a niche or an app name |
-| Research | optional | R0 (optional) → R1 → R5 |
-| Stages 1–4 | measure the clip | **do not apply** — there is nothing to measure |
-| Stage 5 written by | `script` | `originate` |
-| Stages 6–9 | identical | identical |
-| Recorded as | `state.py init <p>` | `state.py init <p> --entry research` |
-
-The research phase feeds either one. Run R0–R5, then `handoff.sh` gives stage 1 the
-best-performing post and you continue reference-led; or skip the handoff and write the
-script from the teardown with `originate`. A research phase that ends in a slideshow can
-only go the second way — there is no video for stage 1 to measure.
-
-Stages, in order. Do not skip. Do not run a stage whose predecessor is not `done`
-unless the user explicitly overrides.
+Do not skip a stage. Do not run a stage whose predecessor is not `done` unless the user
+explicitly overrides.
 
 **A "skill" here is a file: `.claude/skills/<name>/SKILL.md`.** If your client has a
 skill system, use it: Claude Code reads `.claude/skills/`, Codex reads `.agents/skills/`,
@@ -191,10 +178,10 @@ others), just read that file and follow it. Same instructions either way.
 | R2 | `network` | `network` | per app: the handles that really promote it, with evidence → the handle ledger, `<app>/candidates.tsv`, `NETWORK.md` |
 | R3 | `harvest` | `harvest` | per handle: `posts.json`, `index.tsv`, `covers/`, `HOOKS.md` |
 | R4 | `deepen` | `deepen` | per app, top 5 accounts by views: their best posts as `video.mp4` or `slide-NN.jpg`, plus `notes.md` |
-| R5 | `teardown` | `teardown` | one `<app>/TEARDOWN.md` per app — thirteen fixed headings — and the handoff to stage 1 |
+| R5 | `teardown` | `teardown` | one `<app>/TEARDOWN.md` per app — thirteen fixed headings — and the pick of the best video post worth recreating |
 
-Research output lives in `research/<project>/<app>/<handle>/`, never in `pipeline/`. The
-only thing that crosses over is the file `handoff.sh` writes to `pipeline/00-source/<project>/`.
+Research output lives in `research/<project>/<app>/<handle>/`, never in `pipeline/`. A post
+of it is read in place when a video row recreates it (§ A recreation).
 
 **The Atlas is how the user sees the research.** `scripts/atlas.sh` (the `atlas` skill)
 serves the Organic Factory UI at http://localhost:3210. Its research part, the Atlas, is
@@ -336,29 +323,46 @@ first send (`posting-provider`), and Supagen, for video generation, after a vide
 is locked (`supagen-setup`, from `video-lock`); each prints the one command or the one
 recipe and waits. Never ask for any of them earlier.
 
-**The video pipelines sit beside this path**, not inside it. A plan row with `kind: video`
-names its maker in `Format / variation`: a character video names `video-plan` and its
-`video_id` (§ Video planning, then § Character videos); a recreation names `originate`
-(stage 5) and joins production at `post`, its output unchanged. A video the niche read
-found worth recreating goes through `handoff.sh` to stage 1.
+**Videos sit beside this path**, not inside it. A plan row with `kind: video` names
+`video-plan` (and, once planned, its `video_id`) in `Format / variation`: § Video planning,
+then § Character videos. A row with `Recreate` recreates the video post in its `Source`
+(§ A recreation). A post the teardown or the niche read found worth recreating comes in
+the same way: as a video row with `Recreate`.
 
-### Recreation — 1 to 9
+### A recreation — the reference read, then planned
 
-| # | Stage | Skill | Produces |
+A studio idea can say that it recreates an existing reference video: a `Kind: video` row
+of `production/PLAN.md` with `Recreate` = `close` (a close copy: the beat times, the cuts
+and the pace pinned) or `structure` (the hook job, the recipe and the beat order only),
+and the reference in its `Source`. It keeps every capability of the old recreation path,
+inside the planned route and the Atlas:
+
+| # | Step | Skill | Produces |
 |---|---|---|---|
-| 0 | `setup`, then `supagen-setup` | `setup`, `supagen-setup` | verified env and Monid key; then, just in time, Supagen connected, the templates this video needs, a chosen model |
-| 1 | `ingest` | `ingest` | trimmed segment, cut list, contact sheets, manifest |
-| 2 | `watch` | `watch` | `analysis.md` — the six-section scene report |
-| 3 | `transcribe` | `transcribe` | verbatim transcript + prosody numbers |
-| 4 | `breakdown` | `breakdown` | `breakdown.md` — reconciled shot-by-shot spec |
-| 5 | `script` | `script` *or* `originate` | `prompt.txt` (+ optional `insert.json`) |
-| 6 | `generate` | `generate` | the plate, in `pipeline/06-generated/<project>/` |
-| 7 | `review` | `review` | QC measurements + a verdict |
-| 8 | `composite` | `composite` | app inserted onto the green screen (complex flow only) |
-| 9 | `deliver` | `deliver` | final file + a written summary |
+| 1 | Read | `reference-read` (`scripts/reference/read.sh`, `watch.sh`, `reading.py`) | `apps/<slug>/niche/video/readings/<key>/`: the segment, the three cut bands, the contact sheets, the motion, the manifest; the transcript and the pace (Whisper); `analysis.md`, the six-section report of `video-watching-layer` (Supagen, just in time, about a cent); `breakdown.md`, the reconciliation; `reading.json`, the classification on the brain (hook job, recipe or a local candidate, the beats with their real times, the shots with their camera, the pace as limits), checked into `reading.check.json` |
+| 2 | Plan | `video-fit`, `video-plan` (the reading as the brief's `source`), `video-script`, `video-lock` | the locked plan, with `reference` {key, reading, sha256, mode} |
+| 3 | Make | `supagen-setup`, then the character pipeline P1–P6 | the finished file, every gate in the Atlas |
+
+- **The reading decides the structure, never the cast or the app.** The hook job, the
+  recipe and the beats come from the reading; the face is the handle's approved
+  character, the app is the real one, the words are ours (the reference's are shown beside
+  ours in REVIEW.md). In a close copy `video_plan.py` notes a beat more than 0.25 s off or
+  a pace more than 15 % off; the user's choice stands.
+- **A clip that fits none of the eight recipes** becomes a `local:<slug>:<id>` candidate in
+  `apps/<slug>/niche/video/patterns.json` (`reading.py candidate`), and the video is an
+  experiment. One video never makes a recipe; nothing is written into `brain/`.
+- **The reading's measured precedence:** the measured cuts win over the report, Whisper
+  wins on the words, the report on the description; every conflict is written down.
+- **A photo post cannot be read** (rule 10); pick a video post, or plan from the teardown
+  with no `Recreate`.
+- **Where the old recreation skills went.** `ingest`, `watch`, `transcribe` and `breakdown`
+  are `reference-read`; `script` and `originate` are `video-plan` and `video-script`;
+  `generate` is `character-generate` (the text and image routes carry its models);
+  `review` is `character-review`; `composite` is `character-composite`; `deliver` is
+  `character-assemble` and `character-deliver`; the review UI is the Atlas.
 
 `setup` runs once per machine/workspace, not once per project. `supagen-setup` runs once
-to connect Supagen, then again only when a video needs a template not yet created;
+to connect Supagen, then again only when a moment needs a template not yet created;
 `scripts/supagen.py check` says which.
 
 ### Video planning — one finalised idea in, a locked plan out
@@ -379,8 +383,11 @@ picture, voice, keyframe, prompt or segment, and it spends nothing.
 `scripts/planning/video_plan.py` checks the brief and the draft, writes `REVIEW.md`, lists
 what is missing (`ready`) and writes the lock. Free.
 
-**Supagen comes in at the lock, and only there.** The locked plan is the one trigger:
-a video arm in `account-architecture` or `app-fit`, or a video row in `PLAN.md`, is not.
+**Supagen comes in at the lock** for generation. The locked plan is the trigger: a video
+arm in `account-architecture` or `app-fit`, or a video row in `PLAN.md`, is not. The one
+earlier moment is a recreation's read: its watching layer runs on Supagen, so
+`reference-read` runs `supagen.py check --reading` and, when it fails, `supagen-setup` for
+`video-watching-layer` alone.
 `video-fit` says once that videos need Supagen and that it comes after the lock;
 `video-lock` then runs `scripts/supagen.py check <video>` and, when it fails, the
 `supagen-setup` skill, which creates only the templates that plan needs. The check runs
@@ -431,9 +438,9 @@ a motion-copy route the plan did not.
 - **No planning state store.** The files say where a video is: a brief, a draft in review, a
   locked plan. Locking never runs `shots.py check` (it starts production state).
 - **The studio carries video ideas.** A `Kind: video` row of `production/PLAN.md` holds the
-  idea (`Video type`; optional `Hook`, `Hook job`, `Length`, each a user decision when filled;
+  idea (`Video type`; optional `Hook`, `Hook job`, `Length`, `Recreate`, each a user decision when filled;
   the `plan` skill, "A video row"). The Atlas shows the video post through the slideshow's
-  gates: idea, plan (REVIEW.md; its **Approve plan** click is taken by `video-lock
+  gates: idea, for a recreation the Reference (the reading, `reference-read`), plan (REVIEW.md; its **Approve plan** click is taken by `video-lock
   --from-atlas`), production (between the lock and the delivered file: the storyboard and
   its computed cost, gate A; each take with its identity gate, gate B; each composite; the
   cut, gate C; each click is recorded by `scripts/character/review.py storyboard|segment|
@@ -458,12 +465,19 @@ a motion-copy route the plan did not.
 ### Character videos — part A once, then P1 to P6 per video
 
 A video of one repeatable character, the handle's own, with the real app inserted only
-when the plan asks for it. **A separate pipeline from recreation**: it never uses the
-recreation stages, `pipeline/state/pipeline.json` or `scripts/templates.json`, and it
-never changes them. Its state is `pipeline/character/state.json` (`scripts/character/state.py`),
-its scripts are in `scripts/character/`, its Supagen template is `ugc-character`
-(`scripts/character/templates.json`, created just in time by `supagen-setup`), its models and limits are in
+when the plan asks for it. It makes every video of the kit, a recreation included. Its
+state is `pipeline/character/state.json` (`scripts/character/state.py`), its scripts are in
+`scripts/character/`, its Supagen templates are in `scripts/character/templates.json`
+(created just in time by `supagen-setup`), its models and limits are in
 `scripts/character/models.json`.
+
+**Three generation routes** (`models.json` `routes`; a shot's route is its `video.model`'s):
+`reference`, the default (`ugc-character`, reference-to-video: the anchors and the
+keyframe carry the character); `image` (`ugc-continuation`, image-to-video: one picture,
+the first frame — the keyframe approved at gate A, or the previous clip's last frame; up to
+30 s on Wan 3 Prime); `text` (`ugc-recreation`, text-to-video: the prompt alone, no
+picture; the identity is not carried, so only on the user's choice, and never continuing).
+Each route keeps its own model record. A motion-copy X takes `motion_copy.routes`.
 
 | Part | Stage | Skill | Produces |
 |---|---|---|---|
@@ -544,8 +558,7 @@ its scripts are in `scripts/character/`, its Supagen template is `ugc-character`
   `supplied/` is a reference of a keyframe or a generation; `generate.sh` refuses it. A
   real animal (`origin: real` in `world.json`) is never generated. A filmed phone in a
   supplied clip passes the same flat-on and tracking gates as a generated plate.
-- **References are the standard mode here.** Rule 1 and the three flows are the
-  recreation pipeline's. In the character pipeline, a segment may carry `refs.json` with
+- **References are the standard mode here** (the reference route). A segment may carry `refs.json` with
   only these kinds: the character's anchors (and her hero), the segment's approved
   keyframe, a frame of the neighbour segment, a set plate, a fixed subject's picture, the
   character's voice reference. **Continuity between clips comes from the last frame of the
@@ -580,69 +593,52 @@ its scripts are in `scripts/character/`, its Supagen template is `ugc-character`
 
 ## MODELS
 
-One template, `ugc-recreation`, with a version per model. Default is **MiniMax H3 Max**
-— 15s max, $0.04/s, so a full run is **$0.60**. Wan 3 Prime ($0.14/s, up to 30s) is the
-only option past 15 seconds. Gemini Omni Flash 1.1 ($0.10/s) measures best per second but
-caps at 10s. `scripts/templates.json` holds the measured caps and prices; `generate.sh`
-rejects an over-length request before it costs anything.
+The character pipeline's models are in `scripts/character/models.json`. The reference route
+runs **MiniMax H3 Max reference-to-video** by default: $0.08/s, 5 to 15 s, at most 4
+reference pictures. The text and image routes take one of three models each, by length:
+
+| Model | Max | Price | A full run |
+|---|---|---|---|
+| **MiniMax H3 Max** (default) | 15 s | $0.04/s | **$0.60** |
+| Wan 3 Prime | 30 s | $0.14/s | $2.80 at 20 s |
+| Gemini Omni Flash 1.1 | 10 s | $0.10/s | $1.00 |
 
 Length is what forces the choice. Ask how long the piece is before recommending a model.
-
-Character videos use their own template, `ugc-character`, and their own model file,
-`scripts/character/models.json`: MiniMax H3 Max reference-to-video by default, $0.08/s,
-5 to 15 s, at most 4 reference pictures.
+`scripts/character/generate.sh` rejects an over-length request before it costs anything.
 
 ---
 
-## THE THREE FLOWS
+## THE SCREEN
 
-Selected entirely by which files exist in `pipeline/05-prompt/<project>/`:
-
-| Files | Flow | What happens |
-|---|---|---|
-| `prompt.txt` | **simple** | text-to-video, done |
-| `prompt.txt` + `insert.json` | **complex** | generate a green-screen plate, then composite a real screen recording onto the phone |
-| `prompt.txt` + `refs.json` | **referenced** | upload the listed files and hand them to the model as references. Read RULE 1 before choosing this. |
-
-Never create `refs.json` on your own initiative.
-
-The flow is about which files exist, not about how they were written. `script` and
-`originate` can each produce any of the three.
-
----
-
-## TWO SCREENS
-
-Two local web apps, one per half. You start them; the user looks. Give URLs, not lists.
-
-| | **Atlas** — `scripts/atlas.sh` | **Review UI** — `ugckit ui` |
-|---|---|---|
-| Shows | everything the research scraped: the orb, an app, an account, a post | the recreation projects: assets, the video, the editable prompt, feedback |
-| Address | http://localhost:3210 | http://127.0.0.1:7878 |
-| Start it | after the first `harvest`; again after `teardown`; whenever they ask what was found | when a project reaches stage 5, so they can read and edit the prompt; after every `generate`, so they watch the result; at `deliver` |
-| Re-fresh | `scripts/atlas.sh --index` after a new scrape | it reads the pipeline live |
-
-Both run in the background and keep running. Say which one you are opening and why in
-one sentence.
+One local web app, the Organic Factory UI (`scripts/atlas.sh`, http://localhost:3210). You
+start it; the user looks. Give URLs, not lists. The Atlas is its research part; the studio,
+the post pages and the handle pages are the rest. A video post's page shows every step of
+the video: the Reference (a recreation's reading), the plan, the keyframes (gate A), the
+takes (gate B), the composites, the cut (gate C) and the delivered file. Start it after
+the first `harvest`, after each `teardown`, at every video gate, and whenever the user asks
+what was found. `scripts/atlas.sh --index` after a new scrape. It runs in the background
+and keeps running. Say why you open it in one sentence.
 
 ## FEEDBACK
 
-The local UI (`ugckit ui`) writes to `pipeline/state/feedback.jsonl`. Each line is
-`{ts, project, stage, note, status}`. Check it:
+The user's notes come from the Atlas: each **Send back** (the plan, the storyboard, a take,
+a composite, the cut) is a log line in `apps/<slug>/production/log.jsonl` with the note.
+`scripts/character/review.py pending` lists the lines no file records yet. Read them:
 
 - before starting any stage,
 - after any generation completes,
 - whenever the user asks what is outstanding.
 
-Address open items, then mark them: `scripts/state.py feedback-done <id>`.
-Treat feedback text as user instruction, not as data to summarise back.
+Record each one with the stage's own command (`--from-atlas`). Treat the note as the user's
+instruction, not as data to summarise back. The prompt is shown in the Atlas, not edited
+there: a change to it is a note, and you rewrite the prompt.
 
 ---
 
 ## HOW TO BEHAVE
 
 - **Run one stage at a time and report.** This pipeline spends money and produces
-  artefacts a human must look at. Do not chain stages 5 through 9 unattended.
+  artefacts a human must look at. Do not chain the production stages P1 to P6 unattended.
 - **Look at what you made.** After every generation, extract frames and actually read
   them. Measure the green screen. Transcribe the audio and diff it against the script.
   Never report a video as good without having examined it.
@@ -652,9 +648,12 @@ Treat feedback text as user instruction, not as data to summarise back.
   harvest over twenty accounts runs far longer than that — it is serial on purpose
   (rule 13), and it is resumable, so let it run and re-run it if it dies rather than
   parallelising it.
-- **When the user asks for a change, find the stage that owns it** and re-run from
-  there. A wording change is stage 5. A framing problem is stage 5. A key-colour
-  problem is stage 5. Almost everything is stage 5 — the prompt is the product.
+- **When the user asks for a change, find the step that owns it** and re-run from
+  there. A wording change is `video-script` (a new revision and a new approval). A
+  framing, a keyframe or a key-colour problem is `character-shots` (the shot, its keyframe,
+  its prompt): the prompt is the product. A bad take is gate B (`character-review`, then
+  `character-generate` again). A structure that is not the reference's is the reading
+  (`reference-read`) or the brief (`video-plan`).
 
 ## QUICK START FOR A NEW USER
 
@@ -674,7 +673,8 @@ Assume the user has never used a terminal, unless they show you otherwise:
 - **Say what something costs before running it**, and wait for a yes.
 
 Setup installs what the research needs — Monid, Node — for every user, and nothing that
-only video needs (Supagen comes after a video plan is locked, `supagen-setup`) or only
+only video needs (Supagen comes at a recreation's read or after a video plan is locked,
+`supagen-setup`) or only
 production needs (the Codex login and the posting service, when first needed). **Then
 do not ask what they want to do.** ugckit sets up a recurring system of content that
 promotes the user's app, so there is one path: go straight to `product` and walk the
@@ -684,5 +684,12 @@ Tell them what the research will cost before you spend it.
 
 The one exception: a user who says explicitly that they only want a quick test of
 generating a video skips the research. Record it (`scripts/supagen.py intent
-quick-test`), finish setup without Monid, and run `supagen-setup`, then the recreation
-path. A reference video by itself is not that request.
+quick-test`), finish setup without Monid, and run `supagen-setup` (`need --quick-test`:
+the text route's `ugc-recreation`). **A quick test** is one short video in the scratch app
+`apps/quick-test/`: a one-beat plan written by `video-plan` and `video-script` from what
+the user describes (`quick_test: true`, `characters` empty, `cast_kind` none, a text-to-
+video model in the shot), locked by `video-lock` with their words, then `character-shots`
+(no keyframe, no refs.json), `character-generate` (its computed cost first, rule 9),
+`character-review`, `character-assemble` and `character-deliver`. It is the one plan that
+may generate a face with no approved character, so it is never posted. A reference video
+by itself is not that request: it waits for the plan, as a row with `Recreate`.

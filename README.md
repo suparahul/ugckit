@@ -1,22 +1,24 @@
 # ugckit
 
-Give it a reference video. Get back your own version of it — same structure, your script,
-your character, optionally with a real app demo playing on a phone in the shot.
-
-Or give it your product, a niche or an app name. It works out the niche, finds up to five
+Give it your product, a niche or an app name. It works out the niche, finds up to five
 apps in it that promote on TikTok, finds who really promotes each one, pulls their content,
-transcribes the on-screen hook off every post, and writes one teardown per app. The
-best-performing post becomes the reference for the recreation pipeline, or the teardowns
-become the brief for a script written from scratch. Niche in, finished video out.
+transcribes the on-screen hook off every post, and writes one teardown per app.
 
-Or give it an app to grow. It researches the niche's slideshows, designs the accounts,
+Then give it an app to grow. It researches the niche's slideshows, designs the accounts,
 builds one handle at a time, plans two posts a day per handle, and then, post by post,
 writes the deck, makes the pictures on your Codex plan, composites the slides and sends
 them to your posting service. Every week it reads the numbers back into the plan. App in,
 two slideshows a day per handle out.
 
-It is an agent, a set of skills, the scripts they drive, and a local review UI. You talk
-to the agent; it runs the pipeline.
+Videos are ideas of the same plan. Each one is planned from the video anatomy (a hook job,
+a beat recipe, the handle's character) and made by the character pipeline, gate by gate.
+An idea can recreate a video you found: give the plan row the post and `Recreate`, and the
+kit reads it (its cuts, its words, its pace, its hook and recipe), then makes your own
+version of it — same structure, your script, your character, optionally with your real app
+on a phone in the shot.
+
+It is an agent, a set of skills, the scripts they drive, and a local UI, the Atlas. You
+talk to the agent; it runs the pipeline; you see and approve every step in the Atlas.
 
 ## The easiest way in
 
@@ -140,13 +142,14 @@ Ask the agent to run the **setup** skill first. It checks the tools and the Moni
 then goes straight to your app: the competitor apps, how each is promoted, the Atlas,
 then the strategy, the handles and the content plan. There is no choice of path to make.
 
-### Video generation (optional)
+### Video (optional)
 
-Setup never asks for Supagen. It is needed only to generate video, and the agent brings
-it in just in time, with the `supagen-setup` skill: after a video in your content plan is
-locked (`video-lock`), before the first generation. `video-fit` tells you this when your
-plan first asks for a video. The one other way in is to say you only want a quick test
-of generating a video; then setup skips the research and goes to `supagen-setup`.
+Setup never asks for Supagen. It is needed only for video, and the agent brings it in just
+in time, with the `supagen-setup` skill: when a video idea's reference is first read (its
+watching layer), or after a video in your content plan is locked (`video-lock`), before the
+first generation. `video-fit` tells you this when your plan first asks for a video. The one
+other way in is to say you only want a quick test of generating a video; then setup skips
+the research and goes to `supagen-setup`.
 
 Supagen is reached two ways, and you need both:
 
@@ -170,17 +173,17 @@ What `supagen-setup` does, in order:
 2. The agent calls `ping` and `list_workspaces` (the only real proof that the login
    happened) and writes the workspace id with `./ugckit workspace <id>`.
 3. You run `./ugckit key supagen`. It hides what you type; never paste the key in chat.
-4. The agent creates only the templates the locked plan needs (`scripts/supagen.py need
-   <video>`), activates each, and records it. `scripts/supagen.py check <video>` must pass
-   before the first generation, so nothing in Supagen is missing or half set up.
+4. The agent creates only the templates the moment needs (`scripts/supagen.py need
+   <video>`, or `need --reading` for a reference's read), activates each, and records it.
+   `scripts/supagen.py check <video>` must pass before the first generation, so nothing in
+   Supagen is missing or half set up.
 
 A workspace set up before Supagen left setup (setup done and a Supagen key) is read as
 Supagen done, with the templates the old setup made; its `.mcp.json` is kept.
 
 ## The pipeline
 
-Two halves. The research half is the path setup starts; the recreation half runs a video
-from your plan (or a quick generation test) once Supagen is set up.
+The research is the path setup starts. Its stages:
 
 | Stage | What happens | Cost |
 |---|---|---|
@@ -189,29 +192,29 @@ from your plan (or a quick generation test) once Supagen is set up.
 | R2 network | per app, the handles that really promote it — with evidence, or rejected | ~$0.02 a search |
 | R3 harvest | metrics, cover frames, and the on-screen hook off every cover | ~$0.02 an account |
 | R4 deepen | per app, top 5 accounts by views, their best posts as video or slides | free — reuses R3 |
-| R5 teardown | one thirteen-heading analysis per app, then hand the winner to stage 1 | — |
+| R5 teardown | one thirteen-heading analysis per app, and the best video post worth recreating | — |
 
 The unit of research is the app. A niche is a short phrase — `cat care`, `looksmaxxing`.
 
 A full app teardown is a few cents of Monid. The expensive resources are turns and
 attention, not API calls.
 
-| Stage | What happens | Cost |
+A video of your plan goes through these steps. Each one shows on the post's page in the
+Atlas, and each gate is your click there:
+
+| Step | What happens | Cost |
 |---|---|---|
-| 0 setup | verify environment and the Monid key (Supagen comes later: `supagen-setup`) | — |
-| 1 ingest | trim the reference, measure cuts, contact sheets | free, local |
-| 2 watch | Gemini describes the scene in six sections | ~$0.01 |
-| 3 transcribe | local Whisper transcript + prosody numbers | free, local |
-| 4 breakdown | reconcile all three into one spec | — |
-| 5 script | write `prompt.txt` (+ `insert.json`) | — |
-| 5 originate | *or* write it from research instead of from a video | — |
-| 6 generate | make the video | $0.60 default |
-| 7 review | measure cuts, green screen, dialogue, pitch | free, local |
-| 8 composite | put a real app screen on the phone | free, local |
-| 9 deliver | final check and handover | — |
+| reference-read (a recreation only) | trim the reference, measure its cuts, contact sheets, Gemini's six-section report, local Whisper transcript and pace, the breakdown, its hook job and recipe | ~$0.01 (the report), the rest free |
+| video-fit, video-plan, video-script | the anatomy, the brief, the script with every word, beat and time | — |
+| video-lock | your approval of the plan | — |
+| character-shots | the shots, the keyframes, the prompts; gate A, the storyboard and its cost | — |
+| character-generate | one segment per run, after your yes to its computed cost | from $0.20 a 5 s segment |
+| character-review | measure the take (cuts, green screen, dialogue, pitch, identity); gate B | free, local |
+| character-composite | put the real app screen on the phone | free, local |
+| character-assemble, character-deliver | one file, captions and overlays; gate C; the honest summary | free, local |
 
 Progress lives in `pipeline/state/pipeline.json`. The agent reads it before every action,
-so you can stop and resume at any point. That matters most in the research half: a harvest
+so you can stop and resume at any point. That matters most in the research: a harvest
 over twenty accounts runs for a long time, and every stage of it is resumable — an account
 already scraped is not paid for twice, a cover already on disk is not fetched again.
 
@@ -252,43 +255,30 @@ Its decks are 10 slides at most, because Instagram's API takes 10. Its numbers c
 Post Bridge, with no Monid call; its saves are not reported by any source. The research
 stays TikTok only. Details: `docs/instagram.md` in your folder.
 
-Progress is S1–S6 in `pipeline/state/pipeline.json` (`./ugckit state show <slug>`). A video the
-niche read found worth recreating hands off to stage 1 of the recreation half; a plan row
-of kind `video` is written by `originate` and joins production at `post`.
+Progress is S1–S6 in `pipeline/state/pipeline.json` (`./ugckit state show <slug>`). A plan row
+of kind `video` is planned (`video-plan`) and made by the character pipeline, then sent like
+a slideshow (`post`). A video the niche read or a teardown found worth recreating becomes
+such a row, with the post as its `Source` and `Recreate` filled.
 
-## Two screens
+## The screen
 
-- **Organic Factory UI** (`./ugckit atlas`, http://localhost:3210) — the home base of each
-  app, the studio, the post and handle pages, and the Atlas, its research part. The Atlas
-  opens after the first harvest and after each teardown.
-- **Review UI** (`./ugckit ui`, http://127.0.0.1:7878) — the recreation half. Opens when a
-  prompt exists, after every generation, and at delivery.
+**The Organic Factory UI** (`./ugckit atlas`, http://localhost:3210): the home base of each
+app, the studio, the post and handle pages, and the Atlas, its research part. A video
+post's page shows every step of the video, from a recreation's reference to the delivered
+file, and every approval is your click there. The agent starts it at the right moment and
+hands you the link.
 
-The agent starts both at the right moment and hands you the link.
+## Ways in
 
-## Three ways in
-
-- **You have a reference video.** Stage 1 measures it, and stage 5 `script` writes the
-  prompt from those measurements.
 - **You have a product, a niche or an app name.** R0 works out the niche, R1 finds the
-  apps, R2–R5 analyse how each one is promoted. Then either hand the best post to stage 1
-  and carry on as above, or skip the reference half entirely and let stage 5 `originate`
-  write the prompt from the teardowns and the hook library.
-
-Both meet at stage 5, and stages 6–9 do not know or care which route was taken.
+  apps, R2–R5 analyse how each one is promoted.
 - **You have an app to grow.** The slideshow path above: eight phases, from the app to
-  two posts a day per handle. It uses the research half as its phase 3 and the recreation
-  half for the occasional video.
-
-## Three flows
-
-Selected by which files exist in `pipeline/05-prompt/<project>/`:
-
-- `prompt.txt` — **simple**: text-to-video, done.
-- `+ insert.json` — **complex**: generate a green-screen plate, then composite a real
-  screen recording onto the phone, with the thumb correctly occluding it.
-- `+ refs.json` — **referenced**: hand reference clips to the model. Rarely what you want;
-  read rule 1 in `AGENTS.md` first.
+  two posts a day per handle, with the research as its phase 3, and videos as ideas of the
+  same plan.
+- **You found a video you want your own version of.** It becomes an idea of the plan: a
+  video row with the post in `Source` and `Recreate` = `close` (the timing copied) or
+  `structure` (the structure only). The kit reads it (`reference-read`), plans it from that
+  reading and makes it with your handle's character and your real app.
 
 ## The Organic Factory UI, and the Atlas
 
@@ -305,30 +295,24 @@ one compartment per phase, the post page with the deck, the candidate pictures a
 approvals, and the handle page with the tick boxes. It reads `apps/` in place too.
 Needs Node 22.18+, which nothing else in ugckit does. Lifted from the organic-social Atlas.
 
-## The review UI
-
-    ./ugckit ui        # http://127.0.0.1:7878
-
-Projects on the left; assets, video player and the editable prompt on the right. The
-feedback box appends to `pipeline/state/feedback.jsonl`, which the orchestrator reads at
-every stage — so a note lands whether or not an agent is running. Binds to localhost
-only and has no auth; do not expose it.
-
 ## Why the guardrails exist
 
 `AGENTS.md` carries fourteen hard rules. Each cost real money or a wasted round trip to
 learn, and the scripts enforce them rather than trusting anyone to remember:
 
-- **Text-to-video is the default.** Reference-to-video cannot reproduce text — app UI
-  comes back as a pastiche with nonsense strings. `generate.sh` refuses to switch modes
-  without an explicit `ALLOW_REFS=1`.
+- **No video model makes the app, and research footage is never an input.** Reference
+  conditioning cannot reproduce text — app UI comes back as a pastiche with nonsense
+  strings. The real app goes on a green phone and is composited, or is laid in at
+  assembly. `generate.sh` refuses an app screen as a reference, and research footage
+  everywhere but a reaction's motion copy.
 - **The active version is the model that runs.** The REST invoke endpoint ignores
   `version_number` — tested — so switching model is `activate_version` plus
-  `state.py model set`, and the scripts read the local record for cost and caps.
+  `scripts/character/state.py model set`, and the scripts read the local record for cost
+  and caps.
 - **Generation goes over curl, never MCP** — MCP tool calls abort at 60s and generation
   takes minutes.
 - **The prompt cap is 5000 characters, not bytes.** Em dashes are 3 bytes each, so a
-  byte-counting check rejects valid prompts. Both `generate.sh` and the UI count
+  byte-counting check rejects valid prompts. `generate.sh` and the prompt lint count
   characters.
 - **`generate.sh` will not spend money without `CONFIRM=1`**, and prints the computed
   cost first. Reported costs have been observed wrong by 2× in both directions.
@@ -337,7 +321,7 @@ learn, and the scripts enforce them rather than trusting anyone to remember:
 - **The prompt is sent exactly once.** Supagen concatenates `system_instructions` with
   message content rather than choosing, so the templates are messages-only.
 
-Five of the fourteen are about the research half, and they share a shape: the failure
+Five of them are about the research, and they share a shape: the failure
 looks like success and the run carries on.
 
 - **A photo post is not a video**, and TikTok hands you a `video.url` for it anyway —
@@ -354,7 +338,14 @@ looks like success and the run carries on.
 
 ## Models
 
-One template, one version per model. Switch with `activate_version` + `state.py model set`.
+The character pipeline has three generation routes, each a Supagen template with one version
+per model. Switch with `activate_version` + `scripts/character/state.py model set`.
+
+- **reference** (`ugc-character`, the default): MiniMax H3 Max reference-to-video, $0.08/s,
+  5 to 15 s; the character's anchors and keyframe carry her identity.
+- **image** (`ugc-continuation`): image-to-video from the approved keyframe or the last
+  frame of the clip before; **text** (`ugc-recreation`): text-to-video, the prompt alone.
+  Both take one of:
 
 | Model | Max length | Price | A full run |
 |---|---|---|---|
@@ -381,14 +372,14 @@ generation only, a Supagen account and workspace
       monid.sh             shared research plumbing — where rules 10-14 are enforced
       apps.sh network.sh   R1 and R2: find the apps, then who promotes each one
       library.py           query the hook library rather than reading it
-      templates.json       desired Supagen workspace state + known model limits
-      supagen.py           Supagen just in time: the record, the templates a plan needs, the MCP config
-      prompts/             system instructions for the watching layer
-      ui/                  the local review UI
-    docs/                  annotated insert.json example
-    atlas/                 the research browser — `ugckit atlas`, Node 18+
+      supagen.py           Supagen just in time: the record, the templates a moment needs, the MCP config
+      reference/           the read of a reference video: ingest, watch, transcribe, the reading
+      planning/            video planning: the brief, the draft, REVIEW.md, the lock
+      character/           the character pipeline: shots, generation routes, QC, composite, assembly
+    docs/                  annotated examples: a reading, a plan, a shot, an insert.json
+    atlas/                 the Organic Factory UI and the Atlas — `ugckit atlas`, Node 22.18+
     research/              what the research phase found: <project>/<app>/<handle>/
-    pipeline/              your work, stage by stage
-    brain/                 the slideshow lessons, read-only, shipped with the kit
+    pipeline/              the state, and the character videos (pipeline/character/<video>/)
+    brain/                 the slideshow and video lessons, read-only, shipped with the kit
     apps/                  the slideshow path, one folder per app: niche, strategy,
                            handles, production — see apps/README.md

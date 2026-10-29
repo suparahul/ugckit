@@ -12,10 +12,6 @@ Research, R0–R5, when the user has a product, a niche or an app name rather th
 video (`product`, `apps`, `network`, `harvest`, `deepen`, `teardown`). The unit of
 research is an app: find up to five in the niche, then study how each is promoted.
 
-Recreation, 0–9 (`setup`, `ingest`, `watch`, `transcribe`, `breakdown`, `script`,
-`generate`, `review`, `composite`, `deliver`) — plus `originate`, which is stage 5
-written from research instead of from a reference video.
-
 The slideshow path, when the user has an app to grow (AGENTS.md § The slideshow path):
 `product`, the research above, then `apps-learnings`, `niche-search`, `niche-hunt`,
 `niche-fetch`, `niche-read`, `niche-curate` (the page's marks, after every search and refresh), `account-architecture`, `handles` (`persona-identity`),
@@ -27,9 +23,12 @@ Video planning (AGENTS.md § Video planning), from one finalised video idea to t
 plan the character pipeline runs: `video-fit` (once per handle and video type),
 `video-plan` (the brief), `video-script` (the draft and REVIEW.md), `video-lock` (the
 user's approval, then stop), then `supagen-setup`: Supagen, for video generation, is set
-up just in time after a lock, never in setup.
+up just in time after a lock, never in setup. A video idea that recreates a reference
+post (a row with `Recreate`, AGENTS.md § A recreation) is read first: `reference-read`
+(the cuts, the sheets, the watching layer, the transcript and pace, the breakdown, the
+classification on the brain), then planned the same way, with the reading as its source.
 
-Character videos, a separate pipeline (AGENTS.md § Character videos), from a locked,
+Character videos (AGENTS.md § Character videos), every video of the kit, from a locked,
 approved plan: part A once per character (`persona-identity` video half,
 `character-voice`), then per video `character-shots` (the storyboard, gate A),
 `character-generate` (one segment per run), `character-motion` (a motion-designed app

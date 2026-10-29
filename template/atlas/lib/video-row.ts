@@ -76,7 +76,7 @@ export const tagsOf = (c: string[], cols: Columns): string[] => (cell(c, cols.ta
 
 export const kindOf = (c: string[], cols: Columns): Kind => (/^video$/i.test(cell(c, cols.kind) ?? "") ? "video" : "slideshow");
 
-/** An old row that names `originate` (the retired stage 5): kept as a planned video, with a warning to plan it with video-plan. */
+/** An old row that names `originate` (the stage 5 of the recreation path from before): kept as a planned video, with a warning to plan it with video-plan. */
 export const namesOriginate = (format: string) => /\boriginate\b/i.test(format);
 
 /** A reading key: `<platform>-<post_id>`, safe as a folder name (apps/<slug>/niche/video/readings/<key>/). */

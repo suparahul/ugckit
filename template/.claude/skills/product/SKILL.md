@@ -92,7 +92,7 @@ in the gaps section.
 
 Then record the niche where the scripts read it:
 
-    scripts/state.py init <slug> --entry research
+    scripts/state.py init <slug>
     scripts/state.py niche <slug> "<the phrase>"
     scripts/state.py app-set <slug> <app> note "our own app"   # only after phase 3 has the ledger
 

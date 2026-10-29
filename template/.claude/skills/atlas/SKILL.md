@@ -53,7 +53,11 @@ The slideshow path's pages, the rest of the Organic Factory UI, read `apps/<slug
     steps (phase 6); the ticks and approvals are made here.
 11. `/production/<slug>` — the studio, the board of the plan; `/app/<slug>/post/<date>-<short>-<n>`
     — one post: the deck, the candidates, the approvals, the send, the read (phase 8).
-    A `Kind: video` row of the plan is a video post on the same page: its idea fields, then
+    A `Kind: video` row of the plan is a video post on the same page: its idea fields; for a
+    row with `Recreate`, the Reference stage first (the reading of the reference post:
+    the clip at its range, the cuts, the contact sheets, the pace, the transcript, the
+    watching report, the breakdown, the hook job and recipe or local candidate, and whether
+    `reading.py check` passed; `reference-read` fills it); then
     `REVIEW.md` (Approve plan, or Send back), then the locked plan's beats and prompts beside
     the 9:16 frame, which plays `pipeline/character/<video>/final/<video>.mp4` once it is
     delivered (Approve for posting, then Send to TikTok drafts, Schedule direct post, or Mark

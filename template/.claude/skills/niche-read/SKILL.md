@@ -106,6 +106,12 @@ slide.
 Ask once: another recipe round, more hand-ins, or enough for now. A second batch on
 another date is a second folder and a second dated section.
 
+**A video worth recreating.** When a video post of the batch is worth your own version
+(its hook and structure fit a handle), say so in the batch file with its key; the user may
+add a video row for it to the plan, with the post in `Source` and `Recreate` filled (the
+`plan` skill, "A video row"). It is then read by `reference-read`. Nothing is read or
+planned from here.
+
 ## Finish
 
     scripts/state.py set <slug> niche done

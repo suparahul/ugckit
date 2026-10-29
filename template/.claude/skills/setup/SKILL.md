@@ -14,11 +14,13 @@ that promotes the user's app: the research of the niche, then a strategy, then t
 handles, then the content plan. Setup checks only what that path needs (the tools, the
 brain, Node, Monid) and then goes straight on to the user's app. **Do not ask the user
 what they want to do**: there is no fork here. A reference video the user brings is not
-a separate path either; it waits for the plan.
+a separate path either: it waits for the plan, where it becomes a video row that
+recreates it (`Recreate`, the `plan` skill).
 
 **Supagen is not part of setup.** It is needed only to generate video. The
-`supagen-setup` skill brings it in just in time: after a video in the content plan is
-locked (`video-lock`), before the first generation. Do not mention Supagen here, do not
+`supagen-setup` skill brings it in just in time: when the reference of a recreation idea
+is first read (`reference-read`, its watching layer), or after a video in the content plan
+is locked (`video-lock`), before the first generation. Do not mention Supagen here, do not
 ask for its key, and do not connect its MCP server.
 
 **The one exception: a quick generation test.** If the user says explicitly that they
@@ -64,6 +66,28 @@ in one line: "Instagram is available: an identity can repost there. To add it, r
 `posting-provider` skill (connect the account in Post Bridge, run posting-accounts.mjs).
 From then on its decks are 10 slides or fewer." Do not add Instagram unasked.
 
+**0.5.0: the recreation path is a planned video, in the Atlas.** The recreation stages
+1–9, their skills (`ingest`, `watch`, `transcribe`, `breakdown`, `script`, `originate`,
+`generate`, `review`, `composite`, `deliver`), their scripts and the review UI (`ugckit
+ui`) are gone; the installer removed them. A video that recreates a post is now a video
+row of `PLAN.md` with `Recreate` (the `plan` skill): `reference-read`, then video planning,
+then the character pipeline, every step on the post's page in the Atlas. Nothing of the
+user's moved: `pipeline/00-source` to `07-composite`, `pipeline/state/feedback.jsonl` and
+the old stage values in `pipeline.json` stay where they are. Run
+
+    python3 scripts/reference/reading.py legacy
+
+It lists each old project (what it holds and what it can become) and the open notes of
+`feedback.jsonl`. Say them in one line each, then offer, per project and only on the
+user's yes: a reference or a transcript → read it again as a recreation
+(`scripts/reference/read.sh <slug> pipeline/00-source/<project>/reference.mp4`, after the
+user adds a video row for it); a prompt → its words and shot times are notes for
+`video-script`; an `insert.json` → its screen recording goes into the screen library
+(`screens`); a plate or a composite → an archive, as it is. `scripts/state.py show`
+prints the old stage values read-only. A `PLAN.md` row that names `originate` shows in the
+studio as a planned video with a warning: plan it with `video-plan` when the user wants
+it. A user with none of these is told "nothing to migrate".
+
 A managed file the user had changed (an `atlas/` tweak, a reworded skill, a feature
 only their app has) is merged, not replaced. The installer's summary lists three kinds:
 
@@ -87,8 +111,9 @@ merge it back unless asked.
 status`. A workspace with setup done and a `SUPAGEN_API_KEY` in `.env` is recorded as
 Supagen done (intent `existing`), with the templates the old setup created
 (`video-watching-layer`, `ugc-recreation` at the recorded model, `ugc-character` when its
-model is recorded). Its `.mcp.json` and `.cursor/mcp.json` are kept. Nothing to ask; say
-in one line that video generation keeps working as before.
+model is recorded). Its `.mcp.json` and `.cursor/mcp.json` are kept, and so are the
+templates: `ugc-recreation` is now the text route of the character pipeline. Nothing to
+ask; say in one line that video generation keeps working, from planned videos.
 
 ## 1. Preflight
 
