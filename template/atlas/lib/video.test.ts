@@ -20,7 +20,7 @@ const CWD = mkdtempSync(join(tmpdir(), "atlas-video-cwd-"));
 process.env.ATLAS_ROOT = WS;
 process.chdir(CWD);
 
-const { brainValues, columnsOf, isRecreation, kindOf, tagsOf, videoIdIn, videoIdeaOf } = await import("./video-row.ts");
+const { brainValues, columnsOf, kindOf, namesOriginate, referenceKeyOf, tagsOf, validReadingKey, videoIdIn, videoIdeaOf } = await import("./video-row.ts");
 const { beatsOf, readVideo, reviewHead, validVideoId, videoIdOf, videoPlanPoint } = await import("./video.ts");
 const { finalBlock, postState, primaryAction } = await import("./production.ts");
 
@@ -43,7 +43,7 @@ const row = {
   topic: "the vet-tech tip nobody gives you", format: "video-plan", arm: "Pawly payoff",
   source: { raw: "", handle: null, id: null, views: null }, sourceRaw: "", sources: [],
   idea: { premise: null, product: null, feature: null, reasons: [], experiments: [], answer: null, record: null },
-  kind: "video" as const, video: { type: "talking_head", hook: null, hookJob: null, length: "15" }, tags: ["#a", "#b"], videoId: null,
+  kind: "video" as const, video: { type: "talking_head", hook: null, hookJob: null, length: "15", recreate: null, reference: null }, tags: ["#a", "#b"], videoId: null,
 };
 mkdirSync(join(CWD, "data"), { recursive: true });
 writeFileSync(join(CWD, "data", `production-${SLUG}.json`), JSON.stringify({ generatedAt: "x", plan: { title: null, range: null, app: "Pawly", slug: SLUG, appStoreId: null, service: "postbridge", zones: { posting: null, home: null }, handles: {}, rules: [], tasks: {}, platforms: ["tiktok"] }, rows: [row], decks: [], notes: [] }));
@@ -85,7 +85,7 @@ test("the plan row: Kind and the video columns by their headers; an old table re
   assert.equal(kindOf(c, cols), "video");
   assert.deepEqual(tagsOf(c, cols), ["#a", "#b", "#c"]);
   const { idea, warnings } = videoIdeaOf(c, cols, brain);
-  assert.deepEqual(idea, { type: "talking_head", hook: "Nobody told me this", hookJob: "gratitude_discovery", length: "15" });
+  assert.deepEqual(idea, { type: "talking_head", hook: "Nobody told me this", hookJob: "gratitude_discovery", length: "15", recreate: null, reference: null });
   assert.deepEqual(warnings, []);
   /* An old table: no Kind column, so every row is a slideshow. */
   assert.equal(kindOf(c.slice(0, 9), columnsOf(head.slice(0, 9))), "slideshow");
@@ -97,12 +97,43 @@ test("the plan row: Kind and the video columns by their headers; an old table re
   assert.equal(videoIdeaOf([...c.slice(0, 10), "face_to_demo", "", "", ""], cols, brain).idea.type, "hook_to_demo");
 });
 
-test("an old plan's id in Format / variation still counts; a recreation row is recognised", () => {
+test("the Recreate column: close or structure, and the reference's key from the Source cell", () => {
+  const brain = brainValues(BRAIN)!;
+  const head = ["Day", "Date", "Handle", "Slot", "Topic", "Format / variation", "Arm", "Source", "Tags", "Kind", "Video type", "Hook", "Hook job", "Length", "Recreate"];
+  const cols = columnsOf(head);
+  const row = (source: string, recreate: string) => ["1", "10-06", "maya", "PM", "tip", "video-plan", "arm", source, "", "video", "talking_head", "", "", "", recreate];
+  /* A TikTok URL in the Source cell, with the handle and the views around it. */
+  let r = videoIdeaOf(row("`@y`, 88,410, https://www.tiktok.com/@y/video/7512345678", "close"), cols, brain);
+  assert.equal(r.idea.recreate, "close");
+  assert.deepEqual(r.idea.reference, { key: "tiktok-7512345678", reason: null });
+  assert.deepEqual(r.warnings, []);
+  /* An Instagram reel or post. */
+  assert.deepEqual(videoIdeaOf(row("https://www.instagram.com/reel/C9xYz_1-ab/", "structure"), cols, brain).idea, { ...r.idea, recreate: "structure", reference: { key: "instagram-C9xYz_1-ab", reason: null } });
+  assert.equal(referenceKeyOf("https://instagram.com/someone/p/DAbc123/").key, "instagram-DAbc123");
+  /* A post folder: its last folder is the post id; a file in it names its folder. */
+  assert.equal(referenceKeyOf("research/pawly/creator/7400000000000000001").key, "tiktok-7400000000000000001");
+  assert.equal(referenceKeyOf("`apps/pawly/niche/batches/2026-10-01/7400000000000000002/video.mp4`").key, "tiktok-7400000000000000002");
+  /* Anything else: no key, and why. */
+  for (const bad of ["`@y`, 88,410", "https://www.youtube.com/watch?v=abc", "https://www.tiktok.com/@y/photo/7512345678", ""]) {
+    const k = referenceKeyOf(bad);
+    assert.equal(k.key, null, bad);
+    assert.ok(k.reason, bad);
+  }
+  r = videoIdeaOf(row("`@y`, 88,410", "close"), cols, brain);
+  assert.equal(r.idea.reference!.key, null);
+  assert.match(r.warnings.join(" "), /^Recreate: the Source cell names no TikTok/);
+  /* Empty: no recreation, no reference. A word other than close or structure is a warning. */
+  assert.equal(videoIdeaOf(row("https://www.tiktok.com/@y/video/7512345678", ""), cols, brain).idea.reference, null);
+  assert.match(videoIdeaOf(row("x", "copy"), cols, brain).warnings.join(" "), /Recreate "copy" is not close or structure/);
+  assert.ok(validReadingKey("tiktok-7512345678") && !validReadingKey("tiktok-../x") && !validReadingKey("youtube-1"));
+});
+
+test("an old plan's id in Format / variation still counts; a row that names originate is seen", () => {
   assert.equal(videoIdIn("video-plan reaction, hannah-2026-10-05-reaction-h5"), "hannah-2026-10-05-reaction-h5");
   assert.equal(videoIdIn("nicole-w1-01-gratitude-vettech"), "nicole-w1-01-gratitude-vettech");
   assert.equal(videoIdIn("tip list, 7 slides"), null);
-  assert.ok(isRecreation("originate, stage 5"));
-  assert.ok(!isRecreation("video-plan"));
+  assert.ok(namesOriginate("originate, stage 5"));
+  assert.ok(!namesOriginate("video-plan"));
 });
 
 /* ---------------------------------------------------------------- the files */

@@ -12,6 +12,9 @@
  *     video.json, segments/<nn>-<type>/prompt.txt   character-shots (the per-shot prompts)
  *     final/<video>.mp4, final/delivery.json        character-deliver (after gate C)
  *
+ * A recreation (a row with Recreate) also reads its reference's reading folder
+ * (lib/video-reference.ts), before and after the brief.
+ *
  * Nothing here writes. The gates are the slideshow's (idea, plan, final);
  * videoPlanPoint() says where the plan gate comes from. What happens between
  * the lock and the delivered file (the storyboard, the takes, the cut) is read
@@ -28,6 +31,8 @@ import { mediaUrl } from "./media-paths.ts";
 import { planChanges } from "./plan-changes.ts";
 import { planBeatsOf, reactionCardOf, type ReactionCard } from "./reactions.ts";
 import { appDir, CHARACTER_DIR } from "./root.ts";
+import { readReference, type ReferenceView } from "./video-reference.ts";
+import type { VideoIdea } from "./video-row.ts";
 
 /** A video id: lowercase, digits and hyphens (video-plan's rule). Anything else never reaches a path. */
 export const validVideoId = (id: unknown): id is string => typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,120}$/.test(id);
@@ -86,6 +91,8 @@ export type VideoState = {
   final: { url: string; sha256: string; duration: number | null; delivered: string | null } | null;
   /** After the lock: the storyboard, the segments and their takes, the cut (lib/video-production.ts; postState fills it). */
   production?: Production | null;
+  /** A recreation's Reference stage (lib/video-reference.ts): null when the row has no Recreate. */
+  reference: ReferenceView | null;
   /** The seven stages and the timeline (lib/video-stages.ts; postState fills them). */
   stages?: StagesView;
   timeline?: Timeline;
@@ -187,9 +194,9 @@ function readyOf(pd: string, digest: string | null): Ready | null {
   return { revision: num(j.revision), digest: typeof j.digest === "string" ? j.digest : null, blocking: (j.blocking ?? []).map(String).filter((x: string) => !burned(x)), dependencies: (j.dependencies ?? []).map(String).filter((x: string) => !burned(x)), current: !!digest && j.digest === digest };
 }
 
-export function readVideo(row: Pick<PlanRow, "slug" | "key" | "handle" | "date"> & { videoId?: string | null }): VideoState {
+export function readVideo(row: Pick<PlanRow, "slug" | "key" | "handle" | "date"> & { videoId?: string | null; video?: Partial<Pick<VideoIdea, "recreate" | "reference">> }): VideoState {
   const id = videoIdOf(row);
-  const empty: VideoState = { id, brief: false, briefSummary: null, manual: false, draft: null, ready: null, review: null, lock: null, plan: null, changes: [], final: null };
+  const empty: VideoState = { id, brief: false, briefSummary: null, manual: false, draft: null, ready: null, review: null, lock: null, plan: null, changes: [], final: null, reference: readReference(row.slug, row.video) };
   if (!id) return empty;
   const pd = join(plansDir(row.slug), id);
   const vd = join(CHARACTER_DIR, id);
@@ -223,6 +230,8 @@ export function readVideo(row: Pick<PlanRow, "slug" | "key" | "handle" | "date">
     plan: lock && planJ ? { lengthS: num(planJ.format?.length_s), caption: planJ.publishing_note?.caption ?? null, music: planJ.publishing_note?.music_note ?? null, beats: beatsOf(planJ, segmentsOf(vd)) } : null,
     changes: lock && planJ && draftJ && Number(draftJ.revision ?? 0) > lock.revision ? planChanges(planJ, draftJ) : [],
     final,
+    /* The brief's source.reading wins over the row's key once the brief exists. */
+    reference: readReference(row.slug, row.video, briefJ),
   };
 }
 

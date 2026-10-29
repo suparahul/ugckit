@@ -18,11 +18,12 @@ import type { ReactNode } from "react";
 import Markdown from "@/components/Markdown";
 import { STATE_WORD, pendingLine, plainProblem, roleWord, stageLine, type Status } from "@/lib/plain-words";
 import type { PostState } from "@/lib/production";
-import type { Checkpoint } from "@/lib/video-stages";
+import { openStageOf, type Checkpoint } from "@/lib/video-stages";
 import type { Segment } from "@/lib/video-production";
 import { SoundIcon } from "./Marks";
 import { ReactionPickSlot } from "./ReactionPickSlot";
 import { BarActions, CutRow, NarrationReview, RowMedia, SourceReview } from "./VideoProduction";
+import { ReferenceBar, ReferenceDoc } from "./VideoReference";
 import { SegmentTable } from "./VideoStages";
 
 /** Which stage is open (?stage=N), and the segment to mark in it (?seg=<nn>-<type>); base is the post page's path. */
@@ -279,7 +280,7 @@ function Details({ state, view, stage, seg }: { state: PostState; view?: VideoPa
         <section className="vdetails__sec">
           <h2>The stages, in the agent&apos;s words</h2>
           <dl className="vdetails__rows">
-            {v.stages.stages.map((s) => <div key={s.key} className="anatomy__row"><dt>{s.n} · {s.short}</dt><dd>{STATE_WORD[s.state] || "not reached"}{s.words ? ` — ${s.words}` : ""}</dd></div>)}
+            {[...(v.stages.reference ? [v.stages.reference] : []), ...v.stages.stages].map((s) => <div key={s.key} className="anatomy__row"><dt>{s.n} · {s.short}</dt><dd>{STATE_WORD[s.state] || "not reached"}{s.words ? ` — ${s.words}` : ""}</dd></div>)}
           </dl>
         </section>
       ) : null}
@@ -299,7 +300,7 @@ export function VideoView({ state, view, bar }: { state: PostState; mode: "plan"
   const v = state.video!;
   const { row } = state;
   const base = view?.base ?? "";
-  const stage = v.stages && view?.stage && view.stage >= 1 && view.stage <= 7 ? view.stage : v.stages?.current ?? 1;
+  const stage = v.stages ? openStageOf(v.stages, view?.stage, !!v.draft) : 1;
   const seg = view?.seg ?? null;
   const p = v.production ?? null;
   const b = v.briefSummary;
@@ -318,6 +319,17 @@ export function VideoView({ state, view, bar }: { state: PostState; mode: "plan"
   const carried = new Set(beats.map((c) => (c.segment ? p?.segments.find((s) => s.name === c.segment)?.asset?.id ?? null : null)).filter(Boolean));
   const extraSources = stage === 4 && p ? p.sources.filter((x) => !carried.has(x.id)) : [];
   const narration = stage === 4 && p ? p.narration : [];
+
+  /* Stage 0, a recreation's Reference: the reading of the reference video, read top to bottom. */
+  if (stage === 0 && v.reference && v.stages.reference) {
+    return (
+      <>
+        <ReferenceBar s={v.stages.reference} current={v.stages.stages[v.stages.current - 1]} base={base} />
+        <ReferenceDoc r={v.reference} />
+        <Details state={state} view={view} stage={stage} seg={seg} />
+      </>
+    );
+  }
 
   return (
     <>

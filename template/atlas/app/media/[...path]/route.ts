@@ -21,7 +21,8 @@ import { APPS_DIR, CHARACTER_DIR, RESEARCH_DIR } from "@/lib/root";
 const MEDIA_ROOT = resolve(RESEARCH_DIR);
 /* apps/<slug>/… and pipeline/character/<video>/… are served only in the folders
  * lib/media-paths.ts names: the pictures and files the user judges, never a plan,
- * an approval, a shot, a prompt or a JSON file. */
+ * an approval, a shot, a prompt or a JSON file. A reference reading
+ * (apps/<slug>/niche/video/readings/<key>/) serves its seg.mp4 and sheets/*.png only. */
 const APPS_ROOT = resolve(APPS_DIR);
 const CHARACTER_ROOT = resolve(CHARACTER_DIR);
 

@@ -38,7 +38,7 @@ export type { VideoBar } from "./VideoView";
 
 export function PlanningMode({ state, readOnly, src, slideNo, view, videoBar }: { state: PostState; readOnly?: boolean; src: ReturnType<typeof sourceLink>; slideNo: number; view?: VideoPanelView; videoBar?: VideoBar }) {
   const { deck, deckFile } = state;
-  if (state.video) return state.video.review || state.video.brief ? <VideoView state={state} mode="plan" view={view} bar={videoBar} /> : <IdeaBrief state={state} />;
+  if (state.video) return state.video.review || state.video.brief || state.video.reference ? <VideoView state={state} mode="plan" view={view} bar={videoBar} /> : <IdeaBrief state={state} />;
 
   if (!deck || !deckFile) return <IdeaBrief state={state} />;
 

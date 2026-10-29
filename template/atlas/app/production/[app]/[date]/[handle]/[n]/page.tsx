@@ -21,6 +21,7 @@ import { Marks } from "@/components/production/Marks";
 import { StateWord } from "@/components/production/Board";
 import { AnatomyRail, curl, PlanningMode, ProducedMode, sourceLink, type VideoBar } from "@/components/production/PostViews";
 import { StageCrumbs } from "@/components/production/VideoStages";
+import { openStageOf } from "@/lib/video-stages";
 import { SendStatusLine } from "@/components/production/Bridge";
 import { bridgeInfo, postingNotes, sendWarning, withStatusWords } from "@/lib/postbridge-flow";
 import { allStates, dateParts, findRow, getProduction, nextStep, outcomesOpenAt, postingStep, postPath, postState, primaryAction, validSlug } from "@/lib/production";
@@ -59,9 +60,10 @@ export default async function ProductionPost({ params, searchParams }: { params:
   const mode = asPlan ? "planning" : state.mode;
   const slideNo = Number(Array.isArray(sp.slide) ? sp.slide[0] : sp.slide) || 1;
   const overlayOff = (Array.isArray(sp.overlay) ? sp.overlay[0] : sp.overlay) === "0";
-  /* A video's stage panel (?stage=1..7) and the segment card open in it (?seg=<nn>-<type>). */
+  /* A video's stage panel (?stage=1..7, 0 for a recreation's Reference) and the segment card open in it (?seg=<nn>-<type>). */
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : sp[k]) as string | undefined;
-  const videoView = { stage: Number(one("stage")) || undefined, seg: /^\d\d-[a-z]$/.test(one("seg") ?? "") ? one("seg") : undefined, base: postPath(row) };
+  const stageArg = /^\d$/.test(one("stage") ?? "") ? Number(one("stage")) : undefined;
+  const videoView = { stage: stageArg, seg: /^\d\d-[a-z]$/.test(one("seg") ?? "") ? one("seg") : undefined, base: postPath(row) };
   const base = postPath(row);
   /* Two platforms: the legs under the title, and the read follows the chosen platform. */
   const two = hasSecondPlatform([state]) || Object.keys(state.legs ?? {}).some((p) => p !== "tiktok");
@@ -104,8 +106,8 @@ export default async function ProductionPost({ params, searchParams }: { params:
     : null;
 
   /* The body is the one-document VideoView when the brief or the review exists (else the idea brief): the bar is there. */
-  const videoBody = !!state.video && (mode !== "planning" || !!state.video.review || !!state.video.brief);
-  const openStage = stages ? (videoView.stage && videoView.stage >= 1 && videoView.stage <= 7 ? videoView.stage : stages.current) : 1;
+  const videoBody = !!state.video && (mode !== "planning" || !!state.video.review || !!state.video.brief || !!state.video.reference);
+  const openStage = stages ? openStageOf(stages, videoView.stage, !!state.video?.draft) : 1;
   const headNotes = notes.length || step === "sent" ? (
     <ul className="next__notes post-head__notes">
       {step === "sent" && state.sent ? <SendStatusLine post={row.key} sent={state.sent} video={!!state.video} /> : null}

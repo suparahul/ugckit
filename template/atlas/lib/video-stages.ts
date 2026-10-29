@@ -32,9 +32,11 @@ import { APPS_DIR, ROOT } from "./root.ts";
 import type { Production, Segment } from "./video-production.ts";
 
 export type StageState = "not reached" | "agent" | "you" | "clicked" | "sent back" | "blocked" | "stale" | "done" | "n/a";
-export type StageKey = "plan" | "keyframes" | "generate" | "review" | "composite" | "cut" | "deliver";
+export type StageKey = "reference" | "plan" | "keyframes" | "generate" | "review" | "composite" | "cut" | "deliver";
 export type Stage = { n: number; key: StageKey; name: string; short: string; state: StageState; words: string };
-export type StagesView = { stages: Stage[]; current: number; now: string; who: "you" | "agent" | "done"; notes: string[] };
+export type StagesView = { stages: Stage[]; current: number; now: string; who: "you" | "agent" | "done"; notes: string[];
+  /** A recreation's Reference stage, n 0, shown before the plan (lib/video-reference.ts); null without Recreate. It blocks nothing. */
+  reference?: Stage | null };
 
 /** video_plan.py ready, written beside REVIEW.md (ready.json): what stops the lock and what stops production. */
 export type Ready = { revision: number | null; digest: string | null; blocking: string[]; dependencies: string[]; current: boolean };
@@ -52,6 +54,8 @@ export type StagesInput = {
   finalPoint: PointState;
   /** A delivered file with no video.json and no approval.json: made outside the pipeline (an animated sheet). */
   manual: boolean;
+  /** A recreation's Reference stage, as lib/video-reference.ts read it. */
+  reference?: { state: StageState; words: string } | null;
 };
 
 const NAMES: [StageKey, string, string][] = [
@@ -201,7 +205,20 @@ export function videoStages(x: StagesInput): StagesView {
   const current = cur?.n ?? 7;
   const who = !cur ? "done" : cur.state === "you" ? "you" : "agent";
   const now = !cur ? "Delivered and approved for posting." : `${cur.short}: ${cur.words}.`;
-  return { stages, current, now, who, notes: p?.notes ?? [] };
+  /* 0 Reference: a recreation reads its reference first; the order is shown, the plan is not held by it. */
+  const reference: Stage | null = x.reference && x.reference.state !== "n/a" ? { n: 0, key: "reference", name: "Reference (the reading)", short: "Reference", state: x.reference.state, words: x.reference.words } : null;
+  return { stages, current, now, who, notes: p?.notes ?? [], reference };
+}
+
+/**
+ * The stage the page opens (?stage=N): the one asked for when it exists (0 only for a
+ * recreation's Reference); else a recreation's Reference while the reading is not done and
+ * no script is written; else the current stage.
+ */
+export function openStageOf(v: StagesView, asked: number | undefined, drafted: boolean): number {
+  if (asked !== undefined && asked <= 7 && (asked >= 1 || (asked === 0 && !!v.reference))) return asked;
+  if (v.reference && v.reference.state !== "done" && v.current === 1 && !drafted) return 0;
+  return v.current;
 }
 
 /* --------------------------------------------------------------- the timeline */

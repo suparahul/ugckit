@@ -132,6 +132,7 @@ export function videoStatus(v: StagesView): Status {
   if (!s || v.who === "done") return say("done", "Delivered and approved for posting.");
   const w = s.words;
   switch (s.key) {
+    case "reference": return referenceStatus(s);
     case "plan":
       if (s.state === "agent") return say("agent", /brief/.test(w) ? "The agent writes the brief." : /script/.test(w) ? "The agent writes the script." : "The agent writes the review of the plan.");
       if (s.state === "blocked") { const k = n(w); return say("blocked", `${k} input${k === 1 ? " is" : "s are"} missing before the plan can be approved.`); }
@@ -176,6 +177,19 @@ export function videoStatus(v: StagesView): Status {
   }
 }
 
+/**
+ * The bar of the Reference stage (a recreation's reading, lib/video-reference.ts): it has no
+ * decision of its own; what the user wants changed goes through the plan's Send back.
+ */
+export function referenceStatus(s: Stage): Status {
+  const say = (who: Status["who"], text: string): Status => ({ who, head: HEAD[who], text });
+  if (s.state === "done") return say("done", DONE_LINE.reference);
+  if (s.state === "n/a") return say("done", SKIP_LINE.reference);
+  if (s.state === "blocked") return say("blocked", `No reference to read: ${stop(s.words.replace(/^no reference to read: /, ""))}`);
+  if (/checked/.test(s.words)) return say("agent", /problem/.test(s.words) ? `The agent fixes the reading: ${stop(s.words.replace(/^.*?the last check found /, "the last check found "))}` : /changed after/.test(s.words) ? "The reading changed after its check. The agent checks it again." : "The agent checks the reading.");
+  return say("agent", "The agent reads the reference (reference-read).");
+}
+
 /** The primary button's reason when it is off, in a few words; the panel lists the rest. */
 export function plainBlock(reason: string | null): string | null {
   if (!reason) return null;
@@ -216,6 +230,7 @@ export function purposeLine(beats: { role: string | null; sees: string }[]): str
 /* ------------------------------------------------------- the bar of a stage */
 
 const DONE_LINE: Record<Stage["key"], string> = {
+  reference: "The reference is read and checked.",
   plan: "The plan is approved and locked.",
   keyframes: "The storyboard is approved.",
   generate: "Every take is generated.",
@@ -225,6 +240,7 @@ const DONE_LINE: Record<Stage["key"], string> = {
   deliver: "Approved for posting.",
 };
 const SKIP_LINE: Record<Stage["key"], string> = {
+  reference: "Not a recreation: no reference to read.",
   plan: "Made outside the pipeline: no plan to approve.",
   keyframes: "No keyframe was needed.",
   generate: "Nothing to generate: no generated segment.",

@@ -44,7 +44,7 @@ const row = {
   topic: "the vet-tech tip nobody gives you", format: "video-plan", arm: "Pawly payoff",
   source: { raw: "", handle: null, id: null, views: null }, sourceRaw: "", sources: [],
   idea: { premise: null, product: null, feature: null, reasons: [], experiments: [], answer: null, record: null },
-  kind: "video" as const, video: { type: "talking_head", hook: null, hookJob: null, length: "15" }, tags: ["#cattok", "#vettech"], videoId: ID,
+  kind: "video" as const, video: { type: "talking_head", hook: null, hookJob: null, length: "15", recreate: null, reference: null }, tags: ["#cattok", "#vettech"], videoId: ID,
   platforms: ["tiktok", "instagram"],
 };
 mkdirSync(join(CWD, "data"), { recursive: true });

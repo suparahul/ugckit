@@ -38,7 +38,7 @@ test("roles and short lines", () => {
 
 const view = (key: StagesView["stages"][number]["key"], state: StagesView["stages"][number]["state"], words: string, who: StagesView["who"] = state === "you" ? "you" : "agent"): StagesView => {
   const keys = ["plan", "keyframes", "generate", "review", "composite", "cut", "deliver"] as const;
-  const n = keys.indexOf(key) + 1;
+  const n = (keys as readonly string[]).indexOf(key) + 1;
   return { current: n, who, now: "", notes: [], stages: keys.map((k, i) => ({ n: i + 1, key: k, name: k, short: k, state: i + 1 < n ? "done" : i + 1 === n ? state : "not reached", words: i + 1 === n ? words : "" })) };
 };
 

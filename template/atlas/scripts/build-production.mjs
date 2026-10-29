@@ -32,7 +32,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync,
 import { basename, join, resolve } from "node:path";
 import { parseCoverStyle } from "../lib/camera-cover.ts";
 import { parsePlatforms } from "../lib/platform.ts";
-import { brainValues, columnsOf, isRecreation, kindOf, tagsOf, videoIdIn, videoIdeaOf } from "../lib/video-row.ts";
+import { brainValues, columnsOf, kindOf, namesOriginate, tagsOf, videoIdIn, videoIdeaOf } from "../lib/video-row.ts";
 
 const REPO = process.env.ATLAS_ROOT ? resolve(process.env.ATLAS_ROOT) : resolve(process.cwd(), "..");
 const APPS = join(REPO, "apps");
@@ -326,7 +326,7 @@ function readPlan() {
   let cols = {};
   const brainFile = join(REPO, "brain", "video-patterns.json");
   const brain = existsSync(brainFile) ? brainValues(JSON.parse(readFileSync(brainFile, "utf8"))) : null;
-  let recreation = 0;
+  let originate = 0;
   for (const l of lines) {
     if (/^\|\s*Day\s*\|\s*Date\s*\|/.test(l)) { inTable = true; platIdx = cells(l).findIndex((x) => /^platforms?$/i.test(strip(x))); cols = columnsOf(cells(l)); continue; }
     if (inTable) {
@@ -335,8 +335,8 @@ function readPlan() {
       if (c.length < 8) continue;
       const [day, md, short, slot, topic, format, arm, source] = c;
       const kind = kindOf(c, cols);
-      /* A recreation video (originate) is left out of the studio for now. */
-      if (kind === "video" && isRecreation(format)) { recreation++; continue; }
+      /* An old row that names originate (the retired stage 5) is a planned video like any other; the build names them in one warning. */
+      if (kind === "video" && namesOriginate(format)) originate++;
       const h = handles[short];
       if (!h) warn(`plan: row for unknown handle "${short}" (${md} ${slot})`);
       const date = `${year}-${md}`;
@@ -374,7 +374,7 @@ function readPlan() {
     }
   }
 
-  if (recreation) warn(`plan: ${recreation} recreation video row(s) (originate) left out of the studio for now`);
+  if (originate) warn(`plan: ${originate} video row(s) name originate: plan them with video-plan`);
 
   /* Day tasks: in "## Today — <date>", the paragraph "Before the first post: a; b." */
   const tasks = {};

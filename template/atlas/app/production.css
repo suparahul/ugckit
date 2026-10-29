@@ -1374,3 +1374,13 @@
   .row__m { max-width: 300px; }
   .bar__act, .bar__now { margin-left: 0; }
 }
+
+/* The Reference stage of a recreation (components/production/VideoReference.tsx): the rows of the document, two small tables, the sheets, the folded text. */
+.vref__table { max-width: 780px; }
+.vref__row { grid-template-columns: 92px 1fr 1.4fr 1.6fr; }
+.vref__row small { color: var(--ink-4); }
+.vref__sheets { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; max-width: 780px; }
+.vref__sheets img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 4px; }
+.vref__fold { margin: 0 0 6px; }
+.vref__text { margin: 8px 0 12px; max-height: 420px; overflow: auto; white-space: pre-wrap; font-family: var(--mono); font-size: 12px; line-height: 1.55; color: var(--ink-2); }
+@media (max-width: 650px) { .vref__row { grid-template-columns: 1fr; gap: 2px; } .vref__row.vst__row--head { display: none; } }

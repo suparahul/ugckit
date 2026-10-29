@@ -87,7 +87,7 @@ const base = {
   idea: { premise: null, product: null, feature: null, reasons: [], experiments: [], answer: null, record: null }, tags: [],
 };
 const AM = { ...base, key: `${DATE}/maya/1`, n: 1, slot: "AM", topic: "a slideshow", kind: "slideshow" as const };
-const MID = { ...base, key: `${DATE}/maya/3`, n: 3, slot: "MID", topic: "Reaction: a video", kind: "video" as const, video: { type: "reaction", hook: null, hookJob: null, length: "15" } };
+const MID = { ...base, key: `${DATE}/maya/3`, n: 3, slot: "MID", topic: "Reaction: a video", kind: "video" as const, video: { type: "reaction", hook: null, hookJob: null, length: "15", recreate: null, reference: null } };
 mkdirSync(join(CWD, "data"), { recursive: true });
 writeFileSync(join(CWD, "data", `production-${SLUG}.json`), JSON.stringify({ generatedAt: "x", plan: { title: null, range: null, app: "Pawly", slug: SLUG, appStoreId: null, service: "postbridge", zones: { posting: null, home: null }, handles: {}, rules: [], tasks: {} }, rows: [AM, MID], decks: [], notes: [] }));
 mkdirSync(join(WS, "apps", SLUG, "production"), { recursive: true });

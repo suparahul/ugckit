@@ -4,7 +4,8 @@
  * the title, one step per stage, each with its plain name and one state word, the current
  * one filled in; a click opens that stage (?stage=N). The segment table (one row per
  * video.json segment, one cell per stage that works per segment) is drawn in the folded
- * Details of the page. Read only: every decision is in the decision bar or in a row.
+ * Details of the page. A recreation has a Reference stage before the plan (stage 0).
+ * Read only: every decision is in the decision bar or in a row.
  */
 
 import Link from "next/link";
@@ -14,9 +15,10 @@ import type { Production, Segment } from "@/lib/video-production";
 import { rangeOf, undecidedTake, type StagesView, type Timeline } from "@/lib/video-stages";
 
 export function StageCrumbs({ v, base, stage }: { v: StagesView; base: string; stage: number }) {
+  /* A recreation's Reference stage comes first (n 0); it holds nothing back, so it is never the "now" crumb. */
   return (
     <ol className="crumbs" id="stages" aria-label="The stages of the video">
-      {v.stages.map((s) => (
+      {[...(v.reference ? [v.reference] : []), ...v.stages].map((s) => (
         <li key={s.key} className={`crumb is-${s.state.replace(/[^a-z]+/g, "-")}${s.n === stage ? " is-open" : ""}${s.n === v.current ? " is-now" : ""}`}>
           <Link href={`${base}?stage=${s.n}#stages`} aria-current={s.n === stage ? "step" : undefined} title={`${s.name}: ${s.state || "not reached"} — ${s.words}`}>
             <span className="crumb__name">{s.short}</span>
