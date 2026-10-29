@@ -3,6 +3,9 @@
 #   .venv/bin/pip install -r requirements-video.txt
 # Transcription (niche videos, stage 3, the character pipeline's word times)
 faster-whisper>=1.0
+# faster-whisper 1.2.1 calls av.open(..., metadata_errors=...), which av 19 removed:
+# every 19.x fails to decode. 15.1 to 18.1 tested good (2026-10-29).
+av>=11,<19
 # Stage 7 QC and stage 8 compositing
 opencv-python>=4.9
 numpy>=1.26
