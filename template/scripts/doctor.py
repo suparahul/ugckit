@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Preflight. Run this before anything else, and any time something behaves oddly.
 
-Checks tools, python deps, .env shape and live API auth. Never prints secret values --
+Checks tools, python deps, .env shape and live API auth. Setup needs only what the
+research needs (Monid and Node). Supagen is checked only once video intent is recorded
+(scripts/supagen.py, the `supagen-setup` skill); before that it is one information line.
+Never prints secret values --
 only their length and prefix, so a mangled key is diagnosable without leaking it.
 
     scripts/doctor.py            # check everything
@@ -12,6 +15,12 @@ import json, os, shutil, subprocess, sys, tempfile, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 QUIET = "--quiet" in sys.argv
 FAIL, WARN = [], []
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import supagen                                   # the just-in-time Supagen record
+
+# The one exception to "Monid is required": a user who asked only for a quick test of
+# generating a video (the setup skill records it as the Supagen intent quick-test).
+QUICK_TEST = (supagen.load_state().get("supagen") or {}).get("intent") == "quick-test"
 
 
 def say(*a):
@@ -63,8 +72,10 @@ for tool, fix in [
             except Exception:
                 pass
         ok(tool, v)
+    elif tool == "monid" and not QUICK_TEST:
+        bad(f"{tool} not found", fix)          # the research runs on it
     elif tool in ("monid", "node"):
-        warn(f"{tool} not found", fix)         # optional: only part of the pipeline needs it
+        warn(f"{tool} not found", fix)
     else:
         bad(f"{tool} not found", fix)
 
@@ -120,22 +131,11 @@ else:
             bad(f"{k} looks like two variables welded together ({len(v)} chars)",
                 "./ugckit key  -- it rewrites the lines cleanly")
 
-    for k, minlen in [("SUPAGEN_API_KEY", 20), ("SUPAGEN_WORKSPACE_ID", 20)]:
-        v = env.get(k, "")
-        if not v:
-            bad(f"{k} not set", "./ugckit key" if k == "SUPAGEN_API_KEY" else
-                "agent: list_workspaces over MCP, then  ./ugckit workspace <id>")
-        elif len(v) < minlen:
-            bad(f"{k} is only {len(v)} chars, expected >= {minlen}",
-                "re-copy the whole value from Supagen, then ./ugckit key")
-        else:
-            ok(k, f"{len(v)} chars, starts {v[:6]}…")
-
-    # The research half is optional -- a project that starts from a reference video the
-    # user already has never touches Monid. Warn, never fail.
+    # Research is the path setup offers, and it runs on Monid: a missing key fails, except
+    # for a user who asked only for a quick generation test.
     mk = env.get("MONID_API_KEY", "")
     if not mk:
-        warn("MONID_API_KEY not set", "the research stages need it -- key at "
+        (warn if QUICK_TEST else bad)("MONID_API_KEY not set", "the research needs it -- key at "
                                       "https://app.monid.ai/access/api-keys, then ./ugckit key")
     elif not mk.startswith("monid_"):
         warn(f"MONID_API_KEY does not start with 'monid_' ({len(mk)} chars)",
@@ -161,46 +161,7 @@ else:
     else:
         say("  - POST_BRIDGE_API_KEY not set (asked for at the first send, not now)")
 
-    lib = os.path.expanduser(env.get("LIBRARY_DIR", ""))
-    if not lib:
-        warn("LIBRARY_DIR not set", "only needed by the `originate` skill (research-led "
-                                    "stage 5) -- point it at a research corpus checkout")
-    elif not os.path.exists(os.path.join(lib, "library", "hooks.jsonl")):
-        warn(f"LIBRARY_DIR has no library/hooks.jsonl ({lib})", "check the path")
-    else:
-        n = sum(1 for _ in open(os.path.join(lib, "library", "hooks.jsonl")))
-        ok("LIBRARY_DIR", f"{n} hooks")
-
 say("\nlive auth")
-key, ws = env.get("SUPAGEN_API_KEY"), env.get("SUPAGEN_WORKSPACE_ID")
-if key and ws:
-    # POST /api/v1/files is the cheapest authenticated call that actually works.
-    # (GET /api/v1/files returns 401 even with a valid key -- do not use it as a probe.)
-    boundary = "----ugckitprobe"
-    body = b""
-    for name, val in [("workspace_id", ws), ("purpose", "invocation_input")]:
-        body += f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{val}\r\n".encode()
-    body += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; "
-             f"filename=\"probe.txt\"\r\nContent-Type: text/plain\r\n\r\nok\r\n").encode()
-    body += f"--{boundary}--\r\n".encode()
-    req = urllib.request.Request("https://supagen.dev/api/v1/files", data=body, method="POST",
-                                 headers={"Authorization": f"Bearer {key}",
-                                          "Content-Type": f"multipart/form-data; boundary={boundary}"})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            json.loads(r.read())
-            ok("Supagen API key accepted")
-    except urllib.error.HTTPError as e:
-        if e.code == 401:
-            bad("Supagen rejected the API key (401)",
-                "check .env for a mangled key -- see the welded-variable check above")
-        else:
-            bad(f"Supagen returned HTTP {e.code}", e.read()[:200].decode(errors="replace"))
-    except Exception as e:
-        warn(f"could not reach Supagen ({e})", "check your network, then re-run")
-else:
-    warn("skipping live auth check", "credentials incomplete")
-
 mk = env.get("MONID_API_KEY", "")
 if mk:
     # whoami is the cheapest authenticated call; balance is worth printing because
@@ -251,82 +212,125 @@ if os.path.islink(link) and os.path.isdir(os.path.join(ROOT, ".claude", "skills"
 else:
     say("  - .agents/skills link missing: Codex will not list the skills (re-run install.sh, or: mkdir -p .agents && ln -s ../.claude/skills .agents/skills)")
 
-say("\nMCP")
-# We can see whether the server is configured. We cannot see whether the user has
-# approved the OAuth connection in their browser -- only calling a tool proves that.
-MCP_FILES = [(".mcp.json", "Claude Code"), (".cursor/mcp.json", "Cursor")]
-SERVER = "https://mcp.supagen.dev/mcp"
-found = []
-for rel, agent in MCP_FILES:
-    path = os.path.join(ROOT, rel)
-    if not os.path.exists(path):
-        continue
-    try:
-        cfg = json.load(open(path)).get("mcpServers", {}).get("supagen", {})
-    except Exception:
-        warn(f"{rel} is not valid JSON", "delete it and re-run install.sh")
-        continue
-    if cfg.get("url") == SERVER:
-        found.append(agent)
+say("\nvideo generation (Supagen; set up just in time by the supagen-setup skill)")
+# Setup never asks for Supagen. These checks run only once video intent is recorded: a
+# locked video plan, the user's quick generation test, or a workspace set up before
+# Supagen left setup (setup done and a SUPAGEN_API_KEY: supagen.py reads it as done).
+SG = supagen.record(supagen.load_state(), env)
+if SG.get("status") == "none":
+    say("  - Supagen not set up (needed only to generate video; brought in after a video plan is locked)")
+else:
+    say(f"  - Supagen {SG.get('status')}, intent {SG.get('intent', '?')}")
+    for k, minlen in [("SUPAGEN_API_KEY", 20), ("SUPAGEN_WORKSPACE_ID", 20)]:
+        v = env.get(k, "")
+        if not v:
+            bad(f"{k} not set", "./ugckit key supagen" if k == "SUPAGEN_API_KEY" else
+                "agent: list_workspaces over MCP, then  ./ugckit workspace <id>")
+        elif len(v) < minlen:
+            bad(f"{k} is only {len(v)} chars, expected >= {minlen}",
+                "re-copy the whole value from Supagen, then ./ugckit key supagen")
+        else:
+            ok(k, f"{len(v)} chars, starts {v[:6]}…")
+
+    key, ws = env.get("SUPAGEN_API_KEY"), env.get("SUPAGEN_WORKSPACE_ID")
+    if key and ws:
+        # POST /api/v1/files is the cheapest authenticated call that actually works.
+        # (GET /api/v1/files returns 401 even with a valid key -- do not use it as a probe.)
+        boundary = "----ugckitprobe"
+        body = b""
+        for name, val in [("workspace_id", ws), ("purpose", "invocation_input")]:
+            body += f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{val}\r\n".encode()
+        body += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; "
+                 f"filename=\"probe.txt\"\r\nContent-Type: text/plain\r\n\r\nok\r\n").encode()
+        body += f"--{boundary}--\r\n".encode()
+        req = urllib.request.Request("https://supagen.dev/api/v1/files", data=body, method="POST",
+                                     headers={"Authorization": f"Bearer {key}",
+                                              "Content-Type": f"multipart/form-data; boundary={boundary}"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                json.loads(r.read())
+                ok("Supagen API key accepted")
+        except urllib.error.HTTPError as e:
+            if e.code == 401:
+                bad("Supagen rejected the API key (401)",
+                    "check .env for a mangled key -- see the welded-variable check above")
+            else:
+                bad(f"Supagen returned HTTP {e.code}", e.read()[:200].decode(errors="replace"))
+        except Exception as e:
+            warn(f"could not reach Supagen ({e})", "check your network, then re-run")
+
+    # We can see whether the server is configured. We cannot see whether the user has
+    # approved the OAuth connection in their browser -- only calling a tool proves that.
+    found = []
+    for rel, agent in supagen.MCP_FILES:
+        path = os.path.join(ROOT, rel)
+        if not os.path.exists(path):
+            continue
+        try:
+            cfg = json.load(open(path)).get("mcpServers", {}).get("supagen", {})
+        except Exception:
+            warn(f"{rel} is not valid JSON", "fix or remove it, then: scripts/supagen.py mcp")
+            continue
+        if cfg.get("url") == supagen.SERVER:
+            found.append(agent)
+        elif cfg:
+            warn(f"{rel} points somewhere unexpected",
+                 f"the server is {supagen.SERVER} over Streamable HTTP -- scripts/supagen.py mcp")
+    if found:
+        ok("supagen server configured", " and ".join(found))
+        warn("cannot verify OAuth approval from here",
+             "in the agent: Claude Code /mcp, Cursor reload -- then call ping")
     else:
-        warn(f"{rel} points somewhere unexpected",
-             f"the server is {SERVER} over Streamable HTTP -- see docs/mcp-setup.md")
-if found:
-    ok("supagen server configured", " and ".join(found))
-    warn("cannot verify OAuth approval from here",
-         "in the agent: Claude Code /mcp, Cursor reload -- then call ping")
-else:
-    warn("no MCP config found",
-         "see docs/mcp-setup.md -- server is " + SERVER + " over Streamable HTTP")
+        warn("no Supagen MCP config", "scripts/supagen.py mcp writes it; then restart the agent once")
 
-say("\ntemplates")
-TPL = os.path.join(ROOT, "scripts", "templates.json")
-state_path = os.path.join(ROOT, "pipeline", "state", "pipeline.json")
-setup_done = False
-if os.path.exists(state_path):
-    try:
-        setup_done = json.load(open(state_path)).get("setup", {}).get("status") == "done"
-    except Exception:
-        pass
-if setup_done:
-    ok("Supagen templates registered", "per pipeline.json")
-else:
-    warn("Supagen templates not yet set up",
-         "run the `setup` skill -- it creates them in your workspace via MCP")
-
-# The character template (scripts/character/templates.json). Setup records its active
-# version in pipeline/character/state.json; a workspace set up before the template
-# existed has setup done but no record, so this is checked on its own.
-CHR_STATE = os.path.join(ROOT, "pipeline", "character", "state.json")
-CHR_MODELS = os.path.join(ROOT, "scripts", "character", "models.json")
-chr_model = None
-if os.path.exists(CHR_STATE):
-    try:
-        chr_model = (json.load(open(CHR_STATE)).get("model") or {}).get("slug")
-    except Exception:
-        pass
-if not chr_model:
-    warn("character template ugc-character not recorded",
-         "run the `setup` skill again -- it creates only what is missing")
-else:
-    try:
-        known = json.load(open(CHR_MODELS))["known_model_limits"]
-    except Exception:
-        known = {}
-    if chr_model in known:
-        ok("character template ugc-character recorded", chr_model)
+    # The templates: created just in time, only those a locked plan needs. What exists is
+    # recorded by `supagen.py record`; `supagen.py check <video>` says what a video still needs.
+    tpl = SG.get("templates") or {}
+    if tpl:
+        ok("Supagen templates recorded", ", ".join(f"{k} {v.get('version')}" for k, v in sorted(tpl.items())))
     else:
-        warn(f"character model {chr_model} is not in scripts/character/models.json",
-             "run: scripts/character/state.py model set <slug> <seconds> with a known slug")
+        say("  - no Supagen templates recorded yet (supagen-setup creates the ones a locked plan needs)")
 
-# The OCR test of a character video's app screen (the hero element must read).
-if shutil.which("tesseract"):
-    ok("OCR for character videos", "tesseract")
-elif shutil.which("swift") and sys.platform == "darwin":
-    ok("OCR for character videos", "macOS Vision, through swift")
-else:
-    warn("no OCR engine for character videos with app insertion",
-         "brew install tesseract  (macOS)  |  sudo apt install tesseract-ocr  (Debian/Ubuntu)")
+    # The character model (scripts/character/models.json), when ugc-character is recorded.
+    if "ugc-character" in tpl:
+        CHR_STATE = os.path.join(ROOT, "pipeline", "character", "state.json")
+        CHR_MODELS = os.path.join(ROOT, "scripts", "character", "models.json")
+        chr_model = None
+        if os.path.exists(CHR_STATE):
+            try:
+                chr_model = (json.load(open(CHR_STATE)).get("model") or {}).get("slug")
+            except Exception:
+                pass
+        try:
+            known = json.load(open(CHR_MODELS))["known_model_limits"]
+        except Exception:
+            known = {}
+        if not chr_model:
+            warn("character model not recorded",
+                 "scripts/character/state.py model set <slug> <seconds> (the supagen-setup skill)")
+        elif chr_model not in known:
+            warn(f"character model {chr_model} is not in scripts/character/models.json",
+                 "run: scripts/character/state.py model set <slug> <seconds> with a known slug")
+        else:
+            ok("character model recorded", chr_model)
+
+    # The OCR test of a character video's app screen (the hero element must read).
+    if shutil.which("tesseract"):
+        ok("OCR for character videos", "tesseract")
+    elif shutil.which("swift") and sys.platform == "darwin":
+        ok("OCR for character videos", "macOS Vision, through swift")
+    else:
+        warn("no OCR engine for character videos with app insertion",
+             "brew install tesseract  (macOS)  |  sudo apt install tesseract-ocr  (Debian/Ubuntu)")
+
+    lib = os.path.expanduser(env.get("LIBRARY_DIR", ""))
+    if not lib:
+        say("  - LIBRARY_DIR not set (only the `originate` skill, research-led stage 5, reads it)")
+    elif not os.path.exists(os.path.join(lib, "library", "hooks.jsonl")):
+        warn(f"LIBRARY_DIR has no library/hooks.jsonl ({lib})", "check the path")
+    else:
+        n = sum(1 for _ in open(os.path.join(lib, "library", "hooks.jsonl")))
+        ok("LIBRARY_DIR", f"{n} hooks")
 
 say("")
 if FAIL:

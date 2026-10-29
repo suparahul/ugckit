@@ -7,6 +7,14 @@ description: Stage 6 — generate the video. Spends real money, so it requires e
 
     CONFIRM=1 scripts/generate.sh <project> [template_slug]
 
+## Supagen is ready — check it first
+
+    scripts/supagen.py check --recreation        # add --continuation for a piece over the cap
+
+Supagen is set up just in time, not at setup. When the check fails, run the
+`supagen-setup` skill (it asks which model, creates `ugc-recreation` and records it), then
+check again. `generate.sh` refuses, before any cost, a template that is not recorded.
+
 ## Which model runs
 
 Whatever version is **active** on the `ugc-recreation` template in Supagen. The REST

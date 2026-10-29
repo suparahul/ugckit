@@ -91,5 +91,12 @@ is never merged with the capability or the evidence strength.
 ## Finish
 
 Report per handle: the video types mapped, rows decided by the plan, by evidence, and left
-as experiments, the missing inputs and the capability gaps, in four lines. Then, for a
-requested video row, run `video-plan`.
+as experiments, the missing inputs and the capability gaps, in four lines.
+
+The first time a plan asks for a video, add one line: "Videos are generated on Supagen.
+It is set up after you approve a video's plan (`video-lock`), before the first
+generation; nothing is needed now." Unless `scripts/supagen.py status` already says
+`done`. Do not set anything up here, and do not record an intent: this plan is not
+locked yet.
+
+Then, for a requested video row, run `video-plan`.

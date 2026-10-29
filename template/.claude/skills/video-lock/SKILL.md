@@ -46,6 +46,11 @@ cost: those are production gates.
 5. **Stop.** Say the files, the revision and the dependencies left, and that production
    starts with `character-shots` (P1). Do not run `shots.py check` (it starts production
    state), `character-shots` or any other production step from here.
+6. **Supagen, just in time.** The locked plan is the one trigger for Supagen. Run
+   `scripts/supagen.py check <video>`. When it fails, say so in one line and run the
+   `supagen-setup` skill now (free, no generation): it connects Supagen if this is the
+   first video, and creates only the templates this plan needs. It is setup, not
+   production; production still waits for the user at `character-shots`.
 
 ## Rules
 
@@ -64,4 +69,5 @@ cost: those are production gates.
 ## Finish
 
 Report: the video id, the revision, the digest (12 characters), the approval words and date,
-and the dependencies production will meet, one line each.
+and the dependencies production will meet, one line each, and whether Supagen is ready for
+this video (`supagen.py check <video>`).

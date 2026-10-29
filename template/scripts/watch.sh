@@ -16,9 +16,10 @@ mkdir -p "$OUT"
 
 [ -f "$SEG" ] || { echo "missing $SEG — run scripts/ingest.sh first" >&2; exit 1; }
 set -a; . "$PROJ/.env"; set +a
-[ -n "${SUPAGEN_API_KEY:-}" ] || { echo "SUPAGEN_API_KEY not set in .env -- run scripts/doctor.py" >&2; exit 1; }
-[ -n "${SUPAGEN_WORKSPACE_ID:-}" ] || { echo "SUPAGEN_WORKSPACE_ID not set in .env -- run scripts/doctor.py" >&2; exit 1; }
+[ -n "${SUPAGEN_API_KEY:-}" ] || { echo "SUPAGEN_API_KEY not set in .env -- run the supagen-setup skill" >&2; exit 1; }
+[ -n "${SUPAGEN_WORKSPACE_ID:-}" ] || { echo "SUPAGEN_WORKSPACE_ID not set in .env -- run the supagen-setup skill" >&2; exit 1; }
 WS="$SUPAGEN_WORKSPACE_ID"
+python3 "$PROJ/scripts/supagen.py" check --template video-watching-layer >/dev/null || exit 1
 
 # Segment facts only. The measured cut list is deliberately NOT sent: the analyzer has to
 # stay an independent second opinion, or the Phase 4 cross-check has nothing to compare.

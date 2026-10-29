@@ -1,5 +1,5 @@
 {
-  "_comment": "Desired state for the Supagen workspace. The `setup` skill reads this and creates anything missing VIA MCP. Resolve model_slug -> model_id with list_models at setup time; the id hints here may go stale.",
+  "_comment": "Desired state for the Supagen workspace. The `supagen-setup` skill creates, VIA MCP and just in time, only the templates a locked plan or the quick generation test needs (scripts/supagen.py need). Resolve model_slug -> model_id with list_models at that time; the id hints here may go stale.",
   "_architecture": "ONE generation template, MANY versions -- one per model. Switching model is activate_version, not a per-call argument. This was tested: the REST /api/v1/invoke endpoint SILENTLY IGNORES version_number (a request for version 99, which does not exist, ran the active version instead), while the MCP invoke_template tool honours it. Since generation must go over curl (rule 2), the active version is what runs. Treat activate_version as the model switch and keep pipeline.json's `model` field in step with it.",
   "templates": [
     {

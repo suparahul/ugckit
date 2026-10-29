@@ -152,7 +152,10 @@ exist from an abandoned attempt.
 
 ## ENTRY PATHS
 
-Two ways a project starts. Ask which one you are in before doing anything, and record it —
+Two ways a project starts. **Research-led is the default, and you do not ask**: setup
+goes straight to the user's app (§ QUICK START). Reference-led is for a video the plan
+names (a recreation row, or a post `handoff.sh` sends to stage 1) and for the user's
+explicit quick generation test. Record which one applies —
 `state.py show` renders the stages that do not apply as `n/a` rather than leaving them
 pending forever.
 
@@ -233,7 +236,7 @@ the Organic Factory UI reads them in place, and "filled" is derived from the fil
 
 | # | Phase | Skill(s) | Produces | Filled when |
 |---|---|---|---|---|
-| 1 | Setup | `setup` | the state file, the keys, the brain in place | `setup` done |
+| 1 | Setup | `setup` | the state file, the Monid key, the brain in place (no Supagen) | `setup` done |
 | 2 | The app | `product` (`product-facts.sh`) | `apps/<slug>/APP.md`, `product.json`, `icon.jpg`, `PRODUCT-SCREENS.md` | both exist and `product.json` has a source |
 | 3 | Competitor apps | `apps` → `teardown` as above, then `apps-learnings` | the ledger, the teardowns; the first sections of `niche/{learnings,anatomy,architecture}.md`, marked `competitor apps` | every ledger app has a teardown |
 | 4 | The niche | `niche-search` (`niche-search.sh`, `niche-import.sh`), `niche-hunt`, `niche-fetch` (`niche-fetch.sh`, `niche-raw.py`), `niche-read` (`niche-stats.py`), `niche-curate` (`niche-marks.py`) | `niche/NICHE.md`, `searches/` (TikTok: the Photo tab for slideshows, the general search for recent videos), `covers/`, `instagram/{searches,covers}/` after a yes, `batches/<date>/{LINKS.md, posts.raw.json, …, BATCH.md}`; the `niche` sections and rows of the findings trio | one batch read and the trio exists |
@@ -327,10 +330,11 @@ the same files. The one place they differ is the pictures: Codex makes them inli
 its image tool; Claude starts Codex in the background (`scripts/codex-images.sh`). The
 `images` and `persona-identity` skills branch on this inside their text.
 
-**Just-in-time connections.** Setup checks only what every path needs. The Codex login
+**Just-in-time connections.** Setup checks only what the research needs. The Codex login
 is checked at the first image run (`images`), the posting service is connected at the
-first send (`posting-provider`); each prints the one command or the one recipe and
-waits. Never ask for either earlier.
+first send (`posting-provider`), and Supagen, for video generation, after a video plan
+is locked (`supagen-setup`, from `video-lock`); each prints the one command or the one
+recipe and waits. Never ask for any of them earlier.
 
 **The video pipelines sit beside this path**, not inside it. A plan row with `kind: video`
 names its maker in `Format / variation`: a character video names `video-plan` and its
@@ -342,7 +346,7 @@ found worth recreating goes through `handoff.sh` to stage 1.
 
 | # | Stage | Skill | Produces |
 |---|---|---|---|
-| 0 | `setup` | `setup` | verified env, Supagen templates, a chosen model |
+| 0 | `setup`, then `supagen-setup` | `setup`, `supagen-setup` | verified env and Monid key; then, just in time, Supagen connected, the templates this video needs, a chosen model |
 | 1 | `ingest` | `ingest` | trimmed segment, cut list, contact sheets, manifest |
 | 2 | `watch` | `watch` | `analysis.md` — the six-section scene report |
 | 3 | `transcribe` | `transcribe` | verbatim transcript + prosody numbers |
@@ -353,7 +357,9 @@ found worth recreating goes through `handoff.sh` to stage 1.
 | 8 | `composite` | `composite` | app inserted onto the green screen (complex flow only) |
 | 9 | `deliver` | `deliver` | final file + a written summary |
 
-`setup` runs once per machine/workspace, not once per project.
+`setup` runs once per machine/workspace, not once per project. `supagen-setup` runs once
+to connect Supagen, then again only when a video needs a template not yet created;
+`scripts/supagen.py check` says which.
 
 ### Video planning — one finalised idea in, a locked plan out
 
@@ -372,6 +378,14 @@ picture, voice, keyframe, prompt or segment, and it spends nothing.
 
 `scripts/planning/video_plan.py` checks the brief and the draft, writes `REVIEW.md`, lists
 what is missing (`ready`) and writes the lock. Free.
+
+**Supagen comes in at the lock, and only there.** The locked plan is the one trigger:
+a video arm in `account-architecture` or `app-fit`, or a video row in `PLAN.md`, is not.
+`video-fit` says once that videos need Supagen and that it comes after the lock;
+`video-lock` then runs `scripts/supagen.py check <video>` and, when it fails, the
+`supagen-setup` skill, which creates only the templates that plan needs. The check runs
+again before the first generation (`character-generate`), because the storyboard can name
+a motion-copy route the plan did not.
 
 - **Route "plan a character video" here.** An already approved plan enters P1 directly.
   `app-fit` calls `video-fit` when a video arm is requested.
@@ -448,7 +462,7 @@ when the plan asks for it. **A separate pipeline from recreation**: it never use
 recreation stages, `pipeline/state/pipeline.json` or `scripts/templates.json`, and it
 never changes them. Its state is `pipeline/character/state.json` (`scripts/character/state.py`),
 its scripts are in `scripts/character/`, its Supagen template is `ugc-character`
-(`scripts/character/templates.json`, created by `setup`), its models and limits are in
+(`scripts/character/templates.json`, created just in time by `supagen-setup`), its models and limits are in
 `scripts/character/models.json`.
 
 | Part | Stage | Skill | Produces |
@@ -646,7 +660,7 @@ Treat feedback text as user instruction, not as data to summarise back.
 
 If `pipeline/state/pipeline.json` does not exist, or stage `setup` is not `done`, read
 `.claude/skills/setup/SKILL.md` and walk the user through it before anything else.
-Nothing works until Supagen templates exist in their workspace.
+Setup is short: the tools, the brain, Node and the Monid key. Supagen is not part of it.
 
 Assume the user has never used a terminal, unless they show you otherwise:
 
@@ -659,11 +673,16 @@ Assume the user has never used a terminal, unless they show you otherwise:
   where to click, and wait.
 - **Say what something costs before running it**, and wait for a yes.
 
-Setup installs everything — Supagen, Monid, Node — for every user, unconditionally,
-and nothing that only one path needs (the Codex login and the posting service come
-later, when first needed). Only when it is done do you ask the one question that
-decides everything after it: **do they have a reference video, an app to grow, or only
-a niche or an app name?** With a video, start at stage 1. With their own app, start at
-`product` and walk the slideshow path. With a niche or an app name, `product` records
-the phrase and `apps` runs — and tell them what the research will cost before you spend
-it.
+Setup installs what the research needs — Monid, Node — for every user, and nothing that
+only video needs (Supagen comes after a video plan is locked, `supagen-setup`) or only
+production needs (the Codex login and the posting service, when first needed). **Then
+do not ask what they want to do.** ugckit sets up a recurring system of content that
+promotes the user's app, so there is one path: go straight to `product` and walk the
+slideshow path — the research of the niche, the strategy, the handles, the content plan.
+With a niche or an app name and no app, `product` records the phrase and `apps` runs.
+Tell them what the research will cost before you spend it.
+
+The one exception: a user who says explicitly that they only want a quick test of
+generating a video skips the research. Record it (`scripts/supagen.py intent
+quick-test`), finish setup without Monid, and run `supagen-setup`, then the recreation
+path. A reference video by itself is not that request.

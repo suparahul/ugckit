@@ -29,6 +29,16 @@ whole video.
       activate_version(...)                                         # over MCP
       scripts/character/state.py model set <slug> <seconds>         # locally
 
+## Supagen is ready — check it first
+
+    scripts/supagen.py check <video>
+
+It must pass before the first generation of the video: Supagen connected, the key and the
+workspace id set, and every template the storyboard needs recorded as created and active
+(`ugc-character`, and the route template of each motion-copy shot). When it fails, run the
+`supagen-setup` skill: it creates only what is missing, free, then run the check again.
+`generate.sh` also refuses, before any cost, a template that is not recorded.
+
 ## Get the yes, per run
 
 Run it **without** `CONFIRM=1` first. It checks the gates, prints the model, the mode,
@@ -75,9 +85,10 @@ notification. Do not poll with sleep.
   - `animate` (Wan 2.2 Animate move: it timed out on Supagen) and `guided` (MiniMax H3
     reference-to-video, untested) are fallbacks. `edit` (Wan 2.7 Edit Video) is retired and
     refused: it kept the reference person's face.
-  The route's template must exist in Supagen: at the first motion-copy reaction, create
-  it from `scripts/character/templates.json` with its version and activate that version,
-  as the `setup` skill does for `ugc-character` (free; no generation). After the download
+  The route's template must exist in Supagen: `scripts/supagen.py check <video>` names it
+  when it is missing, and the `supagen-setup` skill creates it from
+  `scripts/character/templates.json` with its version and activates that version (free; no
+  generation). After the download
   the script runs the identity gate (`identity.py`, with the `.venv` Python) and prints
   whose face is in the file. `capabilities.json` `bridge.motion_copy`
   is true: the founder approved the paid tests. Set it to false to stop every live

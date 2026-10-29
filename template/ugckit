@@ -10,6 +10,7 @@ case "${1:-help}" in
   ui)       shift; exec "$PY" "$PROJ/scripts/ui.py" "$@" ;;
   key)      shift; exec "$PY" "$PROJ/scripts/setkey.py" "$@" ;;
   workspace) shift; exec "$PY" "$PROJ/scripts/setkey.py" --workspace "$@" ;;
+  supagen)  shift; exec "$PY" "$PROJ/scripts/supagen.py" "$@" ;;
   state)    shift; exec "$PY" "$PROJ/scripts/state.py" "$@" ;;
   qc)       shift; exec "$PY" "$PROJ/scripts/qc.py" "$@" ;;
   library)  shift; exec "$PY" "$PROJ/scripts/library.py" "$@" ;;
@@ -70,15 +71,15 @@ ugckit — a niche or a reference video in, a recreation out.
 
   ugckit doctor              preflight: tools, deps, credentials, live auth
   ugckit ui [--port N]       local review UI (default http://127.0.0.1:7878)
-  ugckit key                 fill in .env — it asks you for each secret
+  ugckit key                 fill in .env — it asks you for the Monid key
   ugckit key postbridge      the posting service's key, at the first send
-  ugckit workspace <id>      the agent sets this from list_workspaces (MCP)
+  ugckit workspace <id>      the Supagen workspace; the agent sets it from list_workspaces (MCP)
   ugckit update [--branch B] get the latest kit; apps/, research/ and .env stay,
                              and a kit file you changed is merged, not replaced
   ugckit state show <proj>   pipeline progress, spend and open feedback
   ugckit state projects      list projects
 
-  research (R0-R5), optional — costs Monid credit:
+  research (R0-R5) — the path setup starts; costs Monid credit:
   ugckit apps <proj> "<keyword>" ...            find the apps in the niche
   ugckit network <proj> <app> "<keyword>" ...   find who really promotes one app
   ugckit network <proj> <app> --comments <url>  read a post's comments
@@ -102,6 +103,10 @@ ugckit — a niche or a reference video in, a recreation out.
   ugckit post <slug> --post <key> [--send]       send to every platform of the handle (dry run without --send;
                                                  --only tiktok|instagram for one)
   ugckit sync <slug> --all | --date D | --post <key>
+
+  video generation (Supagen, set up just in time by the supagen-setup skill):
+  ugckit key supagen                            the Supagen key
+  ugckit supagen status | check <video> | need <video> | mcp
 
   recreation (1-9):
   ugckit ingest <video> <proj> [start] [len]

@@ -3,13 +3,18 @@
 
     ./ugckit key
 
-with nothing after it. It asks for each secret in turn, hides what you type, and
-writes the file. Taking no arguments is deliberate: a name after `key` reads like
+with nothing after it. It asks for the Monid key, the one secret setup needs, hides
+what you type, and writes the file. Taking no arguments is deliberate: a name after `key` reads like
 a blank to fill in, and the value people fill it in with is their secret, which
 then sits in their shell history forever.
 
-The workspace id is not a secret and the user should never have to find it: the
-agent reads it from `list_workspaces` over MCP and writes it with
+Supagen (video generation only) is connected just in time, by the `supagen-setup`
+skill, never at setup:
+
+    ./ugckit key supagen             asks for SUPAGEN_API_KEY
+
+Its workspace id is not a secret and the user should never have to find it: the agent
+reads it from `list_workspaces` over MCP and writes it with
 
     ./ugckit workspace <id>
 
@@ -30,13 +35,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENV = os.path.join(ROOT, ".env")
 
 # name, what to call it, where to find it, how short is too short, required?
+# The research stages spend against Monid, and research is the path setup offers: required.
 KEYS = [
-    ("SUPAGEN_API_KEY", "your Supagen API key",
-     "shown during Supagen onboarding, or: dashboard left menu -> Developer -> API keys", 20, True),
-    # The research stages spend against this. Setup asks every user for it.
     ("MONID_API_KEY", "your Monid key",
-     "https://app.monid.ai/access/api-keys  (create an account at app.monid.ai first)", 20, False),
+     "https://app.monid.ai/access/api-keys  (create an account at app.monid.ai first)", 20, True),
 ]
+# Video generation only, asked for by the supagen-setup skill: ./ugckit key supagen
+SUPAGEN_KEY = ("SUPAGEN_API_KEY", "your Supagen API key",
+               "shown during Supagen onboarding, or: dashboard left menu -> Developer -> API keys", 20, True)
 
 # Posting providers: the name the plan's `Posting service:` line carries -> the .env key.
 # Post Bridge is the default; any other name maps to <PROVIDER>_API_KEY.
@@ -127,9 +133,10 @@ def main():
     keys = KEYS
     if len(sys.argv) > 1:
         arg = sys.argv[1]
-        known = {k for k, *_ in KEYS} | {"SUPAGEN_WORKSPACE_ID"}
+        known = {k for k, *_ in KEYS} | {"SUPAGEN_API_KEY", "SUPAGEN_WORKSPACE_ID"}
         if arg in ("-h", "--help"):
-            print("usage: ./ugckit key                (no arguments — it asks you for each secret)\n"
+            print("usage: ./ugckit key                (no arguments — it asks you for the Monid key)\n"
+                  "       ./ugckit key supagen        (the Supagen key, asked for only when videos are generated)\n"
                   "       ./ugckit key postbridge     (the posting service's key, asked for at the first send)\n"
                   "       ./ugckit key <provider>     (another posting service: <PROVIDER>_API_KEY)\n"
                   "       ./ugckit workspace <id>     (the agent sets this from list_workspaces)")
@@ -138,7 +145,9 @@ def main():
             if len(sys.argv) < 3:
                 die("usage: ./ugckit workspace <id>")
             return set_workspace(sys.argv[2])
-        if PROVIDER_RE.match(arg) and arg not in known:
+        if arg == "supagen":
+            keys = [SUPAGEN_KEY]
+        elif PROVIDER_RE.match(arg) and arg not in known:
             # A provider name: short, lowercase, no underscore. A pasted secret is longer
             # or carries a prefix like sk_ / monid_ / pb_live_, and falls through to the
             # warning below.
@@ -156,7 +165,7 @@ def main():
                 "    ./ugckit key\n\n"
                 "It will ask you for each value and hide what you type.\n\n"
                 "Since the key is now in your history, treat it as leaked: create a\n"
-                "new one in the Supagen dashboard and delete the old one.")
+                "new one in that service's dashboard and delete the old one.")
 
     if not sys.stdin.isatty():
         die("This needs a real terminal — it will not read values from a pipe.\n"
@@ -183,12 +192,6 @@ def main():
     changed = 0
     for name, what, where, minlen, required in keys:
         have = existing.get(name, "")
-        if not required and not have:
-            print(f"\n{name} — the research stages spend against it. Setup wants it; only skip")
-            print("it if you know you will never run research from this folder.")
-            if input("  Set it now? [Y/n] ").strip().lower() in ("n", "no"):
-                print("  skipped.\n")
-                continue
         if have:
             print(f"{name} is already set ({len(have)} characters).")
             if input("  Replace it? [y/N] ").strip().lower() not in ("y", "yes"):

@@ -1,6 +1,6 @@
 ---
 name: setup
-description: One-time hygiene setup — verify tools and credentials, then create the required Supagen templates in the user's workspace. Run this before any other stage; nothing works until it is done.
+description: One-time setup — verify the tools, the brain and the Monid key, then go straight to the user's app and the research. Short on purpose; Supagen (video generation) is not part of it. Run this before any other stage.
 ---
 
 # Stage 0 — setup
@@ -8,6 +8,28 @@ description: One-time hygiene setup — verify tools and credentials, then creat
 Runs once per machine + workspace, not once per project. Work through it in order and
 stop at the first thing that fails. Do not proceed to any other stage until
 `scripts/state.py` reports setup done.
+
+**Setup is short, and it offers one path.** ugckit sets up a recurring system of content
+that promotes the user's app: the research of the niche, then a strategy, then the
+handles, then the content plan. Setup checks only what that path needs (the tools, the
+brain, Node, Monid) and then goes straight on to the user's app. **Do not ask the user
+what they want to do**: there is no fork here. A reference video the user brings is not
+a separate path either; it waits for the plan.
+
+**Supagen is not part of setup.** It is needed only to generate video. The
+`supagen-setup` skill brings it in just in time: after a video in the content plan is
+locked (`video-lock`), before the first generation. Do not mention Supagen here, do not
+ask for its key, and do not connect its MCP server.
+
+**The one exception: a quick generation test.** If the user says explicitly that they
+only want a quick test of generating a video, and no research, record it and skip
+straight to `supagen-setup`, which takes them to generation:
+
+    scripts/supagen.py intent quick-test
+
+Then only step 1 below applies (Monid is not needed for the test), then
+`scripts/state.py set - setup done`, then the `supagen-setup` skill. Never infer this
+from a video file or a vague wish; only the user's explicit words count.
 
 ## 0. After an update: migrate, once
 
@@ -62,6 +84,13 @@ A folder upgraded from 0.2 or older (no `.ugckit-manifest` before) had a changed
 backed up to `.ugckit-backup/<old version>/` and replaced. Say once where it is; do not
 merge it back unless asked.
 
+**Supagen, for a workspace set up before it left setup.** Run `scripts/supagen.py
+status`. A workspace with setup done and a `SUPAGEN_API_KEY` in `.env` is recorded as
+Supagen done (intent `existing`), with the templates the old setup created
+(`video-watching-layer`, `ugc-recreation` at the recorded model, `ugc-character` when its
+model is recorded). Its `.mcp.json` and `.cursor/mcp.json` are kept. Nothing to ask; say
+in one line that video generation keeps working as before.
+
 ## 1. Preflight
 
     scripts/doctor.py
@@ -70,20 +99,16 @@ Fix everything it marks with a red ✗ before continuing. Common cases:
 
 - **ffmpeg missing** → `brew install ffmpeg` (macOS) or `apt install ffmpeg`.
 - **python deps missing** → `.venv/bin/pip install -r requirements.txt`.
-- **.env missing** → `./ugckit workspace` and `./ugckit key` create it (steps 2–3).
+- **monid missing** → `npm install -g @monid-ai/cli`. The research runs on it: red.
+- **.env missing** or **MONID_API_KEY not set** → step 2.
 
-Two tools are yellow `!`, not red, but **install them anyway, now.** Setup is complete
-only when everything is in place; do not ask the user which path they want yet — that
-question comes at the end, in step 8, when there is nothing left to install.
+Node is yellow `!` when missing or older than 22.18, but **install it anyway, now**
+(https://nodejs.org, or `brew install node`): the Atlas, where the user sees the research,
+needs it, and so does `npm` for the line above.
 
-- **node missing or older than 22.18** → https://nodejs.org, or `brew install node`.
-  The Organic Factory UI needs it, and so do the production scripts and the next line.
-- **monid missing** → `npm install -g @monid-ai/cli`. The research half needs it.
-
-Two checks are new since the slideshow path exists, and both are red when they fail:
-the brain (`brain/learnings-slideshows.md`, `SLIDESHOW-ANATOMY.md`,
-`ACCOUNT-ARCHITECTURE.md`) is present, and Node is 22.18 or newer. A missing brain means
-an older kit installed this workspace: re-run `install.sh`.
+The brain (`brain/learnings-slideshows.md`, `SLIDESHOW-ANATOMY.md`,
+`ACCOUNT-ARCHITECTURE.md` and the video files) is red when missing: an older kit
+installed this workspace, so re-run `install.sh`.
 
 **Which agent is reading this.** Claude Code found this file in `.claude/skills/`;
 Codex found it through `.agents/skills`, the link `install.sh` makes to the same folder
@@ -93,79 +118,30 @@ through setup"` picked this skill by name, read `AGENTS.md` for the rules, ran t
 preflight and stopped where told. If the link is missing, the one command is
 `mkdir -p .agents && ln -s ../.claude/skills .agents/skills`, then restart Codex.
 
-**Two things are not checked here, on purpose.** The Codex login (the pictures) and the
-posting service (Post Bridge or another scheduler) are connected the first time they are
-needed, in production, by the `images` and `posting-provider` skills. `doctor.py` prints
-their state as information only. Do not ask for either now; say once that "logins for
-pictures and posting come later, when we first need them".
+**Three things are not checked here, on purpose.** The Codex login (the pictures), the
+posting service (Post Bridge or another scheduler) and Supagen (video generation) are
+connected the first time they are needed, by the `images`, `posting-provider` and
+`supagen-setup` skills. `doctor.py` prints their state as information only. Do not ask
+for any of them now; say once that "logins for pictures and posting come later, when we
+first need them".
 
-## 2. MCP — first, because it hands you the workspace id
+## 2. The Monid key
 
-**Work out where you are running first, then give only the steps for that.** The user
-may be in a terminal, or in a desktop app with no terminal at all. Do not read them a
-list of four options.
-
-The facts, so you do not get them wrong:
-
-- The server is **`https://mcp.supagen.dev/mcp`, Streamable HTTP, OAuth 2.1**.
-- There is **no npm package and no token to paste.** Any instruction mentioning
-  `npx @supagen/mcp`, or an API key in a header, is wrong.
-- `install.sh` already wrote `.mcp.json` and `.cursor/mcp.json` into the project, so in
-  Claude Code and Cursor the server is registered. **Registered is not connected.**
-
-### You cannot do the approval
-
-It is a browser login as the user. You have no browser. What you *can* do is make the
-client ask for it: **call `ping`.** If the connection is not approved, that call fails,
-and the client itself shows a login or Authenticate button. Use that. Call `ping`
-first, then tell them what they should now be seeing.
-
-### Where they click
-
-- **Claude Code** — restart it, then type `/mcp`, select supagen, choose Authenticate.
-  The browser opens; approve; return to the terminal.
-- **Cursor** — reload the window. The browser opens on first use.
-- **Codex** — the block from `docs/mcp-setup.md` goes in `~/.codex/config.toml`; give
-  them `./ugckit key`-style precision here too, one step at a time. Restart, approve.
-- **A desktop app with no project folder** (Claude desktop, and similar) — the installer
-  could not configure it. Settings → Connectors → Add custom connector → paste
-  `https://mcp.supagen.dev/mcp` → save → Connect → approve in the browser.
-- **Anything else** — give them the server URL and transport from `docs/mcp-setup.md`
-  and tell them to look for Connectors, MCP or Integrations in settings.
-
-### Then prove it, and take the workspace id
-
-Call `ping`, then `list_workspaces`. If `list_workspaces` returns their workspace, MCP
-is connected. **Write the workspace id yourself** — it is not a secret and the user
-should never be sent to find it in a web address:
-
-    ./ugckit workspace <id>
-
-If they have more than one workspace, show the names and ask which. Then continue. If the supagen tools are not available to you at all,
-the client was started before the config existed — ask them to restart it. Do not
-guess: `doctor.py` can see the config file but cannot see whether the login happened.
-
-MCP manages templates only. Generation goes over curl (AGENTS.md rule 2), which is why
-`SUPAGEN_API_KEY` is still needed after MCP works.
-
-## 3. Credentials
-
-Two secrets have to end up in `.env`: `SUPAGEN_API_KEY` and `MONID_API_KEY`. Both, every
-user. (The workspace id is already there from step 2.) The command also registers the
-Monid key with the monid CLI, which keeps its own store and ignores `.env`; `doctor.py`
-checks both places. Monid publishes its own agent instructions at
-https://monid.ai/SKILL.md — `./ugckit key` is their "keys add" step done safely; the
-optional `monid setup --client <your-agent-name> --email <their email>` signal you may
-run if they agree.
+One secret has to end up in `.env`: `MONID_API_KEY`. The research spends against it,
+so setup does not finish without it. The command also registers the key with the monid
+CLI, which keeps its own store and ignores `.env`; `doctor.py` checks both places. Monid
+publishes its own agent instructions at https://monid.ai/SKILL.md — `./ugckit key` is
+their "keys add" step done safely; the optional `monid setup --client <your-agent-name>
+--email <their email>` signal you may run if they agree.
 
 There is one command, and it takes no arguments:
 
     ./ugckit key
 
-It asks for each value in turn and hides what the user types. **Give them exactly that,
-character for character.** Do not write `./ugckit key SUPAGEN_API_KEY` — a name after
-`key` reads like a blank to fill in, and what people fill it in with is the secret
-itself, which then sits in their shell history.
+It asks for the value and hides what the user types. **Give them exactly that, character
+for character.** Do not write `./ugckit key MONID_API_KEY` — a name after `key` reads
+like a blank to fill in, and what people fill it in with is the secret itself, which
+then sits in their shell history.
 
 **Do not tell them to "edit .env" or "open the file".** Many users are not in an editor
 and will not know how.
@@ -174,14 +150,13 @@ and will not know how.
 not a terminal, because for you to pipe a value in, the value has to be in your context
 first — which is the thing being avoided. So:
 
-1. Tell them where the values are: **Supagen API key** — it is shown during Supagen
-   onboarding; afterwards, dashboard left menu → **Developer** → **API keys**. (Not
-   under Settings.) **Monid key** — https://app.monid.ai/access/api-keys (an account at
-   app.monid.ai first); they also need credit there, a few dollars covers many teardowns.
+1. Tell them where the value is: https://app.monid.ai/access/api-keys (an account at
+   app.monid.ai first). They also need credit there; a few dollars covers many teardowns.
 2. Give them `./ugckit key`. In Claude Code they can put `!` in front of it to run it
    inside the session.
 3. **Wait.** Do not move on until they say they are done.
-4. Verify with `scripts/doctor.py` — never by reading `.env`.
+4. Verify with `scripts/doctor.py` — never by reading `.env`. The Monid key is accepted
+   and the balance is above zero.
 
 Besides hiding the value, the command fixes the three things that silently break a
 hand-edited `.env`: a missing trailing newline welding two variables into one, and the
@@ -191,102 +166,22 @@ quotes or trailing space people copy along with the key. All three show up later
 **Never ask them to paste the key into the chat, and never print it.** If you must
 inspect `.env`, redact:
 
-    sed -E 's/(sk_[A-Za-z0-9]{6})[A-Za-z0-9_-]*/\1***REDACTED***/g' .env
+    sed -E 's/((sk_|monid_)[A-Za-z0-9]{6})[A-Za-z0-9_-]*/\1***REDACTED***/g' .env
 
-## 4. Ask which model
-
-Show the user the choice before creating anything. All three are text-to-video;
-they differ in length, price and quality:
-
-| Model | Max | Price | A full run | Notes |
-|---|---|---|---|---|
-| **MiniMax H3 Max** *(default)* | 15s | $0.04/s | **$0.60** | cheapest by far, 768p, tuned for prompt adherence |
-| Wan 3 Prime | 30s | $0.14/s | $2.80 at 20s | the only one that goes past 15s |
-| Gemini Omni Flash 1.1 | 10s | $0.10/s | $1.00 | best measured quality per second, but very short |
-
-Recommend MiniMax H3 Max unless they need more than 15 seconds. Ask how long their
-piece is first — length is what actually forces the choice.
-
-## 5. Create the templates — the part that actually matters
-
-Read `scripts/templates.json`. It is the desired state. **Two templates, and the
-generation one carries a version per model** — switching model later is
-`activate_version`, not a new template.
-
-This step is **idempotent**. A user who set up an earlier version already has these
-templates in their workspace; running setup again must create nothing that exists.
-
-1. `list_templates`. For a slug that already exists, do **not** create it again — but do
-   list its versions and create only the versions from `templates.json` that are missing.
-   Never delete or rename anything you did not create in this session.
-2. `list_models` to resolve each `model_slug` → a real model id. **Resolve by slug; the
-   `model_id_hint` may be stale.**
-3. `create_template` only for a slug that does not exist, with the given name, slug and
-   output_type.
-4. `create_version` for **every** version listed that is not already there, so switching
-   later costs nothing:
-   - **Watching layer**: `system_instructions` is the full contents of
-     `scripts/prompts/watching-layer.txt`; set temperature and max_tokens as specified.
-   - **Generation versions**: pass `video_settings` exactly as written. Leave
-     `system_instructions` unset and `variables` empty — messages-only, so the prompt is
-     sent once and its quotes are not HTML-escaped (rule 4).
-   - `duration` must be `null` with the integer inside `extensions` (rule 6). Copying
-     the integer into `duration` is the commonest way to break this.
-5. `activate_version` on the model the user chose.
-6. **Then the character template.** Read `scripts/character/templates.json`, the
-   desired state of the character pipeline, and apply items 1 to 4 to it the same way:
-   `ugc-character` with its version `v1-5s-9x16`. A workspace that already has a
-   `ugc-character` template keeps it: create only the versions that are missing by
-   name, and never a second template. There is no model question here: activate the
-   version marked `"activate": true` only when the template has no active version; an
-   active version is the user's choice and stays. The motion-copy templates in the
-   same file (`"required": false`) are not created here: `ugc-character-face-kling-motion`
-   (the default route) is created at the first motion-copy reaction, and the others only
-   when a shot names their route. Each is created with its version from `templates.json`,
-   and that version is activated.
-
-## 6. Record the choice in BOTH places
-
-    scripts/state.py model set <model-slug> <duration-seconds>
-
-This is not bookkeeping. **The REST invoke endpoint ignores `version_number` and always
-runs whatever version is ACTIVE** — tested: a request for version 99, which does not
-exist, ran the active version anyway. So Supagen decides *which model runs* and the state
-file decides *what cost is quoted and what duration cap is enforced*. If they drift apart,
-`generate.sh` quotes the wrong price for the wrong model.
-
-The character pipeline has its own state file. After step 5, record the active
-`ugc-character` version in it the same way (the model and the duration of that
-version; for `v1-5s-9x16`, `minimax-h3-max-reference-to-video` and 5):
-
-    scripts/character/state.py model set <model-slug> <duration-seconds>
-
-Changing model later is always both:
-
-    activate_version(...)                                  # over MCP
-    scripts/state.py model set <slug> <seconds>            # locally
-
-## 7. Record setup as done
+## 3. Record setup as done
 
     scripts/state.py set - setup done
 
-Then re-run `scripts/doctor.py` and confirm it is clean.
+Then re-run `scripts/doctor.py` and confirm it has no red ✗.
 
-## 8. Tell the user what they have, then ask the one question
+## 4. Go straight on to the app
 
-Briefly: which templates were created (`ugc-character` too, or "already there"), which
-model is active and what a run costs, how to switch model; that the brain is in place, read-only. Then — and only now — the
-fork, in one sentence each, and wait for the answer. Three answers:
+Say in two lines what is in place (the tools, the brain, Monid and its balance), then
+start the `product` skill (phase 2 of the slideshow path, `AGENTS.md` § The slideshow
+path) in the same turn. Ask for what it needs: the App Store link, the website or the
+repo of their app. If they have only a niche or an app name, `product` records the
+phrase and `apps` runs; the app itself is read when they have one.
 
-- **They have a reference video** → the `ingest` skill (the video pipeline, stages 1 to
-  9). Mention `ugckit ui` for review.
-- **They have an app to grow** → the `product` skill (phase 2 of the slideshow path,
-  `AGENTS.md` § The slideshow path). It reads their listing, website or repo, writes
-  `apps/<slug>/APP.md` and the callout facts, and settles the niche phrase. Say that
-  nothing costs money until phase 3 and that you will say the figure first.
-- **They have only a niche or an app name** → the `product` skill records the phrase
-  only, then the `apps` skill (phase 3) runs; the app itself is read when they have one.
-  Say what a first round costs before running it.
-
-For either research path, say that after the first harvest the Atlas opens in their
-browser (`ugckit atlas`) and that is where they will see what was found.
+Say that nothing costs money until phase 3 and that you will say the figure first, and
+that after the first harvest the Atlas opens in their browser (`ugckit atlas`): that is
+where they will see the competitor apps side by side.

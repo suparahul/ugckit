@@ -246,7 +246,7 @@ def main():
         else:
             m = d.get("model") or {}
             if not m:
-                sys.exit("no model selected -- run the setup skill, or: state.py model set <slug> <seconds>")
+                sys.exit("no model selected -- run the supagen-setup skill, or: state.py model set <slug> <seconds>")
             print(json.dumps(m, indent=2))
         return
 

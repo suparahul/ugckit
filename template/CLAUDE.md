@@ -26,7 +26,8 @@ The slideshow path, when the user has an app to grow (AGENTS.md § The slideshow
 Video planning (AGENTS.md § Video planning), from one finalised video idea to the locked
 plan the character pipeline runs: `video-fit` (once per handle and video type),
 `video-plan` (the brief), `video-script` (the draft and REVIEW.md), `video-lock` (the
-user's approval, then stop).
+user's approval, then stop), then `supagen-setup`: Supagen, for video generation, is set
+up just in time after a lock, never in setup.
 
 Character videos, a separate pipeline (AGENTS.md § Character videos), from a locked,
 approved plan: part A once per character (`persona-identity` video half,
@@ -39,4 +40,5 @@ screen, rendered locally), `character-review` (gate B),
 `atlas` is not a stage: it shows the user what the research found, in a browser. Run it
 after a harvest, after a teardown, and whenever they ask what was found.
 
-If this is a fresh checkout, start with the `setup` skill.
+If this is a fresh checkout, start with the `setup` skill. It is short (tools, brain,
+Monid key) and goes straight on to the user's app; do not ask them which path they want.

@@ -55,8 +55,9 @@ need ffmpeg  "brew install ffmpeg   (macOS)  |  sudo apt install ffmpeg   (Debia
 need ffprobe "ships with ffmpeg"
 need curl    "preinstalled on macOS and most Linux"
 need git     "https://git-scm.com/downloads"
-want monid   "optional, only the research stages use it — npm install -g @monid-ai/cli"
-want node    "optional, only the Atlas (ugckit atlas) needs it — https://nodejs.org"
+# The research needs both; setup installs them if they are missing, so they do not stop the install.
+want monid   "the research needs it; setup installs it — npm install -g @monid-ai/cli"
+want node    "the Atlas and the research need Node 22.18+ — https://nodejs.org"
 
 if command -v python3 >/dev/null 2>&1; then
   PYV=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
@@ -255,6 +256,7 @@ RETIRED="
 .claude/skills/discover
 .claude/skills/triage
 scripts/discover.sh
+docs/mcp-setup.md
 "
 GONE=""
 for rel in $RETIRED; do
@@ -320,23 +322,9 @@ else
 fi
 
 # ---------------------------------------------------------------- mcp
-# Supagen's MCP server is Streamable HTTP with OAuth -- there is no package to install
-# and no token to paste. Both config files are project-scoped, so this touches nothing
-# outside $DEST; approval happens in the agent, in the browser, on first use.
-echo
-b "Supagen MCP"
-WROTE=""
-[ -e "$DEST/.mcp.json" ]        || WROTE=".mcp.json (Claude Code)"
-[ -e "$DEST/.cursor/mcp.json" ] || WROTE="${WROTE:+$WROTE, }.cursor/mcp.json (Cursor)"
-copy_once ".mcp.json"
-copy_once ".cursor/mcp.json"
-[ -z "$WROTE" ] || ok "wrote $WROTE"
-
-if command -v claude >/dev/null 2>&1; then
-  hm "start Claude Code in $TARGET, then run /mcp to approve the connection"
-else
-  hm "Codex and other agents: see docs/mcp-setup.md for the config to add"
-fi
+# Nothing here. Supagen (video generation only) is brought in just in time by the
+# supagen-setup skill, which writes .mcp.json and .cursor/mcp.json itself
+# (scripts/supagen.py mcp). An existing folder keeps the files an older install wrote.
 
 # ---------------------------------------------------------------- git
 if [ ! -d "$DEST/.git" ] && command -v git >/dev/null 2>&1; then
@@ -351,24 +339,21 @@ $(b "installed.")
   Next:
 
     1.  cd $TARGET
-    2.  ./ugckit key                      it asks for your Supagen key and your
-                                          Monid key, and hides what you type
-                                          (the agent sets the workspace id itself)
+    2.  ./ugckit key                      it asks for your Monid key (the research runs
+                                          on it) and hides what you type
     3.  ./ugckit doctor                   confirm everything is wired up
     4.  claude                            the agent reads AGENTS.md and takes over
                                           — ask it to run the setup skill first
-        then /mcp                         approve the Supagen connection in the browser
 
-  Three ways in. Give it a reference video and it recreates that. Give it your app and
-  it walks the slideshow path: the competitor apps, the niche, the account set, the
-  handles, the plan, then production, two slideshows a day per handle. Give it only a
-  niche or an app name and it starts with the research and asks for the app later.
+  Setup checks the tools and the Monid key, then goes straight to your app: it reads
+  your listing, website or repo, finds the competitor apps and how each one is promoted,
+  and opens the Atlas in your browser. Then the strategy, the handles and the content plan.
 
-  The agent drives the pipeline. You mostly watch, review and give feedback:
+  The agent drives it. You mostly watch, review and give feedback:
 
-    ./ugckit ui                           review UI at http://127.0.0.1:7878
+    ./ugckit atlas                        the Organic Factory UI at http://localhost:3210
 
-  Setup creates Supagen templates in your workspace. Nothing generates until that
-  is done — the setup skill walks you through it.
+  Video generation (Supagen) is not part of setup. The agent sets it up when your
+  content plan has a locked video, and says so first.
 
 EOF

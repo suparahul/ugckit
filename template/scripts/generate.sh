@@ -20,8 +20,8 @@ mkdir -p "$OUT"
 
 [ -f "$PROMPT" ] || { echo "missing $PROMPT -- run the 'script' skill first" >&2; exit 1; }
 set -a; . "$PROJ/.env"; set +a
-[ -n "${SUPAGEN_API_KEY:-}" ] || { echo "SUPAGEN_API_KEY not set -- run scripts/doctor.py" >&2; exit 1; }
-[ -n "${SUPAGEN_WORKSPACE_ID:-}" ] || { echo "SUPAGEN_WORKSPACE_ID not set -- run scripts/doctor.py" >&2; exit 1; }
+[ -n "${SUPAGEN_API_KEY:-}" ] || { echo "SUPAGEN_API_KEY not set -- run the supagen-setup skill" >&2; exit 1; }
+[ -n "${SUPAGEN_WORKSPACE_ID:-}" ] || { echo "SUPAGEN_WORKSPACE_ID not set -- run the supagen-setup skill" >&2; exit 1; }
 
 # fal caps video prompts at 5000 CHARACTERS. Em dashes are 3 bytes, so `wc -c` overcounts
 # and rejects valid prompts -- count characters. AGENTS.md rule 5.
@@ -53,16 +53,16 @@ fi
 # ignores version_number and always runs whichever version is ACTIVE in Supagen, so the
 # state file is the only place that knows which model is really going to run. Keep the
 # two in step -- `state.py model set` and `activate_version` are one operation in
-# two places, and the setup skill does both.
+# two places, and the supagen-setup skill does both.
 read -r MODEL DUR PRICE < <(python3 - "$PROJ" <<'COST'
 import json, os, sys
 root = sys.argv[1]
 state = os.path.join(root, "pipeline", "state", "pipeline.json")
 if not os.path.exists(state):
-    sys.exit("no pipeline.json -- run the setup skill first")
+    sys.exit("no pipeline.json -- run the setup skill, then supagen-setup")
 m = (json.load(open(state)).get("model") or {})
 if not m.get("slug"):
-    sys.exit("no generation model selected -- run the setup skill, or:\n"
+    sys.exit("no generation model selected -- run the supagen-setup skill, or:\n"
              "  scripts/state.py model set <slug> <seconds>")
 spec = json.load(open(os.path.join(root, "scripts", "templates.json")))
 lim = spec["known_model_limits"].get(m["slug"], {})
@@ -87,6 +87,10 @@ echo "mode        $([ "$USE_REFS" = 1 ] && echo 'REFERENCE-TO-VIDEO (opted in)' 
 echo "duration    ${DUR}s"
 echo "est. cost   \$$EST   (computed as list price x seconds, not the reported figure)"
 echo
+
+# Supagen is set up just in time (the supagen-setup skill): refuse a template that is not
+# recorded as created and active, before any cost.
+python3 "$PROJ/scripts/supagen.py" check --template "$SLUG" >/dev/null || exit 1
 
 if [ "${CONFIRM:-0}" != "1" ]; then
   echo "Not generating. This would spend \$$EST." >&2

@@ -1,5 +1,5 @@
 {
-  "_comment": "The character pipeline's desired state in Supagen. The setup skill reads this file after scripts/templates.json and creates, through MCP, what is missing in the user's workspace; it never creates a slug or a version that already exists. It is separate from scripts/templates.json so that the recreation templates and their behaviour do not change. Model limits and prices are in models.json beside this file.",
+  "_comment": "The character pipeline's desired state in Supagen. The supagen-setup skill creates from it, through MCP and just in time, only the templates a locked video plan needs (scripts/supagen.py need <video>); it never creates a slug or a version that already exists. It is separate from scripts/templates.json so that the recreation templates and their behaviour do not change. Model limits and prices are in models.json beside this file.",
   "templates": [
     {
       "slug": "ugc-character",
@@ -62,7 +62,7 @@
       "name": "ugc-character-face-guided",
       "output_type": "video",
       "required": false,
-      "create_when": "the founder approves the paid motion-copy test (models.json motion_copy); setup does not create it before",
+      "create_when": "the founder approves the paid motion-copy test (models.json motion_copy); supagen-setup does not create it before",
       "description": "Motion copy, the guided route (models.json motion_copy.routes.guided): MiniMax H3 reference-to-video. The masked reference clip is a video reference and the character's face an image reference; a new clip guided by them, trimmed to the clip's length at assembly. Messages-only. 9:16, 768P, 5 s.",
       "_version_rules": "Every version keeps system_instructions unset, variables empty and duration null, as in ugc-character. Duration inside extensions, one version per length.",
       "versions": [

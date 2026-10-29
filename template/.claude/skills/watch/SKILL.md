@@ -10,6 +10,10 @@ description: Stage 2 — send the trimmed segment to the Supagen watching-layer 
 Uploads `pipeline/00-source/<project>/seg.mp4` and invokes the `video-watching-layer`
 template. Writes `pipeline/02-watching/<project>/analysis.md`.
 
+Supagen is set up just in time: `scripts/supagen.py check --recreation --watch` must pass
+first, or run the `supagen-setup` skill (it creates `video-watching-layer`). `watch.sh`
+refuses a template that is not recorded.
+
 Runs for 30–60s. Cost is around $0.01 — cheap enough that you do not need approval, but
 say what it cost.
 

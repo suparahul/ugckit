@@ -34,9 +34,7 @@ Set up ugckit for me in a new folder called organic-factory, then take me throug
 3. The stage instructions are plain markdown files, one per stage, under
    .claude/skills/<stage>/SKILL.md. Any agent can read them; the folder name
    is only where Claude Code looks. Read the setup one and do everything it
-   says, in order. Install and set up everything it names, then stop and ask
-   me whether I want to generate from a reference video, start research, or
-   grow an app with slideshows.
+   says, in order. When it is done, go straight on to my app: setup says how.
 
 How to treat me while you do this:
 - Assume I have never used a terminal. Give me ONE command at a time, written out
@@ -66,7 +64,7 @@ Or from a clone:
     ./install.sh ~/organic-factory
 
 The installer checks for ffmpeg, python 3.9+, curl and git, scaffolds the project,
-creates a `.venv`, installs dependencies, and writes the Supagen MCP config. It is
+creates a `.venv` and installs dependencies. It is
 idempotent — re-running upgrades the scripts and skills and never touches your `.env`,
 your prompts, or anything you have generated. Used it before? Do not start a new folder:
 see [Upgrading](#upgrading) below.
@@ -134,29 +132,55 @@ writes the new ones, and leaves the old ones in place.
 ## Then
 
     cd ~/organic-factory
-    ./ugckit key                        # asks for your two secrets; the agent sets the workspace id
-    ./ugckit doctor                     # tools, deps, credentials, live auth
+    ./ugckit key                        # asks for your Monid key, the one secret setup needs
+    ./ugckit doctor                     # tools, deps, the Monid key and balance
     claude                              # or: codex — both read AGENTS.md and the same skills
 
-Ask the agent to run the **setup** skill first. It creates the required Supagen
-templates in your workspace. Nothing generates until that is done.
+Ask the agent to run the **setup** skill first. It checks the tools and the Monid key,
+then goes straight to your app: the competitor apps, how each is promoted, the Atlas,
+then the strategy, the handles and the content plan. There is no choice of path to make.
 
-### Connecting MCP
+### Video generation (optional)
 
-Template management runs over Supagen's MCP server — `https://mcp.supagen.dev/mcp`,
-Streamable HTTP, OAuth. **There is no package to install and no token to paste.** The
-installer writes `.mcp.json` (Claude Code) and `.cursor/mcp.json` (Cursor) into the
-project, so all that is left is approving the connection: in Claude Code restart and
-run `/mcp`; in Cursor reload and approve on first use. Codex and everything else are
-covered in [`docs/mcp-setup.md`](template/docs/mcp-setup.md).
+Setup never asks for Supagen. It is needed only to generate video, and the agent brings
+it in just in time, with the `supagen-setup` skill: after a video in your content plan is
+locked (`video-lock`), before the first generation. `video-fit` tells you this when your
+plan first asks for a video. The one other way in is to say you only want a quick test
+of generating a video; then setup skips the research and goes to `supagen-setup`.
 
-Generation does *not* go over MCP — it uses `SUPAGEN_API_KEY` over curl, because a
-render runs for minutes and MCP calls abort at 60 seconds. You need both.
+Supagen is reached two ways, and you need both:
+
+- **MCP**, for the templates (`list_models`, `create_template`, `create_version`,
+  `activate_version`): short calls. The server is `https://mcp.supagen.dev/mcp`,
+  Streamable HTTP, OAuth 2.1. **There is no package to install and no token to paste.**
+- **curl**, for generation, with `SUPAGEN_API_KEY`: a render runs for minutes and MCP
+  calls abort at 60 seconds.
+
+What `supagen-setup` does, in order:
+
+1. `scripts/supagen.py mcp` writes the server into `.mcp.json` (Claude Code) and
+   `.cursor/mcp.json` (Cursor). Restart the agent once. Then approve in the browser:
+   Claude Code `/mcp`, select supagen, Authenticate; Cursor approves on first use.
+   **Codex**: add `[mcp_servers.supagen]` with `url = "https://mcp.supagen.dev/mcp"` to
+   `~/.codex/config.toml` (check `codex mcp --help` first; a stdio-only version bridges
+   it with `command = "npx"`, `args = ["-y", "mcp-remote", "https://mcp.supagen.dev/mcp"]`).
+   **Claude desktop and other apps with no project folder**: Settings → Connectors →
+   Add custom connector → the URL → Connect. Any other client that speaks Streamable HTTP
+   takes the same URL.
+2. The agent calls `ping` and `list_workspaces` (the only real proof that the login
+   happened) and writes the workspace id with `./ugckit workspace <id>`.
+3. You run `./ugckit key supagen`. It hides what you type; never paste the key in chat.
+4. The agent creates only the templates the locked plan needs (`scripts/supagen.py need
+   <video>`), activates each, and records it. `scripts/supagen.py check <video>` must pass
+   before the first generation, so nothing in Supagen is missing or half set up.
+
+A workspace set up before Supagen left setup (setup done and a Supagen key) is read as
+Supagen done, with the templates the old setup made; its `.mcp.json` is kept.
 
 ## The pipeline
 
-Two halves. The research half is optional — skip it when you already have the video you
-want recreated.
+Two halves. The research half is the path setup starts; the recreation half runs a video
+from your plan (or a quick generation test) once Supagen is set up.
 
 | Stage | What happens | Cost |
 |---|---|---|
@@ -174,7 +198,7 @@ attention, not API calls.
 
 | Stage | What happens | Cost |
 |---|---|---|
-| 0 setup | verify environment, create Supagen templates | — |
+| 0 setup | verify environment and the Monid key (Supagen comes later: `supagen-setup`) | — |
 | 1 ingest | trim the reference, measure cuts, contact sheets | free, local |
 | 2 watch | Gemini describes the scene in six sections | ~$0.01 |
 | 3 transcribe | local Whisper transcript + prosody numbers | free, local |
@@ -343,8 +367,9 @@ Length forces the choice. MiniMax unless you need more than 15 seconds.
 ## Requirements
 
 ffmpeg · python 3.9+ · curl · git · [monid](https://monid.ai) (`npm install -g @monid-ai/cli`) ·
-Node 22.18+ for the Atlas · a Supagen account and workspace · Claude Code or Codex (Codex
-logged in for the pictures) · a Post Bridge key for the posting
+Node 22.18+ for the Atlas · a Monid key with a few dollars of credit · Claude Code or Codex
+(Codex logged in for the pictures) · a Post Bridge key for the posting · for video
+generation only, a Supagen account and workspace
 
 ## Layout
 
@@ -357,6 +382,7 @@ logged in for the pictures) · a Post Bridge key for the posting
       apps.sh network.sh   R1 and R2: find the apps, then who promotes each one
       library.py           query the hook library rather than reading it
       templates.json       desired Supagen workspace state + known model limits
+      supagen.py           Supagen just in time: the record, the templates a plan needs, the MCP config
       prompts/             system instructions for the watching layer
       ui/                  the local review UI
     docs/                  annotated insert.json example

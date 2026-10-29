@@ -80,8 +80,8 @@ print(rt.get("provider") or "supagen", 0 if rt.get("provider") == "fal" or rt.ge
 PROV
 )
 if [ "$PROVIDER" != fal ]; then
-  [ -n "${SUPAGEN_API_KEY:-}" ] || { echo "SUPAGEN_API_KEY not set -- run scripts/doctor.py" >&2; exit 1; }
-  [ -n "${SUPAGEN_WORKSPACE_ID:-}" ] || { echo "SUPAGEN_WORKSPACE_ID not set -- run scripts/doctor.py" >&2; exit 1; }
+  [ -n "${SUPAGEN_API_KEY:-}" ] || { echo "SUPAGEN_API_KEY not set -- run the supagen-setup skill" >&2; exit 1; }
+  [ -n "${SUPAGEN_WORKSPACE_ID:-}" ] || { echo "SUPAGEN_WORKSPACE_ID not set -- run the supagen-setup skill" >&2; exit 1; }
 fi
 if [ "$NEEDPROMPT" = 0 ]; then
   # The animate and replace routes send no prompt: the pictures and the clip are the request.
@@ -291,7 +291,7 @@ FRINFO=$(cat "$OUT/.route"); rm -f "$OUT/.route"
 # ignores version_number and always runs whichever version is ACTIVE in Supagen, so the
 # state file is the only place that knows which model is really going to run. Keep the
 # two in step -- `state.py model set` and `activate_version` are one operation in
-# two places, and the setup skill does both.
+# two places, and the supagen-setup skill does both.
 REFS_ARG=""; [ "$USE_REFS" = 1 ] && REFS_ARG="$REFS"
 if [ -n "$FRINFO" ]; then
   # Motion copy: the route's model and template (models.json motion_copy.routes).
@@ -525,6 +525,12 @@ if [ -n "$FRINFO" ] && ! python3 -c 'import json,sys; c=json.load(open(sys.argv[
     echo "The founder approves the paid test first (MOTION_COPY_TEST=1). Nothing was spent. REQUEST_ONLY=1 shows the request." >&2
     exit 1
   fi
+fi
+
+# Supagen is set up just in time (the supagen-setup skill): refuse a template that is not
+# recorded as created and active, before any cost. A fal route does not use Supagen.
+if [ "$PROVIDER" != fal ]; then
+  python3 "$PROJ/scripts/supagen.py" check --template "$SLUG" >/dev/null || exit 1
 fi
 
 if [ "${CONFIRM:-0}" != "1" ]; then
