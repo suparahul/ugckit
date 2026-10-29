@@ -186,10 +186,10 @@ others), just read that file and follow it. Same instructions either way.
 
 | # | Stage | Skill | Produces |
 |---|---|---|---|
-| R0 | `product` | `product` | `apps/<slug>/APP.md`, `product.json`, `icon.jpg`, `PRODUCT-SCREENS.md` — what the user's own app is, its market, its niche, the callout facts, the screens a callout can show. Optional for a video project; phase 2 of the slideshow path. No cost. |
+| R0 | `product` | `product` | `apps/<slug>/APP.md`, `product.json`, `icon.jpg` — what the user's own app is, its market, its niche, the callout facts. (`PRODUCT-SCREENS.md`, the screens a callout can show, waits for the first `deck`.) Optional for a video project; phase 2 of the slideshow path. No cost. |
 | R1 | `apps` | `apps` | up to five apps in the niche, found by keyword search in rounds → the app ledger, `scan.tsv`, `handles.tsv` |
 | R2 | `network` | `network` | per app: the handles that really promote it, with evidence → the handle ledger, `<app>/candidates.tsv`, `NETWORK.md` |
-| R3 | `harvest` | `harvest` | per handle: `posts.json`, `index.tsv`, `covers/`, `HOOKS.md` |
+| R3 | `harvest` | `harvest` | per handle: `posts.json`, `index.tsv`, `covers/`, `HOOKS.md`. Breadth first: pass 1 is the top three handles of every app (`harvest.sh <project> --first`), then the Atlas opens; pass 2 (`--rest`) runs in the background |
 | R4 | `deepen` | `deepen` | per app, top 5 accounts by views: their best posts as `video.mp4` or `slide-NN.jpg`, plus `notes.md` |
 | R5 | `teardown` | `teardown` | one `<app>/TEARDOWN.md` per app — thirteen fixed headings — and the handoff to stage 1 |
 
@@ -200,8 +200,9 @@ only thing that crosses over is the file `handoff.sh` writes to `pipeline/00-sou
 serves the Organic Factory UI at http://localhost:3210. Its research part, the Atlas, is
 everything scraped — an orb with one cluster per app, a page per app, account and post,
 read in place from `research/`. The rest of the same UI serves the slideshow path: the home base, the canvas, the niche page, the
-strategy page, the handle pages and the studio, read in place from `apps/<slug>/`. Run it after a harvest
-and after a teardown, and whenever the user asks what was found. Give them URLs, not lists.
+strategy page, the handle pages and the studio, read in place from `apps/<slug>/`. Run it after the
+first harvest pass (every app then has a cluster, so this is the first app comparison), again
+(`atlas.sh --index`) when the second pass ends, and after a teardown, and whenever the user asks what was found. Give them URLs, not lists.
 
 A **niche** is a short phrase — `mental wellness`, `cat care`, `looksmaxxing`. Two or
 three words. It is the starting point for R1, not a definition to be refined.
@@ -222,8 +223,9 @@ and the comments ask "what app is this" — so `network.sh --comments` exists to
 
 Monid bills per result: **$0.00045**. A search of 40 results is under two cents, an
 account of 50 posts about two, and a whole app teardown a few cents — real money but
-small money, so the approval you need is for the *round* at R1 and the *number of
-accounts* at R3, not for each call. R4 costs no Monid at all; it reuses what R3 bought.
+small money, so the approval you need is **one yes for all of R1, with a cap**
+(`state.py cap <project> r1 <usd>`; `apps.sh` refuses a round that would pass it) and one
+for the *number of accounts* at R3, not for each round or call. R4 costs no Monid at all; it reuses what R3 bought.
 Rule 8 applies here too: compute the figure yourself and label it computed. `monid
 balance` says what is left.
 
@@ -237,13 +239,13 @@ the Organic Factory UI reads them in place, and "filled" is derived from the fil
 | # | Phase | Skill(s) | Produces | Filled when |
 |---|---|---|---|---|
 | 1 | Setup | `setup` | the state file, the Monid key, the brain in place (no Supagen) | `setup` done |
-| 2 | The app | `product` (`product-facts.sh`) | `apps/<slug>/APP.md`, `product.json`, `icon.jpg`, `PRODUCT-SCREENS.md` | both exist and `product.json` has a source |
+| 2 | The app | `product` (`product-facts.sh`) | `apps/<slug>/APP.md`, `product.json`, `icon.jpg` | both exist and `product.json` has a source |
 | 3 | Competitor apps | `apps` → `teardown` as above, then `apps-learnings` | the ledger, the teardowns; the first sections of `niche/{learnings,anatomy,architecture}.md`, marked `competitor apps` | every ledger app has a teardown |
 | 4 | The niche | `niche-search` (`niche-search.sh`, `niche-import.sh`), `niche-hunt`, `niche-fetch` (`niche-fetch.sh`, `niche-raw.py`), `niche-read` (`niche-stats.py`), `niche-curate` (`niche-marks.py`) | `niche/NICHE.md`, `searches/` (TikTok: the Photo tab for slideshows, the general search for recent videos), `covers/`, `instagram/{searches,covers}/` after a yes, `batches/<date>/{LINKS.md, posts.raw.json, …, BATCH.md}`; the `niche` sections and rows of the findings trio | one batch read and the trio exists |
 | 5 | Account architecture | `account-architecture` | `strategy/ACCOUNTS.md` | it exists; the user approves on the strategy page |
 | 6 | Handle identities | `handles`, `persona-identity` | `handles/<handle>/HANDLE.md`, `references/` | one handle complete at five steps; two recommended |
 | 7 | App fit and plan | `app-fit`, `plan` (`hashtag-pool.sh`) | `strategy/APP-FIT.md`, `production/PLAN.md`, optionally `strategy/HASHTAG-POOL.md` | the fit exists and the plan parses with a handle and a row |
-| 8 | Production | per post: `deck` (it chooses the callout's screen from `PRODUCT-SCREENS.md` and writes its in-app text), `slideshow-review` (pass 1, on the deck text; then the user's go-ahead), `images` (`images.sh`, `codex-images.sh`), `callout` (`render-callout.mjs`; it builds the deck's screen and never chooses again), `render` (`render-slides.mjs`), `slideshow-review` (pass 2, on the finished slides), `post` (`posting-send.mjs`; `posting-provider` once, `posting-accounts.mjs`), `sync` (`posting-sync.mjs`); per week: `read` | `production/decks/`, `files/<post>/`, the log lines, `posting-accounts.json`; the day-7 rows in `niche/anatomy.md` | the first `posted` line |
+| 8 | Production | per post: `deck` (it writes `PRODUCT-SCREENS.md` at the first deck, chooses the callout's screen from it and writes its in-app text), `slideshow-review` (pass 1, on the deck text; then the user's go-ahead), `images` (`images.sh`, `codex-images.sh`), `callout` (`render-callout.mjs`; it builds the deck's screen and never chooses again), `render` (`render-slides.mjs`), `slideshow-review` (pass 2, on the finished slides), `post` (`posting-send.mjs`; `posting-provider` once, `posting-accounts.mjs`), `sync` (`posting-sync.mjs`); per week: `read` | `production/decks/`, `files/<post>/`, the log lines, `posting-accounts.json`; the day-7 rows in `niche/anatomy.md` | the first `posted` line |
 
 **The callout is chosen at the deck, not in production** (Rahul, 2026-10-09). The `deck`
 skill chooses each post's callout template and its product screen or component from
@@ -619,7 +621,7 @@ Two local web apps, one per half. You start them; the user looks. Give URLs, not
 |---|---|---|
 | Shows | everything the research scraped: the orb, an app, an account, a post | the recreation projects: assets, the video, the editable prompt, feedback |
 | Address | http://localhost:3210 | http://127.0.0.1:7878 |
-| Start it | after the first `harvest`; again after `teardown`; whenever they ask what was found | when a project reaches stage 5, so they can read and edit the prompt; after every `generate`, so they watch the result; at `deliver` |
+| Start it | after the first `harvest` pass (`--first`); again after `teardown`; whenever they ask what was found | when a project reaches stage 5, so they can read and edit the prompt; after every `generate`, so they watch the result; at `deliver` |
 | Re-fresh | `scripts/atlas.sh --index` after a new scrape | it reads the pipeline live |
 
 Both run in the background and keep running. Say which one you are opening and why in

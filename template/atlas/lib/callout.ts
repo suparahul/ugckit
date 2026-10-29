@@ -16,7 +16,7 @@
  * never shows the App Store card, even when the Cards list names it (shownCards).
  *
  * The screen's name is the one the deck quotes after "The screen:" in "Why this slide",
- * the name of a row of apps/<slug>/PRODUCT-SCREENS.md (the `product` skill).
+ * the name of a row of apps/<slug>/PRODUCT-SCREENS.md (written at the first deck: the `deck` skill).
  */
 
 import type { Dimension } from "./layout.ts";

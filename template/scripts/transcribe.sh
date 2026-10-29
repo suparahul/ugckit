@@ -18,7 +18,7 @@ WAV="$VRB/seg.wav"
 PY="$PROJ/.venv/bin/python3"
 
 [ -f "$WAV" ] || { echo "missing $WAV — run scripts/ingest.sh first" >&2; exit 1; }
-[ -x "$PY" ]  || { echo "missing venv — run: python3 -m venv .venv && .venv/bin/pip install faster-whisper" >&2; exit 1; }
+[ -x "$PY" ]  || { echo "missing venv — run: python3 -m venv .venv && .venv/bin/pip install -r requirements-video.txt" >&2; exit 1; }
 
 "$PY" - "$WAV" "$MODEL" "$VRB" <<'PY'
 import sys, json, re

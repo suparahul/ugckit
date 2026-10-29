@@ -118,6 +118,30 @@ if ! printf '%s\n' "$@" | grep -qi '\bapps\?\b'; then
   echo "      hidden-promoter round." >&2
 fi
 
+# The R1 cap: the user approves the whole stage once, with a ceiling (state.py cap <p> r1
+# <usd>), and the rounds run without a yes each. A round that would take the R1 spend over
+# the ceiling stops here, before any call. Only searches not on disk cost anything.
+NEW=0
+for KW in "$@"; do
+  SLUG=$(printf '%s' "$KW" | tr '[:upper:] ' '[:lower:]-' | tr -cd 'a-z0-9-')
+  for RANGE in ALL_TIME LAST_THREE_MONTHS; do
+    [ -s "$DIR/searches/$SLUG.$RANGE.json" ] || NEW=$((NEW + 1))
+  done
+done
+IFS=$'\t' read -r CAP SPENT < <(python3 "$(dirname "$0")/state.py" cap "$NAME" r1 2>/dev/null || printf 'none\t0\n')
+EST=$(python3 -c "print(f'{$NEW * $MAXITEMS * $PER_RESULT:.4f}')")
+if [ "${CAP:-none}" != none ]; then
+  if python3 -c "import sys; sys.exit(0 if ${SPENT:-0} + $EST > $CAP + 1e-9 else 1)"; then
+    echo "this round is $NEW new searches, about \$$EST; R1 has spent \$$SPENT of the \$$CAP the user" >&2
+    echo "approved. It would go over the cap, so nothing ran. Drop keywords, or ask the user for a" >&2
+    echo "new cap and record it: scripts/state.py cap $NAME r1 <usd>" >&2
+    exit 3
+  fi
+  echo "R1 cap: \$$SPENT spent of \$$CAP; this round adds about \$$EST ($NEW new searches)"
+else
+  echo "no R1 cap recorded (scripts/state.py cap $NAME r1 <usd>): this round is about \$$EST"
+fi
+
 for KW in "$@"; do
   SLUG=$(printf '%s' "$KW" | tr '[:upper:] ' '[:lower:]-' | tr -cd 'a-z0-9-')
   for RANGE in ALL_TIME LAST_THREE_MONTHS; do

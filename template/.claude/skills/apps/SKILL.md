@@ -52,13 +52,28 @@ Problem phrases have one job, later: a **hidden-promoter round**, after the ledg
 apps, to catch posts where the app is only on the screen. Say that is what the round is
 for when you propose it.
 
+## One yes for the whole stage, with a cap
+
+Before round 1, ask once. Show the round-1 keyword list and its cost, and propose a cap
+for all of R1: "up to three rounds, at most $<cap>". Each keyword is two searches at 40
+results — about $0.036 a keyword, so six keywords is about $0.22 and a cap of about
+$0.60 covers three rounds of six new keywords. Say the figures. When the user says yes,
+record the cap:
+
+    scripts/state.py cap <project> r1 <usd>
+
+Then the rounds run without a yes each. `apps.sh` prints the R1 spend against the cap
+before each round, and refuses a round that would go over it, before any call. Then
+drop keywords, or ask the user for a new cap; never raise it yourself. Report each round
+in one or two lines as it ends (keywords, new apps, spend so far), and go on.
+
 ## Rounds
 
 Each round is the same four steps. Expect two or three rounds; sometimes more.
 
-1. **Show the keyword list and the cost, and wait for a yes.** Each keyword is two
-   searches at 40 results — about $0.036 a keyword. Six keywords is about $0.22. Say the
-   figure.
+1. **Say the keyword list and the cost** in one line. Inside the cap there is no wait.
+   With no cap recorded (the user declined one), show the cost and wait for a yes, as
+   before.
 2. **Run it.** Then read `scan.tsv`. It is sorted by how many posts a term appears in.
 3. **Decide which terms are apps.** An app shows as a hashtag, a `<name> app` phrase or
    a channel name, across **several handles**. One handle using a hashtag is an account,
@@ -106,5 +121,5 @@ Rejected terms matter: without them the next round re-examines them.
 
     scripts/state.py set <project> apps done
 
-Report: rounds run, keywords searched, computed spend, and the app ledger with one line
+Report: rounds run, keywords searched, computed spend against the cap, and the app ledger with one line
 of evidence per app. Then run the `network` skill on the first app.

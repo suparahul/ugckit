@@ -264,7 +264,7 @@ for rel in $RETIRED; do
 done
 [ -z "$GONE" ] || hm "removed retired: $GONE"
 
-for f in .env.example .gitignore requirements.txt; do copy_once "$f"; done
+for f in .env.example .gitignore requirements.txt requirements-video.txt; do copy_once "$f"; done
 
 ( cd "$SRC" && find pipeline research -type d ) | while read -r d; do
   mkdir -p "$DEST/$d"
@@ -314,11 +314,31 @@ else
   ok ".venv already present"
 fi
 "$DEST/.venv/bin/pip" install --quiet --upgrade pip
-echo "  installing dependencies (faster-whisper and opencv are large; this takes a minute)"
+# Only the light packages. The video ones (faster-whisper, opencv: large) are in
+# requirements-video.txt and come in just in time, when a video is transcribed or set up.
 if "$DEST/.venv/bin/pip" install --quiet -r "$DEST/requirements.txt"; then
-  ok "dependencies installed"
+  ok "dependencies installed (the video packages come later, when a video needs them)"
 else
   no "dependency install failed — run: .venv/bin/pip install -r requirements.txt"
+fi
+
+# ---------------------------------------------------------------- atlas packages
+# Now, not at the first `ugckit atlas`: that moment is the first look at the research,
+# and nobody should wait for a few hundred MB of packages then. Again on an upgrade
+# whose package.json changed. A failure here is not fatal: atlas.sh installs on first run.
+echo
+b "atlas packages"
+if ! command -v npm >/dev/null 2>&1; then
+  hm "npm not found — the Atlas packages install at the first ./ugckit atlas, once Node is installed"
+elif [ -d "$DEST/atlas/node_modules" ] && [ "$DEST/atlas/node_modules/.package-lock.json" -nt "$DEST/atlas/package.json" ]; then
+  ok "atlas packages already installed"
+else
+  echo "  installing the Atlas packages (a minute or two, once)"
+  if ( cd "$DEST/atlas" && npm install --no-fund --no-audit --loglevel=error >/dev/null && touch node_modules/.package-lock.json ); then
+    ok "atlas packages installed"
+  else
+    no "atlas package install failed — it is retried at the first ./ugckit atlas"
+  fi
 fi
 
 # ---------------------------------------------------------------- mcp

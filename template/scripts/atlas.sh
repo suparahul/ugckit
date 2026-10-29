@@ -5,7 +5,8 @@
 #   scripts/atlas.sh --index    rebuild the index only, print what it found
 #
 # Node 18+ is optional for ugckit as a whole -- only this needs it. node_modules lives in
-# atlas/ and is ignored by git; the first run installs it (a minute, ~370 MB).
+# atlas/ and is ignored by git; install.sh installs it, so the first look at the research
+# does not wait for it. Missing or older than package.json, it is installed here.
 set -euo pipefail
 
 SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
@@ -20,9 +21,10 @@ MAJOR=$(node -p "process.versions.node.split('.')[0]")
 [ -d "$ATLAS" ] || { echo "no atlas/ folder -- re-run install.sh" >&2; exit 1; }
 
 cd "$ATLAS"
-if [ ! -d node_modules ]; then
-  echo "first run: installing the Atlas dependencies (a minute or two, ~370 MB, once)"
+if [ ! -d node_modules ] || [ ! node_modules/.package-lock.json -nt package.json ]; then
+  echo "installing the Atlas dependencies (a minute or two, ~370 MB, once)"
   npm install --no-fund --no-audit --loglevel=error
+  touch node_modules/.package-lock.json   # the mark the check above compares with package.json
 fi
 
 echo "== indexing research/ =="

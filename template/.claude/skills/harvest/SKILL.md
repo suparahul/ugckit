@@ -1,24 +1,45 @@
 ---
 name: harvest
-description: Stage R3 — the shallow pass. Metrics, cover frames and the verbatim on-screen hook off every cover, for every handle of an app. About two cents an account.
+description: Stage R3 — the shallow pass. Metrics, cover frames and the verbatim on-screen hook off every cover, for every handle of every app. Breadth first — the top three handles of every app, then the Atlas opens, then the rest in the background. About two cents an account.
 ---
 
 # Stage R3 — harvest
 
-    scripts/harvest.sh <project> <app> --all [maxItems]
+    scripts/harvest.sh <project> --first [N]        # pass 1: the top N handles of every app (3)
+    scripts/harvest.sh <project> --rest             # pass 2: every other handle of every app
+    scripts/harvest.sh <project> <app> --all        # one app's whole network
+    scripts/harvest.sh <project> <app> <handle>     # one account
 
-Runs every handle in that app's ledger, one account at a time. `maxItems` defaults to
-50 posts. A single account: `scripts/harvest.sh <project> <app> <handle>`. One app at a
-time; when it is done, the next app.
+`maxItems` (the last argument) defaults to 50 posts. One account at a time, one app
+after another.
+
+## Breadth first
+
+The user's first real look at the research is the Atlas with one cluster per app, side by
+side. Harvesting every handle of every app before it opens makes them wait for the whole
+stage. So R3 runs in two passes:
+
+1. **Pass 1, `--first`**: the top three handles of each app (the app's own account first,
+   then the best post in `candidates.tsv`), at the full 50 posts. When it ends, every app
+   has a cluster: **open the Atlas** (the `atlas` skill) and give the user the links. This
+   is the first app comparison.
+2. **Pass 2, `--rest`**: every handle pass 1 did not take, at the same 50 posts. Start it
+   in the background right after the Atlas is up, and tell the user it runs. When it
+   ends, `scripts/atlas.sh --index` refreshes the open Atlas; say what was added.
+
+Both passes use the same `maxItems`, so no account is paid for twice, and pass 2 skips
+everything pass 1 harvested. An app with three handles or fewer is done after pass 1.
 
 ## Before you run it
 
-State the bill: accounts × maxItems × $0.00045, so 20 accounts at 50 posts is about
-$0.45. Get approval for the number of accounts, not for each account.
+State the bill for both passes in one message: accounts × maxItems × $0.00045, so 20
+accounts at 50 posts is about $0.45. Say how many accounts are in pass 1 and how many in
+pass 2. Get one approval for the number of accounts, not for each pass or account.
 
-This is a long serial job — twenty accounts is twenty Monid calls plus a few hundred
-image downloads and a headless read per twelve covers. **Start it in the background**
-and wait for the notification. Do not run two copies to go faster; see rule 13.
+Each pass is a long serial job — twenty accounts is twenty Monid calls plus a few hundred
+image downloads and a headless read per twelve covers. **Start it in the background** and
+wait for the notification. Do not run two copies to go faster, and do not start pass 2
+before pass 1 has ended; see rule 13.
 
 ## What it produces, per handle, in `research/<project>/<app>/<handle>/`
 
@@ -70,9 +91,14 @@ signal an account gives you about what it thinks worked.
 
 ## Finish
 
+After pass 1: `scripts/state.py set <project> harvest running "pass 1 done"`, report the
+accounts harvested per app and the computed spend, and run the `atlas` skill. This is
+the first moment there is something to look at. Then start pass 2.
+
+After pass 2:
+
     scripts/state.py set <project> harvest done
 
 Report: accounts harvested, posts indexed, covers on disk, computed spend, and the top
-three accounts by total views. This is the first moment there is something to look at:
-run the `atlas` skill so the user can see the covers and hooks, then continue with
-`scripts/deepen.sh <project> <app> --rank`.
+three accounts by total views. Re-index the Atlas (`scripts/atlas.sh --index`), then
+continue with `scripts/deepen.sh <project> <app> --rank`, one app at a time.

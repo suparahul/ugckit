@@ -38,7 +38,8 @@ screen, rendered locally), `character-review` (gate B),
 `character-deliver` (gate C, the finished file).
 
 `atlas` is not a stage: it shows the user what the research found, in a browser. Run it
-after a harvest, after a teardown, and whenever they ask what was found.
+after the first harvest pass (one cluster per app), after a teardown, and whenever they ask
+what was found.
 
 If this is a fresh checkout, start with the `setup` skill. It is short (tools, brain,
 Monid key) and goes straight on to the user's app; do not ask them which path they want.

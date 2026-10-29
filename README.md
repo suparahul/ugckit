@@ -64,7 +64,9 @@ Or from a clone:
     ./install.sh ~/organic-factory
 
 The installer checks for ffmpeg, python 3.9+, curl and git, scaffolds the project,
-creates a `.venv` and installs dependencies. It is
+creates a `.venv` with the light dependencies and installs the Atlas packages, so the
+first look at the research does not wait for them. The large video packages
+(`requirements-video.txt`: faster-whisper, opencv) come later, when a video needs them. It is
 idempotent — re-running upgrades the scripts and skills and never touches your `.env`,
 your prompts, or anything you have generated. Used it before? Do not start a new folder:
 see [Upgrading](#upgrading) below.
@@ -185,9 +187,9 @@ from your plan (or a quick generation test) once Supagen is set up.
 | Stage | What happens | Cost |
 |---|---|---|
 | R0 product | read your website, doc or repo; write what the product is and which niche it is in | — |
-| R1 apps | `<niche> app` searches in rounds, expanding the keywords from each confirmed app, until five apps are found | ~$0.04 a keyword |
+| R1 apps | `<niche> app` searches in rounds, expanding the keywords from each confirmed app, until five apps are found; one yes for all rounds, with a cost cap | ~$0.04 a keyword |
 | R2 network | per app, the handles that really promote it — with evidence, or rejected | ~$0.02 a search |
-| R3 harvest | metrics, cover frames, and the on-screen hook off every cover | ~$0.02 an account |
+| R3 harvest | metrics, cover frames, and the on-screen hook off every cover; breadth first: the top three handles of every app, then the Atlas opens, then the rest | ~$0.02 an account |
 | R4 deepen | per app, top 5 accounts by views, their best posts as video or slides | free — reuses R3 |
 | R5 teardown | one thirteen-heading analysis per app, then hand the winner to stage 1 | — |
 
@@ -260,7 +262,8 @@ of kind `video` is written by `originate` and joins production at `post`.
 
 - **Organic Factory UI** (`./ugckit atlas`, http://localhost:3210) — the home base of each
   app, the studio, the post and handle pages, and the Atlas, its research part. The Atlas
-  opens after the first harvest and after each teardown.
+  opens after the first harvest pass (one cluster per app: the first app comparison) and
+  after each teardown.
 - **Review UI** (`./ugckit ui`, http://127.0.0.1:7878) — the recreation half. Opens when a
   prompt exists, after every generation, and at delivery.
 
@@ -385,6 +388,8 @@ generation only, a Supagen account and workspace
       supagen.py           Supagen just in time: the record, the templates a plan needs, the MCP config
       prompts/             system instructions for the watching layer
       ui/                  the local review UI
+    requirements.txt       the light Python packages install.sh installs
+    requirements-video.txt the large video packages, installed just in time
     docs/                  annotated insert.json example
     atlas/                 the research browser — `ugckit atlas`, Node 18+
     research/              what the research phase found: <project>/<app>/<handle>/

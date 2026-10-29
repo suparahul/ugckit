@@ -18,7 +18,7 @@ approved generations. Then, for every fixture plan in fixtures/ (two v1, twelve 
     is checked at gate B, and the two are cut with no frame shown twice;
   - each broken copy (a mutation) is refused with the expected reason.
 
---venv names a Python environment with opencv and faster-whisper (requirements.txt); it is
+--venv names a Python environment with opencv and faster-whisper (requirements-video.txt); it is
 linked as the workspace's .venv for assemble.sh. Exit 1 when any expectation fails.
 """
 import copy, glob, hashlib, json, os, shutil, subprocess, sys, tempfile

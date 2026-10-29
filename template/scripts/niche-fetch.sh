@@ -37,6 +37,20 @@ LINKS="$B/LINKS.md"
 [ -s "$LINKS" ] || { echo "no $LINKS -- the niche-hunt skill writes it from what the user brought" >&2; exit 1; }
 PER_COMMENTS=0.0015; PROFILE_ITEMS=30
 PY="$ROOT/.venv/bin/python3"; [ -x "$PY" ] || PY=python3
+# The transcripts need faster-whisper, one of the video packages install.sh leaves out
+# (requirements-video.txt). Installed here, once, at the first video that needs it. Free.
+WHISPER=""
+whisper_ready() {
+  [ -n "$WHISPER" ] || {
+    if "$PY" -c "import faster_whisper" 2>/dev/null; then WHISPER=yes
+    elif [ -x "$ROOT/.venv/bin/pip" ] && [ -f "$ROOT/requirements-video.txt" ]; then
+      echo "     installing the video packages for the transcripts (requirements-video.txt; a minute or two, once)"
+      if "$ROOT/.venv/bin/pip" install --quiet -r "$ROOT/requirements-video.txt" </dev/null && "$PY" -c "import faster_whisper" 2>/dev/null
+      then WHISPER=yes; else WHISPER=no; fi
+    else WHISPER=no; fi
+  }
+  [ "$WHISPER" = yes ]
+}
 
 # ---------------------------------------------------------------- 1. read and resolve
 python3 - "$LINKS" > "$B/.rows.tsv" <<'PY'
@@ -210,8 +224,10 @@ PY
     if [ ! -s "$P/video.mp4" ]; then fetch_cdn "$VURL" "$P/video.mp4" || { echo "     video download failed"; continue; }; fi
     verify_video "$P/video.mp4" || continue
     ls "$P"/sheet-*.jpg >/dev/null 2>&1 || ffmpeg -nostdin -y -loglevel error -i "$P/video.mp4" -vf "fps=1,scale=270:480,tile=4x4:padding=4:color=white" "$P/sheet-%d.jpg"
-    if [ ! -s "$P/transcript.txt" ]; then
-      ffmpeg -nostdin -y -loglevel error -i "$P/video.mp4" -vn -ac 1 -ar 16000 "$P/.audio.wav" && "$PY" - "$P/.audio.wav" "$P/transcript.txt" <<'PY' || echo "     transcript failed (faster-whisper missing? .venv/bin/pip install -r requirements.txt)"
+    if [ ! -s "$P/transcript.txt" ] && ! whisper_ready; then
+      echo "     transcript skipped: faster-whisper is missing (.venv/bin/pip install -r requirements-video.txt)"
+    elif [ ! -s "$P/transcript.txt" ]; then
+      ffmpeg -nostdin -y -loglevel error -i "$P/video.mp4" -vn -ac 1 -ar 16000 "$P/.audio.wav" && "$PY" - "$P/.audio.wav" "$P/transcript.txt" <<'PY' || echo "     transcript failed (faster-whisper missing? .venv/bin/pip install -r requirements-video.txt)"
 import sys
 from faster_whisper import WhisperModel
 m = WhisperModel("base.en", device="cpu", compute_type="int8")

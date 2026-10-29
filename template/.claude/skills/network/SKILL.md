@@ -62,4 +62,6 @@ count. When every app in the ledger has a network:
     scripts/state.py set <project> network done
 
 Report the ledger per app and the R3 bill: handles × 50 posts × $0.00045, about two
-cents an account. Get a yes on the number before running `harvest`.
+cents an account, split as the `harvest` skill runs it — pass 1 (the top three handles of
+each app; the Atlas opens after it) and pass 2 (the rest). Get one yes on the number
+before running `harvest`.

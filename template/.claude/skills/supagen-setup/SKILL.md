@@ -24,8 +24,8 @@ Record the intent first, so `doctor.py` checks Supagen from now on:
     # quick-test was recorded by setup
 
 Say what is about to happen, in one line: "Videos are generated on Supagen. Setting it
-up takes about five minutes: one browser approval, one key, and the templates this video
-needs. Nothing is generated and nothing costs money." Then work through it in order and
+up takes about five minutes: one browser approval, one key, the video packages and the
+templates this video needs. Nothing is generated and nothing costs money." Then work through it in order and
 stop at the first thing that fails.
 
 **Already connected?** Run `scripts/supagen.py status`. With status `done`, skip steps 1
@@ -102,13 +102,19 @@ command; you cannot run it yourself; never ask for the key in the chat; wait unt
 say they are done. Where the key is: it is shown during Supagen onboarding; afterwards,
 dashboard left menu → **Developer** → **API keys**. (Not under Settings.)
 
-## 3. Prove the connection, and record it
+## 3. The video packages, then prove the connection, and record it
+
+    .venv/bin/pip install -q -r requirements-video.txt
+
+faster-whisper, opencv, numpy and scipy: the transcripts, the QC and the compositing.
+`install.sh` leaves them out so setup is fast. Free; a minute or two, once (already there
+when a niche video was transcribed). Then:
 
     scripts/doctor.py
     scripts/supagen.py done
 
-`doctor.py` now runs its video section: the key and the workspace id are set, the key
-is accepted (a live call), the MCP config is there. `supagen.py done` refuses while the
+`doctor.py` now runs its video section: the video packages, the key and the workspace id
+are set, the key is accepted (a live call), the MCP config is there. `supagen.py done` refuses while the
 key or the workspace id is missing.
 
 ## 4. The templates this video needs — and only those

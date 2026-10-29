@@ -12,6 +12,9 @@ attempt. Only this file counts.
                                                     # strategy, production (S1-S6), ingest..deliver (1-9)
     state.py note <project> <text>
     state.py cost <project> <usd> <what>
+    state.py cap <project> r1 [usd]                 # the R1 cost cap the user approved once,
+                                                    # for all rounds; no usd: prints "cap<TAB>spent"
+                                                    # (cap "none" when there is none)
     state.py feedback <project> <stage> <note>       # normally written by the UI
     state.py feedback-done <id>
     state.py projects
@@ -440,6 +443,28 @@ def main():
         p["costs"].append({"ts": now(), "usd": float(a[1]), "what": " ".join(a[2:])})
         save(d)
         print(f"recorded {usd(float(a[1]))}; project total {usd(sum(c['usd'] for c in p['costs']))}")
+        return
+
+    if cmd == "cap":
+        # One yes for all the rounds of R1, with a ceiling: apps.sh refuses a round that
+        # would take the R1 spend over it, before any call, so the rounds need no yes each.
+        if len(a) < 2 or a[1] != "r1":
+            sys.exit("usage: state.py cap <project> r1 [usd]")
+        d = load()
+        p = project(d, a[0], create=len(a) > 2)
+        caps = p.setdefault("caps", {})
+        if len(a) > 2:
+            try:
+                val = float(a[2])
+            except ValueError:
+                sys.exit(f"cap must be a number, got '{a[2]}'")
+            caps["r1"] = {"usd": val, "ts": now()}
+            save(d)
+            print(f"R1 cap {usd(val)}")
+            return
+        spent = sum(c["usd"] for c in p.get("costs", []) if str(c.get("what", "")).startswith("R1 "))
+        cap = caps.get("r1", {}).get("usd")
+        print(f"{'none' if cap is None else cap}\t{spent:.4f}")
         return
 
     if cmd == "feedback":

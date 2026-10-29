@@ -1,0 +1,9 @@
+# Video only, installed just in time: by supagen-setup, or by niche-fetch.sh at the first
+# niche video it transcribes. Large (a minute or two), so install.sh does not install it.
+#   .venv/bin/pip install -r requirements-video.txt
+# Transcription (niche videos, stage 3, the character pipeline's word times)
+faster-whisper>=1.0
+# Stage 7 QC and stage 8 compositing
+opencv-python>=4.9
+numpy>=1.26
+scipy>=1.11
