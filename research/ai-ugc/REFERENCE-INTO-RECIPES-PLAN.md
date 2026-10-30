@@ -116,9 +116,10 @@ These were open; each takes the choice that keeps the most capability.
   test is a recreation idea in a scratch app, `apps/quick-test/`, on the text route, with
   `quick_test: true` in the plan: the one plan that may generate a face with no pinned
   character, and that is never posted.
-- **D9. The old names (before 2026-10-19) stay readable** (F8). The retired features are
-  removed.
-- **D10. `library.py` stays** as optional evidence for `video-plan` (it was `originate`'s).
+- **D9. The old names (before 2026-10-19) stay readable** (F8), only in a plan approved
+  before 2026-10-19 and its shots (§ 9.2). The retired features are removed.
+- **D10. `library.py` stays exactly as it is** (§ 9.6); `video-plan` takes over `originate`'s
+  use of it.
 - **D11. Readings live per app,** in `apps/<slug>/niche/video/readings/<key>/`, beside
   the local overlay; `<key>` is `<platform>-<post_id>`, or `file-<sha256 first 12>` for a
   supplied file.
@@ -273,34 +274,81 @@ files:
 3. `setup` § 0 runs it once after the update and offers, per project, on the user's yes:
    a reference or transcript → `reference-read` on it (`--from-legacy`); a prompt → notes
    for `video-script`; an `insert.json` → its recording into the screen library; a
-   composite or a plate → stays as an archive (it was never in the studio).
+   composite of a studio post → attached to that post (`reading.py attach`, § 9.7); a
+   composite with no studio post, or a plate → listed for the user, nothing made.
 4. `state.py show` prints old stage values as "legacy recreation (read only)";
    `state.py set` on an old stage refuses, naming the new route.
 5. Open items of `feedback.jsonl` are listed once by `reading.py legacy`.
 6. A `PLAN.md` row that names `originate` is shown in the studio as a planned video with
    a note ("plan it with `video-plan`").
 
-## 9. Open decisions
+## 9. Decisions (the user's answers, 2026-10-30)
 
-Each was decided as above, to keep the most capability. Say if you want another choice.
+The user answered every open decision on 2026-10-30. None is open now, except the two paid
+runs, which wait for a real case from the user.
 
-1. **D3, a described cast** — a person described only in words, for one video, with no
-   part A. Not built: it changes `cast_kind` and so every pinned catalogue digest.
-2. **D9, the old names** — remove the reading of the names before 2026-10-19 too? That
-   needs a decision on the two delivered videos whose approvals pin them.
-3. **D4, the reference's words** — keep "ours by default, verbatim on your choice"?
-4. **D5, the referenced flow** — drop it as a route (built), or allow motion copy on a
-   non-reaction beat of the reference after a paid test?
-5. **D6, prompt editing** — read-only in the Atlas with a send-back note (built), or a
-   direct edit line?
-6. **D7, free notes** — send-back notes only (built), or a `video.note` line kind?
-7. **D8, the quick test** — kept in a scratch app on the text route (built). Keep it?
-8. **D10, the hook library** — keep `library.py` and `LIBRARY_DIR` (built)?
-9. **D11, D12** — the reading folder and the tolerance.
-10. **The old composites** (`catwise-handheld-*-3`): an archive only (built), or register
-    them in the studio as delivered videos made outside the pipeline?
-11. **The image route's first frame** is UNVERIFIED until one paid run per model, as the
-    reference route's continuity is.
+1. **D3, no described cast: accepted as built.** A recreation uses the handle's character.
+2. **D9, the old names (`face_replace`, `none`, `false`, `face_replace_clip`,
+   `face_replace_frame`, `bridge.face_replace`): still read, on one condition.** No other
+   user may be affected. Built and tested:
+   - The old names are read only in a plan approved before 2026-10-19 and its shots
+     (`bridge.old_names_allowed`: `approved.date` < `2026-10-19`).
+   - A draft, a plan approved later, or a shot under such a plan is refused with them:
+     `video_plan.py` (the contract check that runs before `pin` and `lock`), `bridge.py
+     plan`, `shots.py validate` and `generate.sh` (before any cost). So nothing new can be
+     written with the old names.
+   - No retired item is offered, listed, installed or set up: no kit file names
+     `ugc-character-face-replace` or `wan-2-7-edit-video`; `models.json` has no `edit` route
+     and no `face_replace` block; every route's template is a kit template, so
+     `supagen.py need` can ask only for those. The Atlas shows no old name; it only reads
+     them, to show an old video's cost and stage as a motion copy.
+   - Tests: `tests/video-planning` (8 new: a draft, and a plan approved later, with each
+     old name are refused; a plan approved before 2026-10-19 is not) and
+     `tests/character-bridge` (the old names refused in a plan approved after 2026-10-19,
+     in a shot under a new plan and in refs.json under a new plan, at `bridge.py`,
+     `shots.py` and `generate.sh`; `retired_inert_test`: the kit files, `models.json`, the
+     templates and the Atlas).
+   - Two lines stay with the old name and are inert: `brain/video-patterns.json`
+     `capabilities.bridge.face_replace` (a definition that no code reads; changing the
+     brain file changes the catalogue digest that every brief and draft pins, which would
+     affect every user) and the readers' fallbacks for a `models.json` or
+     `capabilities.json` not updated yet (the installer replaces both).
+   - In the real workspace only two videos use the old names
+     (`hannah-2026-10-04-reaction-h1-x`, approved 2026-10-04, and
+     `latte-ragdoll-2026-10-14-reaction-x`, approved 2026-10-14). Both are before the date.
+3. **D4, the reference's words: accepted.** Ours by default, the reference's words shown
+   beside them, verbatim only on the user's choice.
+4. **D5, the referenced flow: accepted.** Dropped as a route.
+5. **D6 and D7, prompts and notes in the Atlas: accepted.** The prompt is shown, not
+   edited. Feedback is the send-back note of each stage, inside the normal Atlas flow: plan,
+   keyframes, takes, cut.
+6. **D10, the hook library: kept exactly as it is.** `scripts/library.py`, its commands,
+   its output, `LIBRARY_DIR`, `ugckit library` and the `doctor.py` check are unchanged in
+   behaviour and interface. The only changes are the references that named the retired
+   `originate` skill, which now name `video-plan`: the `library.py` docstring and its
+   "LIBRARY_DIR is not set" message (one line each), the `.env.example` comment and the
+   `doctor.py` "not set" line. The `video-plan` skill now carries the library commands
+   that `originate` listed (`stats`, `templates`, `hooks`, `formats`, `mechanics`,
+   `teardowns`). Nothing else that uses `library.py` changed (checked with
+   `git grep library.py LIBRARY_DIR` against the branch point `24c548e`).
+7. **The old composites (`catwise-handheld-*-3`): attached to their studio posts.** No
+   archive and no migration for a composite with no studio post. Nothing deleted.
+   - `reading.py legacy` finds a composite's post from its `insert.json` source
+     (`apps/<slug>/production/files/<post>/`) and the post's video from the `PLAN.md` row
+     of that date and handle. `reading.py attach <project> <video_id>` copies the
+     composite to `pipeline/character/<video_id>/final/` with a `delivery.json` marked
+     `manual_display_entry` (the studio's form for a video made outside the pipeline;
+     `approved: null`). The Atlas reads that mark from `delivery.json` too.
+   - Both composites of the real workspace belong to a studio post, and both are attached:
+     `catwise-handheld-hannah-3` → the 10-14 MID post of hannah
+     (`hannah-2026-10-04-reaction-h1-x`, `files/2026-10-14-hannah-3`);
+     `catwise-handheld-latte-3` → the 10-14 MID post of latte
+     (`latte-ragdoll-2026-10-14-reaction-x`, `files/2026-10-14-latte-3`). No composite is
+     without a post.
+8. **D8, the quick test: kept as built.**
+9. **D11 and D12, the reading folder and the tolerance: kept as built.**
+10. **The paid runs** of the text route and the image route (the image route's first frame
+    is UNVERIFIED): not run. The user will give a real case for them later.
 
 ## 10. Build log
 
@@ -321,6 +369,14 @@ of 396 (380 before, with 2 failing on the base branch), `tests/reference-read` 3
 (new), `tests/video-planning` 43 of 43, `tests/reaction-library` 20 of 20,
 `tests/niche-marks` 12 of 12, Atlas `npm test` 217 of 217 (210 before), `tsc --noEmit`
 clean.
+
+The user's answers (2026-10-30, § 9): the old names read only in a plan approved before
+2026-10-19 and refused everywhere else; the retired items proved absent; `library.py` kept
+exactly, `video-plan` carries its commands; `reading.py attach` and the two composites of
+the real workspace attached to their studio posts (copies, `approved: null`). Tests:
+`tests/character-bridge` 404 of 404, `tests/reference-read` 39 of 39 (with `--venv`),
+`tests/video-planning` 51 of 51, `tests/reaction-library` 20 of 20, `tests/niche-marks`
+12 of 12, Atlas `npm test` 218 of 218, `tsc --noEmit` clean.
 
 Not done here: no paid run. The image route's first frame and the text route on a real
 Supagen workspace are unverified until one paid run each, with the user's yes. The

@@ -232,6 +232,31 @@ def main():
     open(p("pipeline", "05-prompt", "old-one", "insert.json"), "w").write("{}")
     expect("reading.py legacy lists an old project and what it can become", rp + ["legacy"],
            contains="old-one: a prompt, an insert.json")
+    # An old composite: attached to its studio post when insert.json names one, else listed only.
+    vid = "maya-2026-10-14-reaction-x"
+    os.makedirs(p("pipeline", "character", vid))
+    wj(p("pipeline", "character", vid, "video.json"), {"segments": []})
+    os.makedirs(p("apps", SLUG, "production"), exist_ok=True)
+    open(p("apps", SLUG, "production", "PLAN.md"), "w").write(
+        "| W | Date | Handle | Slot | Idea |\n|---|---|---|---|---|\n"
+        f"| 29 | 10-14 | maya | AM | a slideshow |\n| 29 | 10-14 | maya | MID | Reaction: video-plan reaction, {vid} |\n")
+    for n, src in (("hand-3", f"apps/{SLUG}/production/files/2026-10-14-maya-3/demo.mp4"), ("loose-1", "elsewhere/demo.mp4")):
+        os.makedirs(p("pipeline", "07-composite", n))
+        shutil.copy(p("a.mp4"), p("pipeline", "07-composite", n, f"{n}-composite-20261015-005808.mp4"))
+        wj(p("pipeline", "05-prompt", n, "insert.json"), {"source": src})
+    out = expect("reading.py legacy: a composite of a studio post is offered to that post", rp + ["legacy"],
+                 contains=f"attach hand-3 {vid}")
+    check("reading.py legacy: a composite with no studio post is listed only", "loose-1: an insert.json, a composite with no "
+          "studio post (listed only)" in out, out[-400:])
+    expect("reading.py attach refuses a video that is not the post's", rp + ["attach", "hand-3", "other-video"], ok=False,
+           contains="is not the studio video")
+    expect("reading.py attach shows the composite on its post", rp + ["attach", "hand-3", vid], contains="nothing approved")
+    d = json.load(open(p("pipeline", "character", vid, "final", "delivery.json")))
+    check("attach: a hand entry, nothing approved, the original kept",
+          d.get("manual_display_entry") is True and d.get("approved") is None and d.get("post") == "2026-10-14-maya-3"
+          and os.path.exists(p("pipeline", "07-composite", "hand-3", "hand-3-composite-20261015-005808.mp4"))
+          and os.path.exists(p("pipeline", "character", vid, "final", f"{vid}.mp4")), json.dumps(d)[:300])
+    expect("reading.py attach never overwrites a final", rp + ["attach", "hand-3", vid], ok=False, contains="already holds")
     failed = [l for l, ok in RESULTS if not ok]
     print(f"\n{len(RESULTS) - len(failed)} of {len(RESULTS)} expectations met" +
           (f"; failed: {len(failed)}" if failed else ""))

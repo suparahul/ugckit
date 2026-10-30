@@ -83,7 +83,10 @@ user's yes: a reference or a transcript → read it again as a recreation
 (`scripts/reference/read.sh <slug> pipeline/00-source/<project>/reference.mp4`, after the
 user adds a video row for it); a prompt → its words and shot times are notes for
 `video-script`; an `insert.json` → its screen recording goes into the screen library
-(`screens`); a plate or a composite → an archive, as it is. `scripts/state.py show`
+(`screens`); a composite whose `insert.json` names a studio post → attached to that post
+(`scripts/reference/reading.py attach <project> <video_id>`: the studio shows it as a video
+made outside the pipeline; nothing is approved, the original stays); a composite with no
+studio post or a plate → listed for the user, nothing made. Nothing is deleted. `scripts/state.py show`
 prints the old stage values read-only. A `PLAN.md` row that names `originate` shows in the
 studio as a planned video with a warning: plan it with `video-plan` when the user wants
 it. A user with none of these is told "nothing to migrate".

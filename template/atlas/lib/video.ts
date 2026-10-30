@@ -75,7 +75,7 @@ export type VideoState = {
   id: string | null;
   brief: boolean;
   briefSummary: BriefSummary | null;
-  /** A brief, plan and delivery written by hand to show a video made outside the pipeline (brief.json manual_display_entry, or no video.json and no approval.json beside a delivered file). */
+  /** A brief, plan and delivery written by hand to show a video made outside the pipeline (brief.json or final/delivery.json manual_display_entry, or no video.json and no approval.json beside a delivered file). */
   manual: boolean;
   draft: { revision: number } | null;
   /** video_plan.py ready, for REVIEW.md's digest: the blocking inputs and the dependencies (stage 2). */
@@ -216,8 +216,9 @@ export function readVideo(row: Pick<PlanRow, "slug" | "key" | "handle" | "date">
       : null;
   const briefJ = readJson(join(pd, "brief.json"));
   const head = reviewT ? reviewHead(reviewT) : null;
-  /* A video made outside the pipeline and entered by hand: a delivered file with no video.json and no approval.json. */
-  const manual = !!briefJ?.manual_display_entry || (!!final && !existsSync(join(vd, "video.json")) && !existsSync(join(vd, "approval.json")));
+  /* A video made outside the pipeline and entered by hand: a delivered file with no video.json and no approval.json,
+     or a delivery.json that says so (an old composite attached to its post: scripts/reference/reading.py attach). */
+  const manual = !!briefJ?.manual_display_entry || (!!final && !!delivery?.manual_display_entry) || (!!final && !existsSync(join(vd, "video.json")) && !existsSync(join(vd, "approval.json")));
   return {
     id,
     brief: !!briefJ,

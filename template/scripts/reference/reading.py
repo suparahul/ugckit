@@ -19,6 +19,12 @@ video-plan takes it as the brief's source. Free and local; nothing here calls a 
     reading.py legacy                          the projects of the recreation stages from before
                                                (pipeline/00-source … 07-composite) and what each
                                                can become; the open notes of feedback.jsonl
+    reading.py attach <project> <video_id>     an old composite that belongs to a studio post:
+                                               shown on that post in the studio, as a video made
+                                               outside the pipeline (final/delivery.json with
+                                               manual_display_entry). Copies; never moves or
+                                               approves. A composite with no studio post is
+                                               only listed by legacy: nothing is made for it.
 
 The tolerance of a close copy (the plan, D12): a beat time within 0.25 s, the pace within
 15 %. A miss is a note in video_plan.py, never a refusal.
@@ -314,7 +320,15 @@ def legacy():
         if any(f.endswith(".mp4") for f in has.get("06-generated", [])):
             what.append("a plate")
         if any(f.endswith(".mp4") for f in has.get("07-composite", [])):
-            what.append("a composite")
+            post, vids = composite_post(n)
+            if vids and len(vids) == 1:
+                what.append(f"a composite of the studio post files/{post}")
+                can.append(f"attach it to that post: scripts/reference/reading.py attach {n} {vids[0]}")
+            elif post:
+                what.append(f"a composite of files/{post} (no single studio video names it"
+                            f"{': ' + ', '.join(vids) if vids else ''})")
+            else:
+                what.append("a composite with no studio post (listed only)")
         print(f"{n}: {', '.join(what) or 'empty folders'}")
         for c in can or ["an archive: nothing to make again"]:
             print(f"    → {c}")
@@ -327,6 +341,63 @@ def legacy():
             print(f"\nopen notes in pipeline/state/feedback.jsonl ({len(open_)}):")
             for r in open_:
                 print(f"  {r.get('project')} · {r.get('stage')}: {r.get('note')}")
+
+
+def composite_post(project):
+    """The studio post an old composite belongs to: insert.json's source is a file under
+    apps/<slug>/production/files/<post>/; the post's video is the one pipeline/character/<id>
+    named on a PLAN.md row of that date and handle. ("<post>" or None, [video ids])."""
+    ins = os.path.join(ROOT, "pipeline", "05-prompt", project, "insert.json")
+    src = (load(ins).get("source") or "") if os.path.exists(ins) else ""
+    m = re.match(r"apps/([^/]+)/production/files/(\d{4})-(\d\d-\d\d)-([^/]+)-(\d+)/", src)
+    if not m:
+        return None, []
+    slug, _, day, handle, _ = m.groups()
+    post = src.split("/")[4]
+    plan = os.path.join(ROOT, "apps", slug, "production", "PLAN.md")
+    rows = [l for l in open(plan, encoding="utf-8")] if os.path.exists(plan) else []
+    rows = [l for l in rows if re.match(rf"\|[^|]*\|\s*{day}\s*\|\s*{re.escape(handle)}\s*\|", l)]
+    ids = [os.path.basename(d) for d in glob.glob(os.path.join(ROOT, "pipeline", "character", "*")) if os.path.isdir(d)]
+    return post, sorted({i for i in ids for l in rows if re.search(rf"(?<![\w-]){re.escape(i)}(?![\w-])", l)})
+
+
+def attach(project, video):
+    """Show an old composite on its studio post: final/<video>.mp4 and delivery.json with
+    manual_display_entry, approved null. Copies the file; refuses when the video has a final."""
+    import shutil
+    files = sorted(glob.glob(os.path.join(ROOT, "pipeline", "07-composite", project, "*.mp4")))
+    if not files:
+        sys.exit(f"no composite in pipeline/07-composite/{project}")
+    post, vids = composite_post(project)
+    if video not in vids:
+        sys.exit(f"{video} is not the studio video of {project}'s post ({post or 'none'}: {', '.join(vids) or 'no row'})")
+    fd = os.path.join(ROOT, "pipeline", "character", video, "final")
+    if os.path.exists(os.path.join(fd, "delivery.json")) or os.path.exists(os.path.join(fd, f"{video}.mp4")):
+        sys.exit(f"pipeline/character/{video}/final already holds a file; nothing changed")
+    src = files[-1]
+    os.makedirs(fd, exist_ok=True)
+    dst = os.path.join(fd, f"{video}.mp4")
+    shutil.copy2(src, dst)
+    dur = None
+    try:
+        import subprocess
+        dur = round(float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
+                                          "csv=p=0", dst], capture_output=True, text=True).stdout.strip()), 2)
+    except (OSError, ValueError):
+        pass
+    rel = lambda x: os.path.relpath(x, ROOT)
+    d = {"manual_display_entry": True,
+         "note": (f"MANUAL DISPLAY ENTRY, not a kit delivery: the composite of the old recreation project "
+                  f"{project}, attached to its studio post (files/{post}) so the studio shows it. No gate C ran; "
+                  f"nothing is approved or sent. The original stays in {rel(os.path.dirname(src))}. "
+                  f"Undo: delete pipeline/character/{video}/final."),
+         "video_id": video, "file": rel(dst), "source": rel(src), "post": post,
+         "sha256": sha256_file(dst), "duration_s": dur, "approved": None,
+         "delivered": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(os.path.getmtime(src)))}
+    with open(os.path.join(fd, "delivery.json"), "w") as f:
+        json.dump(d, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    print(f"{project}: attached to {video} (files/{post}) as {rel(dst)}; nothing approved")
 
 
 def main():
@@ -360,6 +431,8 @@ def main():
         add_candidate(a[0])
     elif cmd == "legacy":
         legacy()
+    elif cmd == "attach" and len(a) == 2:
+        attach(a[0], a[1])
     else:
         sys.exit(__doc__)
 

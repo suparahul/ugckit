@@ -178,6 +178,18 @@ test("readVideo: a dry run, words missing, or another revision is not a lock; pr
   assert.equal(v.final, null);
   deliver();
   assert.equal(readVideo(row).final?.url, `/media/pipeline/character/${ID}/final/${ID}.mp4?v=${SHA.slice(0, 12)}`);
+  assert.equal(readVideo(row).manual, false, "a pipeline delivery beside video.json is not a hand entry");
+});
+
+test("an old composite attached to its post (reading.py attach) shows as made outside the pipeline", () => {
+  reset(); brief(); draft(1); lock(1);
+  w(`${VD}/video.json`, { segments: [{ n: 1, type: "X", beat_ids: ["b1", "b2"] }] });
+  w(`${VD}/approval.json`, { video_id: ID });
+  w(`${VD}/final/${ID}.mp4`, "mp4");
+  w(`${VD}/final/delivery.json`, { manual_display_entry: true, video_id: ID, sha256: SHA, duration_s: 15, approved: null, delivered: "2026-10-15T00:58:35Z" });
+  const v = readVideo(row);
+  assert.equal(v.manual, true);
+  assert.equal(v.final?.sha256, SHA);
 });
 
 /* ------------------------------------------------------------ the four states */
