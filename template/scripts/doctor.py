@@ -324,7 +324,7 @@ else:
 
     lib = os.path.expanduser(env.get("LIBRARY_DIR", ""))
     if not lib:
-        say("  - LIBRARY_DIR not set (only `video-plan` reads it, as optional evidence for a hook)")
+        say("  - LIBRARY_DIR not set (only the `video-plan` skill reads it)")
     elif not os.path.exists(os.path.join(lib, "library", "hooks.jsonl")):
         warn(f"LIBRARY_DIR has no library/hooks.jsonl ({lib})", "check the path")
     else:

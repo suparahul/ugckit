@@ -124,7 +124,17 @@ Lowercase, digits and hyphens. It is the folder name here and under `pipeline/ch
   from a teardown, a niche post or the hook library (`scripts/library.py`, when
   `LIBRARY_DIR` is set) is the source's words verbatim, typos and capitals kept, or a stated
   variation that names what it varies. Never attach a view count to a line that did not
-  earn it.
+  earn it. The hook library, wherever `LIBRARY_DIR` points (it was the `originate` skill's
+  input; it is unchanged):
+
+      scripts/library.py stats                              what is in it
+      scripts/library.py templates --format video --top 8   the hook structures, ranked
+      scripts/library.py hooks --template <id> --top 20     every real hook using one
+      scripts/library.py formats                            what the video actually IS
+      scripts/library.py mechanics                          how the product gets on screen
+      scripts/library.py teardowns                          other apps' full write-ups
+
+  Query it; never read `hooks.jsonl` directly. It is thousands of lines.
 - **The plan's words first.** A hook the plan writes is hook alternative h1, verbatim. Up to
   two more alternatives, inside the same hook job and the same body, each a different idea
   (not a changed noun), each with its reason. Never more than three; never a bank.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The hook library, queried rather than read. Optional evidence for `video-plan` (a hook quoted, or a named variation).
+"""The hook library, queried rather than read. Input to the `video-plan` skill.
 
 Points at a research corpus -- LIBRARY_DIR in .env -- holding library/hooks.jsonl and
 its companions. Thousands of hooks must not go through an agent's context, so every
