@@ -651,6 +651,32 @@ MOTION_COPY, WRITTEN = "motion_copy", "written"
 OLD_INPUT = {"face_replace": MOTION_COPY, "none": WRITTEN}
 # Reference kinds of refs.json, the same way: the old names are read as the new ones.
 OLD_KIND = {"face_replace_clip": "motion_clip", "face_replace_frame": "pose_frame"}
+# The old names are read only in a plan approved before this date (the videos made before the
+# rename pin them by sha256). A draft, a plan approved later and their shots use the new names.
+OLD_NAMES_UNTIL = "2026-10-19"
+
+
+def old_names_allowed(plan):
+    """True only for a plan approved before 2026-10-19."""
+    d = str(((plan or {}).get("approved") or {}).get("date") or "")
+    return bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", d)) and d < OLD_NAMES_UNTIL
+
+
+def old_names_in_plan(plan):
+    """The names before 2026-10-19 in a plan's reaction_refs."""
+    return [f"reaction ref {r.get('id')}: generation_input {r.get('generation_input')!r}"
+            for r in reaction_refs(plan).values()
+            if r.get("generation_input") is False or r.get("generation_input") in OLD_INPUT]
+
+
+def old_names_in_shot(shot, refs=None):
+    """The names before 2026-10-19 in a shot file (and its refs.json references)."""
+    found = ["the block 'face_replace'"] if "face_replace" in (shot or {}) else []
+    for r in list((shot or {}).get("keyframe_references") or []) + list(((shot or {}).get("video") or {})
+                                                                        .get("references") or []) + list(refs or []):
+        if isinstance(r, dict) and r.get("kind") in OLD_KIND:
+            found.append(f"the kind {r['kind']!r}")
+    return list(dict.fromkeys(found))
 
 
 def ref_kind(k):
@@ -733,7 +759,10 @@ def check_reaction_refs(plan, out, verify_files=False):
         if not (num(r.get("start_s")) and num(r.get("end_s")) and 0 <= r["start_s"] < r["end_s"]):
             out.bad(f"reaction ref {rid}: start_s and end_s are the exact range of the reaction in the post")
         g = r.get("generation_input")
-        if g in OLD_INPUT or g is False:
+        if (g in OLD_INPUT or g is False) and not old_names_allowed(plan):
+            out.bad(f"reaction ref {rid}: generation_input {g!r} is the name before {OLD_NAMES_UNTIL}; "
+                    f"write {ref_mode(r)!r}")
+        elif g in OLD_INPUT or g is False:
             out.note(f"reaction ref {rid}: generation_input {g!r} is the old name of {ref_mode(r)!r}")
         elif g not in (None, MOTION_COPY, WRITTEN):
             out.bad(f"reaction ref {rid}: generation_input is 'motion_copy' (the default) or 'written', not {g!r}")
@@ -1103,6 +1132,11 @@ def check_video(plan, v, shots, out):
     missing = [b.get("id") for b in beats if b.get("id") not in covered]
     if missing:
         out.bad(f"plan beats no segment carries: {', '.join(missing)}")
+    if not old_names_allowed(plan):
+        for name, shot in sorted(shots.items()):
+            for o in old_names_in_shot(shot):
+                out.bad(f"{name}: {o} is a name before {OLD_NAMES_UNTIL}; write motion_copy, motion_clip "
+                        "or pose_frame")
     check_timing(plan, beats, timeline, covered, out)
     for it in timeline:
         check_segment_against_beats(plan, it, bmap, lines, assets, narrators, subjects, rows, pins, out)

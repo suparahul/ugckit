@@ -166,6 +166,14 @@ st = os.path.join(root, "pipeline", "character", "state.json")
 tp = seg.split("-")[-1].upper()
 shotd = json.load(open(shot)) if os.path.exists(shot) else {}
 fx = shotd.get("motion_copy", shotd.get("face_replace")) if tp == "X" else None   # face_replace: before 2026-10-19
+# The old names are read only in a plan approved before 2026-10-19 (bridge.old_names_allowed).
+_ad = str((plan.get("approved") or {}).get("date") or "")
+_old = "face_replace" in shotd or any(isinstance(r, dict) and r.get("kind") in OLD_KIND for r in
+                                      (shotd.get("keyframe_references") or []) + ((shotd.get("video") or {}).get("references") or [])
+                                      + ((json.load(open(refs)).get("references") or []) if refs else []))
+if _old and not (re.fullmatch(r"\d{4}-\d{2}-\d{2}", _ad) and _ad < "2026-10-19"):
+    sys.exit(f"FATAL: {seg} uses a name from before 2026-10-19 (face_replace, face_replace_clip or "
+             "face_replace_frame); write motion_copy, motion_clip or pose_frame. Nothing was spent.")
 mspec = json.load(open(os.path.join(root, "scripts", "character", "models.json")))
 mspec = mspec.get("motion_copy") or mspec.get("face_replace") or {}
 if isinstance(fx, dict) and not fx.get("route"):

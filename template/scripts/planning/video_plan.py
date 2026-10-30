@@ -704,8 +704,10 @@ RX_REF_KEYS = ["id", "post_id", "platform", "handle", "post_dir", "video_path", 
                "start_s", "end_s", "notes_ref", "generation_input", "burned_in_text"]
 # permission_ref is optional and never required (founder, 2026-10-04).
 RX_INPUT = ("motion_copy", "written")
-# The names before 2026-10-19, read and never rewritten (a locked plan keeps its digest).
+# The names before 2026-10-19, read and never rewritten (a locked plan keeps its digest), and
+# only in a plan approved before then (bridge.old_names_allowed): a draft uses the new names.
 RX_OLD = {"face_replace": "motion_copy", "none": "written"}
+RX_OLD_UNTIL = "2026-10-19"
 
 
 def rx_mode(r):
@@ -773,7 +775,11 @@ def check_reaction(plan, beats, hook, ck, out):
             out.no(f"reaction ref {rid}: paths are relative to the workspace")
         if not (num(r.get("start_s")) and num(r.get("end_s")) and 0 <= r["start_s"] < r["end_s"]):
             out.no(f"reaction ref {rid}: start_s and end_s are the exact range of the reaction in the post")
-        if rx_mode(r) not in RX_INPUT:
+        g = r.get("generation_input")
+        if (g is False or g in RX_OLD) and not str((plan.get("approved") or {}).get("date") or "9") < RX_OLD_UNTIL:
+            out.no(f"reaction ref {rid}: generation_input {g!r} is the name before {RX_OLD_UNTIL}; "
+                   f"write \"{rx_mode(r)}\"")
+        elif rx_mode(r) not in RX_INPUT:
             out.no(f"reaction ref {rid}: generation_input is \"motion_copy\" (the default, founder "
                    "2026-10-19) or \"written\"")
         elif r.get("generation_input") == "written" and not r.get("written_reason"):

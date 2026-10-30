@@ -835,6 +835,28 @@ def old_names(v_, sh, shp):
         expect(f"{v_}: the old names: bridge.face_replace false still stops a live run",
                ["bash", f"{SC}/generate.sh", v_, "01-x"], ok=False, contains="bridge.motion_copy is false",
                env={"ALLOW_REFS": "1", "CONFIRM": "1"})
+        c["bridge.face_replace"] = True
+        wj(cp, c)
+        # Inert for everyone else: the same names in a plan approved on or after 2026-10-19
+        # are refused, and so is a shot with the old names under a plan with the new ones.
+        later = copy.deepcopy(pl)
+        later["approved"]["date"] = "2026-10-22"
+        lock(later)
+        expect(f"{v_}: the old names in a plan approved after 2026-10-19: bridge.py plan refuses",
+               [PY, f"{SC}/bridge.py", "plan", v_], ok=False, contains="the name before 2026-10-19")
+        expect(f"{v_}: the old names in a shot after 2026-10-19: shots.py validate refuses",
+               [PY, f"{SC}/shots.py", "validate", v_], ok=False, contains="is a name before 2026-10-19")
+        later["reaction_refs"][0]["generation_input"] = "motion_copy"
+        lock(later)
+        expect(f"{v_}: a shot with the old names under a new plan: shots.py validate refuses",
+               [PY, f"{SC}/shots.py", "validate", v_], ok=False, contains="the block 'face_replace' is a name before")
+        expect(f"{v_}: a shot with the old names under a new plan: generate.sh stops before any cost",
+               ["bash", f"{SC}/generate.sh", v_, "01-x"], ok=False, contains="uses a name from before 2026-10-19",
+               env={"ALLOW_REFS": "1", "REQUEST_ONLY": "1"})
+        wj(shp, sh)
+        expect(f"{v_}: refs.json with an old kind under a new plan: generate.sh stops before any cost",
+               ["bash", f"{SC}/generate.sh", v_, "01-x"], ok=False, contains="uses a name from before 2026-10-19",
+               env={"ALLOW_REFS": "1", "REQUEST_ONLY": "1"})
     finally:
         for f, t in keep.items():
             open(os.path.join(vd, f), "w").write(t)
@@ -1263,6 +1285,52 @@ def routes_test():
 
 
 # ---------------------------------------------------------------- per fixture
+def retired_inert_test():
+    """The retired features are gone from everything the kit offers: no template, model or
+    route of them in the kit's lists, in what supagen.py would set up, in the Atlas, or in
+    the installer. Only the readers of the names before 2026-10-19 keep those names."""
+    gone = ("ugc-character-face-replace", "wan-2-7-edit-video")
+    hits = []
+    for base, _, files in os.walk(TEMPLATE):
+        if any(x in base for x in ("node_modules", ".next")):
+            continue
+        for f in files:
+            fp = os.path.join(base, f)
+            try:
+                t = open(fp, encoding="utf-8").read()
+            except (UnicodeDecodeError, OSError):
+                continue
+            hits += [f"{os.path.relpath(fp, REPO)}: {g}" for g in gone if g in t]
+    inst = open(os.path.join(REPO, "install.sh")).read()
+    hits += [f"install.sh: {g}" for g in gone if g in inst]
+    ok = not hits
+    RESULTS.append(("retired: no file of the kit names the retired template or model", ok))
+    print(f"{'PASS' if ok else 'FAIL'}  retired: no file of the kit names the retired template or model {hits[:5]}")
+    spec = rj(os.path.join(TEMPLATE, "scripts", "character", "models.json"))
+    mc = spec.get("motion_copy") or {}
+    tpls = [t.get("slug") for f in ("scripts/character/templates.json", "scripts/reference/templates.json")
+            for t in (rj(os.path.join(TEMPLATE, f)).get("templates") or [])]
+    ok = "edit" not in (mc.get("routes") or {}) and "face_replace" not in spec \
+        and not any("face-replace" in str(t) for t in tpls) \
+        and all(r.get("template") in tpls for r in (mc.get("routes") or {}).values() if r.get("provider") != "fal")
+    RESULTS.append(("retired: models.json offers no edit route and no face_replace block; every route's template is a kit template", ok))
+    print(f"{'PASS' if ok else 'FAIL'}  retired: models.json offers no edit route and no face_replace block; "
+          f"every route's template is a kit template ({tpls})")
+    atlas = []
+    for base, _, files in os.walk(os.path.join(TEMPLATE, "atlas")):
+        if any(x in base for x in ("node_modules", ".next")):
+            continue
+        for f in files:
+            if f.endswith((".ts", ".tsx", ".mjs")) and not f.endswith(".test.ts"):
+                t = open(os.path.join(base, f), encoding="utf-8").read()
+                # The Atlas reads the old names (video-production.ts) and never writes or labels them.
+                atlas += [f"{f}: {w}" for w in ("face_replace_clip", "face_replace_frame", "Face replace",
+                                                "face replace", "edit route") if w in t]
+    ok = not atlas
+    RESULTS.append(("retired: the Atlas shows no retired route and no old name", ok))
+    print(f"{'PASS' if ok else 'FAIL'}  retired: the Atlas shows no retired route and no old name {atlas}")
+
+
 def approve_segment(video, seg, f):
     rel = os.path.relpath(f, p("pipeline", "character", video, "segments", seg))
     expect(f"{video}: gate B {seg}", [PY, f"{SC}/review.py", "segment", video, seg, "--decision", "approve",
@@ -2049,6 +2117,7 @@ def main():
     # ---- v2: one take over two clips: 02-b opens on the last frame of 01-b
     continuity_test(assemble_on)
     routes_test()
+    retired_inert_test()
     motion_design_test(assemble_on)
     motion_phone_test(assemble_on)
     motion_panel_test(assemble_on)

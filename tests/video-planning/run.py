@@ -209,5 +209,42 @@ expect("the speech ceiling, the reading time and a day counter outside a series:
 expect("the recipe's structure: notes", lambda: noted(vp.check_contract, PLAN, "repeats", "usually has"))
 expect("a written reaction chosen up front with no reason: a note", lambda: noted(vp.check_contract, PLAN, "chosen up front"))
 
+
+# ------------------------------------------------------------------ the names before 2026-10-19 (2026-10-30)
+# Read only in a plan approved before 2026-10-19; a draft or a later plan is refused, so no new
+# plan is written with them.
+def refused(fn, obj, want):
+    out = vp.Out(quiet=True)
+    try:
+        fn(obj, out)
+    except Exception:
+        pass
+    if not any(want in m for m in out.bad):
+        sys.exit(f"not refused ({want!r}): {out.bad}")
+    return "refused"
+
+
+for old in ("face_replace", "none", False):
+    draft = {**PLAN, "reaction_refs": [{"id": "r1", "generation_input": old}]}
+    expect(f"a draft with the old name {old!r} is refused",
+           lambda: refused(vp.check_contract, draft, "the name before 2026-10-19"))
+    expect(f"a plan approved after 2026-10-19 with the old name {old!r} is refused",
+           lambda: refused(vp.check_contract, {**draft, "approved": {"words": "yes", "date": "2026-10-30"}},
+                           "the name before 2026-10-19"))
+expect("a plan approved before 2026-10-19 keeps the old name face_replace",
+       lambda: noted(vp.check_contract, {**PLAN, "approved": {"words": "yes", "date": "2026-10-04"},
+                                         "reaction_refs": [{"id": "r1", "generation_input": "face_replace"}]},
+                     "repeats"))
+old_ok = {**PLAN, "approved": {"words": "yes", "date": "2026-10-04"},
+          "reaction_refs": [{"id": "r1", "generation_input": "face_replace"}]}
+out_ = vp.Out(quiet=True)
+try:
+    vp.check_contract(old_ok, out_)
+except Exception:
+    pass
+good = not any("2026-10-19" in m or "generation_input" in m for m in out_.bad)
+RESULTS.append(good)
+print(f"{'PASS' if good else 'FAIL'}  a plan approved before 2026-10-19: the old name is not refused")
+
 print(f"\n{sum(RESULTS)} of {len(RESULTS)} expectations met")
 sys.exit(0 if all(RESULTS) else 1)

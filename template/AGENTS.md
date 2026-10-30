@@ -546,7 +546,9 @@ Each route keeps its own model record. A motion-copy X takes `motion_copy.routes
   (2026-10-21); `written_reason` holds their words, and `video_plan.py pin` stores a default
   when it is empty. The names before
   2026-10-19 (`face_replace`, `none`, the kinds `face_replace_clip` and
-  `face_replace_frame`, `bridge.face_replace`) are still read, and never rewritten. Production refuses a dry-run planning approval, a
+  `face_replace_frame`, `bridge.face_replace`) are still read, and never rewritten, but only
+  in a plan approved before 2026-10-19 and its shots; a draft, a later plan and its shots
+  are refused with them (`bridge.old_names_allowed`). Production refuses a dry-run planning approval, a
   number on an overlay without `fact_refs`, and research footage attached to a generation.
   A narrator speaks where no generated face
   talks: the character's approved performance, a supplied voice, or an original synthetic

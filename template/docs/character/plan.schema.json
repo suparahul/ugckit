@@ -1252,7 +1252,7 @@
               null,
               false
             ],
-            "description": "motion_copy (the default) or written (the user's fallback after a failed motion take). face_replace, none, null and false: the names before 2026-10-19, still read"
+            "description": "motion_copy (the default) or written (the user's fallback after a failed motion take). face_replace, none and false: the names before 2026-10-19, still read only in a plan approved before 2026-10-19; refused in a draft. null: motion_copy"
           },
           "written_reason": {
             "type": [

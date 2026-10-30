@@ -89,8 +89,9 @@ Mark the cut points on the frozen script first, then give each segment its lines
   checksum, cuts the range, and writes the clip's first frame, `source/first-frame.png`.
   `trim_to_seconds` is the clip's length; `duration_seconds` is null. Never attach the
   research file itself. A shot from before 2026-10-19 says `face_replace` and the kinds
-  `motion_clip` and `pose_frame`; the scripts read them as `motion_copy`,
-  `motion_clip` and `pose_frame`. Do not rewrite an old shot only to rename it.
+  `face_replace_clip` and `face_replace_frame`; the scripts read them as `motion_copy`,
+  `motion_clip` and `pose_frame`, only when the plan was approved before 2026-10-19. Do not
+  rewrite an old shot only to rename it, and never write the old names in a new shot.
 
   **The route is `motion`** (`models.json` `motion_copy.default_route`, the founder's
   final decision after the paid tests): Kling 3.0 Pro Motion Control on Supagen. Write
