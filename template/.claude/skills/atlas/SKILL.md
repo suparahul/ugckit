@@ -13,7 +13,7 @@ called `atlas/` and the command `ugckit atlas`.
     scripts/atlas.sh --index    # rebuild the index only
 
 `install.sh` installs the Node dependencies. If they are missing (Node came after the
-install), the first run installs them and takes a minute or two; say so before you start it. It needs Node 18+; if `node` is missing, say how to install it and stop.
+install), the first run installs them and takes a minute or two; say so before you start it. It needs Node 22.18+; if `node` is missing, say how to install it and stop.
 
 ## When to run it
 
