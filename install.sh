@@ -355,9 +355,16 @@ if ! command -v npm >/dev/null 2>&1; then
   hm "npm not found — the Atlas packages install at the first ./ugckit atlas, once Node is installed"
 elif [ -d "$DEST/atlas/node_modules" ] && [ "$DEST/atlas/node_modules/.package-lock.json" -nt "$DEST/atlas/package.json" ]; then
   ok "atlas packages already installed"
+elif [ -d "$DEST/atlas/node_modules" ] && [ -f "$DEST/atlas/node_modules/.ugckit-package-sum" ] \
+     && [ "$(cd "$DEST/atlas" && cat package.json package-lock.json 2>/dev/null | cksum)" = "$(cat "$DEST/atlas/node_modules/.ugckit-package-sum")" ]; then
+  # An upgrade copies package.json again, which makes it newer than the mark; the same
+  # content (package.json and package-lock.json) needs no install. Refresh the mark, so atlas.sh does not install either.
+  touch "$DEST/atlas/node_modules/.package-lock.json"
+  ok "atlas packages already installed (package.json unchanged)"
 else
   echo "  installing the Atlas packages (a minute or two, once)"
-  if ( cd "$DEST/atlas" && npm install --no-fund --no-audit --loglevel=error >/dev/null && touch node_modules/.package-lock.json ); then
+  if ( cd "$DEST/atlas" && npm install --no-fund --no-audit --loglevel=error >/dev/null && touch node_modules/.package-lock.json \
+       && { cat package.json package-lock.json 2>/dev/null | cksum > node_modules/.ugckit-package-sum; } ); then
     ok "atlas packages installed"
   else
     no "atlas package install failed — it is retried at the first ./ugckit atlas"
