@@ -13,7 +13,7 @@
  * user's decision (video-plan keeps it verbatim, status user); an empty one is
  * chosen by video-plan. Recreate is `close` (a close copy: the timing pinned) or
  * `structure` (the structure only) of the reference the row's Source names (a
- * TikTok or Instagram URL, or a post folder); empty means no recreation
+ * TikTok or Instagram URL, a post folder, or a supplied file); empty means no recreation
  * (REFERENCE-INTO-RECIPES-PLAN.md § 4.1). Used by scripts/build-production.mjs;
  * pure, no fs.
  */
@@ -31,7 +31,7 @@ export type VideoIdea = {
   length: string | null;
   /** Recreate: a close copy of the reference (the timing pinned) or its structure only. Null: no recreation. */
   recreate: Recreate | null;
-  /** The reference of a recreation: its reading key (`<platform>-<post_id>`), or null with the reason. Null without Recreate. */
+  /** The reference of a recreation: its reading key (`<platform>-<post_id>`, `file-<sha12>`), or null with the reason. Null without Recreate. */
   reference: { key: string | null; reason: string | null } | null;
 };
 
@@ -79,19 +79,29 @@ export const kindOf = (c: string[], cols: Columns): Kind => (/^video$/i.test(cel
 /** An old row that names `originate` (the stage 5 of the recreation path from before): kept as a planned video, with a warning to plan it with video-plan. */
 export const namesOriginate = (format: string) => /\boriginate\b/i.test(format);
 
-/** A reading key: `<platform>-<post_id>`, safe as a folder name (apps/<slug>/niche/video/readings/<key>/). */
-export const validReadingKey = (k: unknown): k is string => typeof k === "string" && /^(tiktok|instagram)-[A-Za-z0-9_-]{1,64}$/.test(k);
+/** A reading key: `<platform>-<post_id>`, or `file-<sha256 first 12>` for a supplied file (what
+ * scripts/reference/read.sh names it), safe as a folder name (apps/<slug>/niche/video/readings/<key>/). */
+export const validReadingKey = (k: unknown): k is string => typeof k === "string" && /^((tiktok|instagram)-[A-Za-z0-9_-]{1,64}|file-[0-9a-f]{12})$/.test(k);
 
 /**
  * The reading key of a reference, from the Source cell: `tiktok-<id>` from a TikTok
  * `/video/<id>` URL, `instagram-<shortcode>` from an Instagram `/reel/<code>` or `/p/<code>`
  * URL, `tiktok-<folder>` from a post folder (`research/…` or `apps/<slug>/niche/batches/…`,
- * whose folder names are post ids). Anything else: no key, and the reason.
+ * whose folder names are post ids). A file the user supplied (`apps/<slug>/niche/video/supplied/<file>`,
+ * the reference-read skill): `file-<sha256 first 12>` of its content, from `fileSha` (the caller reads
+ * the file; this module stays pure). Anything else: no key, and the reason.
  */
-export function referenceKeyOf(source: string | null): { key: string | null; reason: string | null } {
+export function referenceKeyOf(source: string | null, fileSha?: (rel: string) => string | null): { key: string | null; reason: string | null } {
   const s = (source ?? "").replace(/[`*]/g, " ");
   const no = (reason: string) => ({ key: null, reason });
   if (!s.trim()) return no("the Source cell is empty: it needs the reference's URL or post folder");
+  const sup = s.match(/(?:^|[\s(,])(apps\/[\w-]+\/niche\/video\/supplied\/[^\s,)]+)/);
+  if (sup) {
+    if (sup[1].split("/").includes("..")) return no(`the supplied file ${sup[1]} is not inside the supplied folder`);
+    const sha = fileSha ? fileSha(sup[1]) : null;
+    if (!sha || !/^[0-9a-f]{12,}$/.test(sha)) return no(`the supplied file ${sup[1]} is not on disk`);
+    return { key: `file-${sha.slice(0, 12)}`, reason: null };
+  }
   let m = s.match(/tiktok\.com\/[^\s]*?\/video\/(\d+)/i);
   if (m) return { key: `tiktok-${m[1]}`, reason: null };
   m = s.match(/instagram\.com\/(?:[\w.]+\/)?(?:reels?|p)\/([A-Za-z0-9_-]+)/i);
@@ -106,7 +116,7 @@ export function referenceKeyOf(source: string | null): { key: string | null; rea
     return no(`the post folder ${m[1]} does not end in a post id`);
   }
   if (/https?:\/\//.test(s)) return no("the Source URL is not a TikTok /video/<id> or an Instagram /reel/<code> or /p/<code> link");
-  return no("the Source cell names no TikTok or Instagram URL and no post folder (research/… or apps/<slug>/niche/batches/…)");
+  return no("the Source cell names no TikTok or Instagram URL, no post folder (research/… or apps/<slug>/niche/batches/…) and no supplied file (apps/<slug>/niche/video/supplied/…)");
 }
 
 /** The video id an old plan wrote in `Format / variation` (`video-plan reaction, hannah-2026-10-05-reaction-h5`). */
@@ -115,11 +125,11 @@ export function videoIdIn(text: string): string | null {
 }
 
 /** The row's video idea, and what is wrong with it against the brain (warnings, never a refusal). */
-export function videoIdeaOf(c: string[], cols: Columns, brain: BrainValues | null): { idea: VideoIdea; warnings: string[] } {
+export function videoIdeaOf(c: string[], cols: Columns, brain: BrainValues | null, fileSha?: (rel: string) => string | null): { idea: VideoIdea; warnings: string[] } {
   const rec = cell(c, cols.recreate);
   const recreate: Recreate | null = !rec ? null : /^close\b/i.test(rec) ? "close" : /^structure\b/i.test(rec) ? "structure" : null;
   /* The reference is the Source cell (the eighth column when the header does not name it). */
-  const reference = recreate ? referenceKeyOf((c[cols.source ?? 7] ?? "").trim() || null) : null;
+  const reference = recreate ? referenceKeyOf((c[cols.source ?? 7] ?? "").trim() || null, fileSha) : null;
   const raw: VideoIdea = { type: cell(c, cols.type), hook: cell(c, cols.hook), hookJob: cell(c, cols.hookJob), length: cell(c, cols.length), recreate, reference };
   const idea: VideoIdea = { ...raw, type: raw.type ? raw.type.toLowerCase().replace(/\s+/g, "_") : null, hookJob: raw.hookJob ? raw.hookJob.toLowerCase().replace(/\s+/g, "_") : null, length: raw.length ? raw.length.replace(/\s*s(ec(ond)?s?)?$/i, "").replace(/–/g, "-") : null };
   if (idea.type && brain?.aliases[idea.type]) idea.type = brain.aliases[idea.type];

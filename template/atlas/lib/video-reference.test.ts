@@ -117,7 +117,11 @@ test("the brief's source.reading wins over the row's key; a path outside the rea
   r = readReference(SLUG, idea(), { source: { reading: "research/x/reading.json" } })!;
   assert.deepEqual([r.key, r.from], [KEY, "row"]);
   r = readReference(SLUG, idea(), { source: { reading: `apps/other/niche/video/readings/${other}/reading.json` } })!;
-  assert.equal(r.key, KEY);
+  assert.equal(r.key, KEY);  /* A supplied file's reading (file-<sha256 first 12>, read.sh) is read like a post's. */
+  const file = "file-a4dafa7de815";
+  w(`apps/${SLUG}/niche/video/readings/${file}/reading.json`, { key: file });
+  r = readReference(SLUG, idea(), { source: { kind: "reading", reading: `apps/${SLUG}/niche/video/readings/${file}/reading.json` } })!;
+  assert.deepEqual([r.key, r.from, r.dir], [file, "brief", `apps/${SLUG}/niche/video/readings/${file}`]);
 });
 
 test("reading.json: every field optional, a broken one never crashes", () => {

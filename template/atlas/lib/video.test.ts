@@ -126,6 +126,15 @@ test("the Recreate column: close or structure, and the reference's key from the 
   assert.equal(videoIdeaOf(row("https://www.tiktok.com/@y/video/7512345678", ""), cols, brain).idea.reference, null);
   assert.match(videoIdeaOf(row("x", "copy"), cols, brain).warnings.join(" "), /Recreate "copy" is not close or structure/);
   assert.ok(validReadingKey("tiktok-7512345678") && !validReadingKey("tiktok-../x") && !validReadingKey("youtube-1"));
+  /* A supplied file (the reference-read skill): file-<sha256 first 12> of its content, as read.sh keys it. */
+  const SHA = "a4dafa7de815612b44c28f18ef2b617cc39f5887292f8359c0923b949bc0abcc";
+  const sha = (rel: string) => (rel === "apps/pawly/niche/video/supplied/ref.mp4" ? SHA : null);
+  assert.deepEqual(referenceKeyOf("supplied clip, apps/pawly/niche/video/supplied/ref.mp4", sha), { key: "file-a4dafa7de815", reason: null });
+  assert.deepEqual(videoIdeaOf(row("`apps/pawly/niche/video/supplied/ref.mp4`", "close"), cols, brain, sha).idea.reference, { key: "file-a4dafa7de815", reason: null });
+  assert.match(referenceKeyOf("apps/pawly/niche/video/supplied/gone.mp4", sha).reason!, /not on disk/);
+  assert.match(referenceKeyOf("apps/pawly/niche/video/supplied/ref.mp4").reason!, /not on disk/);
+  assert.match(referenceKeyOf("apps/pawly/niche/video/supplied/../../x.mp4", sha).reason!, /not inside/);
+  assert.ok(validReadingKey("file-a4dafa7de815") && !validReadingKey("file-a4dafa7de81") && !validReadingKey("file-../x"));
 });
 
 test("an old plan's id in Format / variation still counts; a row that names originate is seen", () => {

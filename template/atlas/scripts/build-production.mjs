@@ -48,6 +48,14 @@ const warn = (s) => notes.push(s);
 
 /* ------------------------------------------------------------- helpers */
 
+/** The sha256 of a supplied reference file (apps/<slug>/niche/video/supplied/…, relative to the
+   workspace), the way scripts/reference/read.sh keys its reading; null when it is not on disk. */
+function suppliedSha(rel) {
+  const p = resolve(REPO, rel);
+  if (!p.startsWith(join(APPS, ""))) return null;
+  try { return createHash("sha256").update(readFileSync(p)).digest("hex"); } catch { return null; }
+}
+
 const strip = (s) => s.replace(/`/g, "").trim();
 const cells = (line) => line.split("|").slice(1, -1).map((c) => c.trim());
 const isRow = (line) => /^\|/.test(line) && !/^\|\s*-{3,}/.test(line);
@@ -367,7 +375,7 @@ function readPlan() {
       if (rowPlatforms) rows[rows.length - 1].platforms = rowPlatforms;
       /* A video row: its idea fields, its tags, and the id an old plan wrote in Format / variation. Slideshow rows stay as they were. */
       if (kind === "video") {
-        const { idea, warnings } = videoIdeaOf(c, cols, brain);
+        const { idea, warnings } = videoIdeaOf(c, cols, brain, suppliedSha);
         Object.assign(rows[rows.length - 1], { kind, video: idea, tags: tagsOf(c, cols), videoId: videoIdIn(format) });
         for (const w of warnings) warn(`plan: ${md} ${short} ${slot}: ${w}`);
       }
