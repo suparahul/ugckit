@@ -1,0 +1,13 @@
+# Video only, installed just in time: by supagen-setup, by niche-fetch.sh at the first
+# niche video it transcribes, or by reference/transcribe.sh at the first reference read.
+# Large (a minute or two), so install.sh does not install it.
+#   .venv/bin/pip install -r requirements-video.txt
+# Transcription (niche videos, the read of a reference, the character pipeline's word times)
+faster-whisper>=1.0
+# faster-whisper 1.2.1 calls av.open(..., metadata_errors=...), which av 19 removed:
+# every 19.x fails to decode. 15.1 to 18.1 tested good (2026-10-29).
+av>=11,<19
+# QC and compositing of the character pipeline
+opencv-python>=4.9
+numpy>=1.26
+scipy>=1.11

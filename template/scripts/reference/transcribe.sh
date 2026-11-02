@@ -17,7 +17,16 @@ WAV="$VRB/seg.wav"
 PY="$PROJ/.venv/bin/python3"
 
 [ -f "$WAV" ] || { echo "missing $WAV — run scripts/reference/ingest.sh first" >&2; exit 1; }
-[ -x "$PY" ]  || { echo "missing venv — run: python3 -m venv .venv && .venv/bin/pip install faster-whisper" >&2; exit 1; }
+[ -x "$PY" ]  || { echo "missing venv — run: python3 -m venv .venv && .venv/bin/pip install -r requirements-video.txt" >&2; exit 1; }
+# faster-whisper is one of the video packages install.sh leaves out (requirements-video.txt).
+# Installed here, once, at the first reference read that needs it. Free.
+if ! "$PY" -c "import faster_whisper" 2>/dev/null; then
+  [ -x "$PROJ/.venv/bin/pip" ] && [ -f "$PROJ/requirements-video.txt" ] || {
+    echo "faster-whisper missing — run: .venv/bin/pip install -r requirements-video.txt" >&2; exit 1; }
+  echo "installing the video packages for the transcript (requirements-video.txt; a minute or two, once)"
+  "$PROJ/.venv/bin/pip" install --quiet -r "$PROJ/requirements-video.txt" </dev/null || {
+    echo "video package install failed — run: .venv/bin/pip install -r requirements-video.txt" >&2; exit 1; }
+fi
 
 "$PY" - "$WAV" "$MODEL" "$VRB" <<'PY'
 import sys, json, re

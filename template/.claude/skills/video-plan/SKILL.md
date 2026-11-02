@@ -32,7 +32,8 @@ the row of the user's plan. The idea is already chosen; this step does not choos
    `reference-read` skill; no checked reading yet, run that skill first).
 4. The handle's world, characters, narrators; the app's screen library and `APP.md`;
    `PRODUCT-SCREENS.md` for which screen answers the video's story (its **Fits**, **Does
-   not fit** and **Corrections** lines), chosen here, in the brief, never later.
+   not fit** and **Corrections** lines), chosen here, in the brief, never later. No file
+   yet (no deck has run): write it first, as the `deck` skill § The product screens says.
 
 ## The video id
 

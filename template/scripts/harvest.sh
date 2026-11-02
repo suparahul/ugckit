@@ -1,16 +1,71 @@
 #!/usr/bin/env bash
 # Stage R3: the shallow pass. Metrics, cover frames and the on-screen hook off every
 # cover, for every handle of one app.
-# Usage: scripts/harvest.sh <project> <app> [handle|--all] [maxItems]
+# Usage: scripts/harvest.sh <project> <app> [handle[,handle...]|--all] [maxItems]
+#        scripts/harvest.sh <project> --first [N] [maxItems]   pass 1: the top N handles of
+#                                                              every app (default 3)
+#        scripts/harvest.sh <project> --rest [maxItems]        pass 2: every other handle
 #   maxItems defaults to 50. Around $0.02 an account at that setting.
+#
+# Breadth first: pass 1 gives every app in the ledger a cluster in the Atlas, which is the
+# first app comparison; pass 2 fills in the rest of each network in the background. Both
+# passes use the same maxItems, so no account is ever scraped twice. The top handles are
+# the app's own account first, then the best post in candidates.tsv (R2).
 #
 # Serial by design (RULE 13) and resumable at every step: an account with posts.json
 # is not re-scraped, a cover that is on disk is not re-downloaded, and a batch with a
 # hooks-NN.md is not re-read. Interrupt it whenever; re-run it to continue.
 set -euo pipefail
 
-[ $# -ge 2 ] || { echo "usage: $0 <project> <app> [handle|--all] [maxItems]" >&2; exit 2; }
+[ $# -ge 2 ] || { echo "usage: $0 <project> <app> [handle|--all] [maxItems]  |  $0 <project> --first [N] [maxItems]  |  $0 <project> --rest [maxItems]" >&2; exit 2; }
 NAME=$1; APP=$2
+
+if [ "$APP" = "--first" ] || [ "$APP" = "--rest" ]; then
+  MODE=$APP; TOP=3
+  if [ "$MODE" = "--first" ]; then TOP=${3:-3}; MAX=${4:-50}; else MAX=${3:-50}; fi
+  case "$TOP$MAX" in *[!0-9]*) echo "N and maxItems are numbers" >&2; exit 2;; esac
+  . "$(cd "$(dirname "$0")" && pwd)/monid.sh"
+  PLAN=$(python3 - "$PROJ_ROOT/pipeline/state/pipeline.json" "$(research_dir "$NAME")" "$NAME" "$MODE" "$TOP" <<'PY'
+import csv, json, os, sys
+state, rdir, name, mode, top = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5])
+p = (json.load(open(state)).get("projects") or {}).get(name)
+if not p:
+    sys.exit(f"unknown project '{name}' -- run: scripts/state.py init {name}")
+def num(v):
+    try:
+        return int(float(v or 0))
+    except ValueError:
+        return 0
+for app, row in (p.get("research") or {}).get("apps", {}).items():
+    hs = row.get("handles") or {}
+    cand = {}
+    f = os.path.join(rdir, app, "candidates.tsv")
+    if os.path.exists(f):
+        for r in csv.DictReader(open(f), delimiter="\t"):
+            cand[r.get("handle", "")] = (num(r.get("best_views")), num(r.get("followers")))
+    ranked = sorted(hs, key=lambda h: (hs[h].get("own") != "yes", *(-x for x in cand.get(h, (0, 0)))))
+    pick = ranked[:top] if mode == "--first" else [h for h in ranked if hs[h].get("harvested") != "yes"]
+    if pick:
+        print(f"{app}\t{','.join(pick)}")
+PY
+)
+  [ -n "$PLAN" ] || { echo "nothing to harvest: no handles in the ledger$([ "$MODE" = --rest ] && echo ' that are not harvested yet')" >&2; exit 0; }
+  N=$(printf '%s\n' "$PLAN" | cut -f2 | tr ',' '\n' | grep -c . || true)
+  echo "$MODE: $N accounts across $(printf '%s\n' "$PLAN" | grep -c . || true) apps, $MAX posts each"
+  # One app after another, one account at a time (RULE 13): the same script, per app.
+  while IFS=$'\t' read -r A HS; do
+    HARVEST_PASS=1 "$0" "$NAME" "$A" "$HS" "$MAX" || echo "  $A: stopped -- re-run the same command to continue"
+  done <<< "$PLAN"
+  echo
+  if [ "$MODE" = "--first" ]; then
+    echo "next: open the Atlas (the atlas skill): every app has a cluster now. Then start"
+    echo "      scripts/harvest.sh $NAME --rest   in the background, and re-index the Atlas when it ends."
+  else
+    echo "next: scripts/atlas.sh --index, then scripts/deepen.sh $NAME <app> --rank, one app at a time"
+  fi
+  exit 0
+fi
+
 WHO=${3:---all}
 MAX=${4:-50}
 
@@ -27,7 +82,7 @@ if [ "$WHO" = "--all" ]; then
   HANDLES=$(python3 "$STATE" handles "$NAME" "$APP" | cut -f1)
   [ -n "$HANDLES" ] || { echo "no handles in the ledger for $APP — run the network skill first" >&2; exit 1; }
 else
-  HANDLES=${WHO#@}
+  HANDLES=$(printf '%s' "$WHO" | tr ',' ' ' | sed 's/@//g')
 fi
 
 COUNT=0
@@ -165,5 +220,6 @@ if [ "$COUNT" -gt 0 ]; then
   spend "$NAME" "$USD" "R3 harvest/$APP: $COUNT accounts x $MAX posts"
 fi
 
+[ -n "${HARVEST_PASS:-}" ] && exit 0   # a pass prints its own next step
 echo
 echo "next: scripts/deepen.sh $NAME $APP --rank"

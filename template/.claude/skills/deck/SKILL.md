@@ -9,7 +9,8 @@ No script. One deck per handle per day, from the plan rows of that day, before a
 picture is made. No picture is made before the user's go-ahead on the deck text (§ Finish). Read, in this order: the plan row (`production/PLAN.md`), the handle
 file (`handles/<handle>/HANDLE.md`: the style prefix, the identity rule, the defaults),
 the anatomy's best-seen row for the format (`niche/anatomy.md`, both sources), the
-product screens (`apps/<slug>/PRODUCT-SCREENS.md`, for the callout: § The callout plan),
+product screens (`apps/<slug>/PRODUCT-SCREENS.md`, for the callout: § The callout plan; at the
+first deck you write it first, § The product screens),
 and the source post's slides on disk (`niche/batches/<date>/<handle>/<id>/slide-NN.jpg`, or the
 competitor's post under `research/<slug>/<app>/<handle>/<id>/`). Read the source slides
 yourself before writing a line.
@@ -113,6 +114,55 @@ caption need it), but the compositor draws nothing on an illustrated slide excep
 callout on the product slide: the picture is the finished slide. The product slide's
 prompt leaves room for the callout the deck chose (§ The callout plan). Look at every picture for
 the spelling: a generator's text is a candidate to reject, not to fix.
+
+## The product screens: `apps/<slug>/PRODUCT-SCREENS.md`
+
+**Written once, just in time, at the first deck** (or at the first `video-plan`, if a
+video comes first), before § The callout plan. The `product` skill does not write it at
+R0: nothing in the research reads it. When the file exists, skip this section.
+
+The list of the app's screens and components that a slideshow's callout slide can show,
+so the deck agent chooses the screen for each post and the user does not have to. The
+shape is `docs/product-screens.example.md`; keep its headings and bold labels exactly.
+
+It is its own file, beside `APP.md` and `product.json`, because: `product.json` belongs to
+`product-facts.sh`, which rewrites it; `APP.md` is the research summary with a fixed order
+that the research phases read; `screens/` is the video pipeline's recording library with a
+strict schema (the `screens` skill). This list is judgement (when a screen fits, when it
+does not, how its text may change), it grows with every correction, and the user edits
+it. No upgrade of the kit touches `apps/`.
+
+Write one `## <Screen Name>` section per screen or component, up to about ten, from the
+listing's screenshots (`listing.json`), the onboarding, the hero features of `APP.md`, the
+feature-to-format map of `strategy/APP-FIT.md` and, when a repo is given, the
+screens in the code (read only; never guess a path: find the file and name it). The name
+is in Title Case and is the name the deck writes as `The screen: "<Screen Name>"`. Each
+section has these lines:
+
+- **Kind:** `screen` (shown on a phone) or `component` (the app's own card, shown on the
+  photo without a phone).
+- **Shows:** what is on it, in one or two sentences.
+- **Fits:** the stories and the problems it answers, with a real example when there is one.
+- **Does not fit:** where it would be wrong, with the example that showed it.
+- **Staging:** phone in hand, phone beside the App Store card, or component on its own
+  (the `callout` skill § The templates); the preferred one first.
+- **Source:** where the picture comes from: the code file (to rebuild it as HTML), a
+  screenshot, or a row of the screen library (`screens/screens.json` id).
+- **In-app text:** what the deck may rewrite for a post (and how long it may be), what
+  stays as the app shows it.
+- **Used:** one line per post that showed it (date, handle, post, slide, what it said).
+- **Corrections:** one dated line per correction from the user, in the user's words, with
+  the rule taken from it.
+
+Head the file with the app's name, `App code:` (the repo path, if any), `Updated:`, and §
+How to choose (the order of the example; add app-specific rules under it). Write what you
+can see; a screen you cannot see in a screenshot or the code is listed under "What I could
+not find" in `APP.md`, not invented. Show the list (the names and kinds) to the user with
+the first deck, in the same review; it is not a separate wait.
+
+Afterwards the file grows: the `deck` skill adds a **Used** line for each post and a
+**Corrections** line (and fixes **Fits** or **Does not fit**) whenever the user changes the
+screen the deck chose; a new screen the user names gets its own section.
 
 ## The callout plan
 

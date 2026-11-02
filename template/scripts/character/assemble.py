@@ -131,7 +131,7 @@ def heard_words(path, work):
         from faster_whisper import WhisperModel
     except ImportError:
         sys.exit("faster-whisper is not installed: the word times trim the talking segments and time the "
-                 "captions (pip install -r requirements.txt)")
+                 "captions (.venv/bin/pip install -r requirements-video.txt)")
     if _model is None:
         _model = WhisperModel("base.en", device="cpu", compute_type="int8")
     segs, _ = _model.transcribe(wav, word_timestamps=True, vad_filter=False)

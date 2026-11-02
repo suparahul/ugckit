@@ -66,7 +66,9 @@ Or from a clone:
     ./install.sh ~/organic-factory
 
 The installer checks for ffmpeg, python 3.9+, curl and git, scaffolds the project,
-creates a `.venv` and installs dependencies. It is
+creates a `.venv` with the light dependencies and installs the Atlas packages, so the
+first look at the research does not wait for them. The large video packages
+(`requirements-video.txt`: faster-whisper, opencv) come later, when a video needs them. It is
 idempotent — re-running upgrades the scripts and skills and never touches your `.env`,
 your prompts, or anything you have generated. Used it before? Do not start a new folder:
 see [Upgrading](#upgrading) below.
@@ -188,9 +190,9 @@ The research is the path setup starts. Its stages:
 | Stage | What happens | Cost |
 |---|---|---|
 | R0 product | read your website, doc or repo; write what the product is and which niche it is in | — |
-| R1 apps | `<niche> app` searches in rounds, expanding the keywords from each confirmed app, until five apps are found | ~$0.04 a keyword |
+| R1 apps | `<niche> app` searches in rounds, expanding the keywords from each confirmed app, until five apps are found; one yes for all rounds, with a cost cap | ~$0.04 a keyword |
 | R2 network | per app, the handles that really promote it — with evidence, or rejected | ~$0.02 a search |
-| R3 harvest | metrics, cover frames, and the on-screen hook off every cover | ~$0.02 an account |
+| R3 harvest | metrics, cover frames, and the on-screen hook off every cover; breadth first: the top three handles of every app, then the Atlas opens, then the rest | ~$0.02 an account |
 | R4 deepen | per app, top 5 accounts by views, their best posts as video or slides | free — reuses R3 |
 | R5 teardown | one thirteen-heading analysis per app, and the best video post worth recreating | — |
 
@@ -263,10 +265,11 @@ such a row, with the post as its `Source` and `Recreate` filled.
 ## The screen
 
 **The Organic Factory UI** (`./ugckit atlas`, http://localhost:3210): the home base of each
-app, the studio, the post and handle pages, and the Atlas, its research part. A video
-post's page shows every step of the video, from a recreation's reference to the delivered
-file, and every approval is your click there. The agent starts it at the right moment and
-hands you the link.
+app, the studio, the post and handle pages, and the Atlas, its research part. The Atlas
+opens after the first harvest pass (one cluster per app: the first app comparison) and
+after each teardown. A video post's page shows every step of the video, from a
+recreation's reference to the delivered file, and every approval is your click there. The
+agent starts it at the right moment and hands you the link.
 
 ## Ways in
 
@@ -376,6 +379,8 @@ generation only, a Supagen account and workspace
       reference/           the read of a reference video: ingest, watch, transcribe, the reading
       planning/            video planning: the brief, the draft, REVIEW.md, the lock
       character/           the character pipeline: shots, generation routes, QC, composite, assembly
+    requirements.txt       what install.sh installs in .venv (no package yet)
+    requirements-video.txt the large video packages, installed just in time
     docs/                  annotated examples: a reading, a plan, a shot, an insert.json
     atlas/                 the Organic Factory UI and the Atlas — `ugckit atlas`, Node 22.18+
     research/              what the research phase found: <project>/<app>/<handle>/

@@ -12,12 +12,14 @@ called `atlas/` and the command `ugckit atlas`.
     scripts/atlas.sh            # rebuilds the index, serves http://localhost:3210
     scripts/atlas.sh --index    # rebuild the index only
 
-The first run installs the Node dependencies and takes a minute or two; say so before
-you start it. It needs Node 18+; if `node` is missing, say how to install it and stop.
+`install.sh` installs the Node dependencies. If they are missing (Node came after the
+install), the first run installs them and takes a minute or two; say so before you start it. It needs Node 18+; if `node` is missing, say how to install it and stop.
 
 ## When to run it
 
-- After `harvest` has finished for an app — the first moment there is something to see.
+- After the first `harvest` pass (`--first`): every app has a cluster, so this is the
+  first app comparison and the first moment there is something to see. Re-index when the
+  second pass ends.
 - After `deepen` and `teardown` — the videos, slides and the thirteen headings appear.
 - Whenever the user asks what the research found. The Atlas is the answer; a list in
   the chat is not.

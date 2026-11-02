@@ -125,7 +125,8 @@ ask; say in one line that video generation keeps working, from planned videos.
 Fix everything it marks with a red ✗ before continuing. Common cases:
 
 - **ffmpeg missing** → `brew install ffmpeg` (macOS) or `apt install ffmpeg`.
-- **python deps missing** → `.venv/bin/pip install -r requirements.txt`.
+- **python deps missing** → `.venv/bin/pip install -r requirements.txt`. (The video packages,
+  `requirements-video.txt`, are not part of setup: `supagen-setup` installs them.)
 - **monid missing** → `npm install -g @monid-ai/cli`. The research runs on it: red.
 - **.env missing** or **MONID_API_KEY not set** → step 2.
 

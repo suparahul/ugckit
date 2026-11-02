@@ -99,13 +99,20 @@ if os.path.exists(VENV):
 else:
     bad(".venv missing", "python3 -m venv .venv && .venv/bin/pip install -r requirements.txt")
 
-for mod, why in [("numpy", "frame maths"), ("cv2", "green-screen compositing"),
-                 ("faster_whisper", "transcription")]:
-    r = subprocess.run([PY, "-c", f"import {mod}"], capture_output=True)
-    if r.returncode == 0:
-        ok(mod, why)
-    else:
-        bad(f"{mod} missing ({why})", ".venv/bin/pip install -r requirements.txt")
+
+def has(mod):
+    return subprocess.run([PY, "-c", f"import {mod}"], capture_output=True).returncode == 0
+
+
+# The heavy packages (transcription, frame maths, compositing) are video only, in
+# requirements-video.txt; the video section checks them once video intent exists.
+VIDEO_MODS = [("numpy", "frame maths"), ("cv2", "green-screen compositing"),
+              ("faster_whisper", "transcription")]
+if all(has(m) for m, _ in VIDEO_MODS):
+    ok("video packages", "numpy, cv2, faster_whisper")
+else:
+    say("  - video packages not installed (requirements-video.txt; installed just in time: the "
+        "first niche video transcript, the first reference read, or supagen-setup)")
 
 say("\ncredentials")
 ENV = os.path.join(ROOT, ".env")
@@ -220,6 +227,9 @@ if SG.get("status") == "none":
     say("  - Supagen not set up (needed only to generate video; brought in after a video plan is locked)")
 else:
     say(f"  - Supagen {SG.get('status')}, intent {SG.get('intent', '?')}")
+    for mod, why in VIDEO_MODS:
+        if not has(mod):
+            bad(f"{mod} missing ({why})", ".venv/bin/pip install -r requirements-video.txt")
     for k, minlen in [("SUPAGEN_API_KEY", 20), ("SUPAGEN_WORKSPACE_ID", 20)]:
         v = env.get(k, "")
         if not v:
