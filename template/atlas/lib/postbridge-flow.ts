@@ -36,7 +36,7 @@ import { accountsOf, hasKey, legsPost, postBody, postBridge, sendStatusOf, type 
 import { allStates, appendEvent, filesRoot, fileKey, getProduction, isSent, legsOfSent, postingStep, readLog, recordOutcome, storeOf, type Event, type PostState } from "./production.ts";
 import { checkVideoSend, musicDirectNote, musicInstagramNote, videoReminders } from "./video-post.ts";
 import { finalFileOf } from "./video.ts";
-import { findLinks, monidRuns, savedRunsFetch, type LinkReport } from "./tiktok-link.ts";
+import { findLinks, linkOf, monidRuns, savedRunsFetch, tiktokIdOf, type LinkReport } from "./tiktok-link.ts";
 import { keepRun } from "./monid-archive.ts";
 import { fmtBoth, postingZone, zonedToUtc } from "./when.ts";
 
@@ -499,11 +499,18 @@ export async function syncOutcomes(slug: string, sel: { date?: string; keys?: st
   const wanted = sel.keys ?? (sel.date ? getProduction(slug).rows.filter((r) => r.date === sel.date).map((r) => r.key) : null);
   const sends = sentPostsOf(log, wanted);
   const lineOf = (post: string, kind: Event["kind"], p: Platform, after = "") => log.some((e) => e.post === post && e.kind === kind && (linePlatform(e.data) ?? "tiktok") === p && e.at >= after);
+  /* A TikTok leg whose numbers Post Bridge reports for another copy than the post's link (a hand relink, see linkOf): those numbers are not this post's. */
+  const otherCopy = (post: string, o: { platform?: Platform; url?: string | null }): string | null => {
+    if ((o.platform ?? "tiktok") !== "tiktok" || !o.url) return null;
+    const theirs = tiktokIdOf(String(o.url));
+    const mine = linkOf(log.filter((e) => e.post === post))?.id;
+    return theirs && mine && theirs !== mine ? theirs : null;
+  };
   const out = await syncOutcomesWith(
     postBridge(),
     [...sends.values()],
     (post, p) => ([...log].reverse().find((e) => e.post === post && e.kind === "outcome.sync" && e.data?.source !== "monid" && (linePlatform(e.data) ?? "tiktok") === p)?.data as Record<string, unknown> | undefined) ?? null,
-    (post, o) => { appendEvent(slug, { post, kind: "outcome.sync", actor: "agent", data: { source: "postbridge", ...o } }); },
+    (post, o) => { if (!otherCopy(post, o)) appendEvent(slug, { post, kind: "outcome.sync", actor: "agent", data: { source: "postbridge", ...o } }); },
     /* A leg of a two-platform send: its failure once (the platform's words), and an Instagram leg's post and link once it is published. */
     (post, pbPost, leg, st, pbp) => {
       const since = sends.get(`${post}\u0000${pbPost}`)?.at ?? "";
@@ -520,6 +527,8 @@ export async function syncOutcomes(slug: string, sel: { date?: string; keys?: st
   for (const r of out.reports) {
     const o = r.outcome;
     if (!o) continue;
+    const other = otherCopy(r.post, o);
+    if (other) { r.written = false; r.note = `kept: the post is linked to another TikTok copy; Post Bridge's numbers are for ${other}`; continue; }
     const { changed } = recordOutcome(slug, r.post, r.platform ?? "tiktok", { source: "postbridge", at: o.syncedAt || now, values: { views: o.views, likes: o.likes, comments: o.comments, shares: o.shares }, url: o.url, pbPost: o.pbPost });
     r.written = changed;
     r.note = changed ? "written" : r.note === "written" ? "kept: the current numbers were read later" : r.note;

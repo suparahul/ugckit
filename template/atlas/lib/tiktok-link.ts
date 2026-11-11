@@ -302,9 +302,14 @@ export function sinceOf(s: Pick<PostState, "sent" | "log"> & { row: { date: stri
  * bare profile url (Post Bridge's `platform_data.url` for a direct TikTok
  * send) has no post id and must not count as a link, so a
  * post with only that written is still "unlinked" here.
+ * A hand relink wins: a `posted` line with `data.manual: true` written after
+ * the last `posted.link` (for example, the user picked the live copy with
+ * more views when a post went live twice) is the post's link.
  */
 export function linkOf(log: Event[]): { url: string; id: string } | null {
   const l = [...log].reverse().find((e) => e.kind === "posted.link" && e.data?.url && tiktokIdOf(String(e.data.url)) && tiktokLine(e));
+  const hand = [...log].reverse().find((e) => e.kind === "posted" && (e.data?.manual as unknown) === true && e.data?.url && tiktokIdOf(String(e.data.url)) && tiktokLine(e));
+  if (hand && (!l || hand.at > l.at)) return { url: String(hand.data!.url), id: tiktokIdOf(String(hand.data!.url))! };
   if (l) return { url: String(l.data!.url), id: tiktokIdOf(String(l.data!.url))! };
   const p = [...log].reverse().find((e) => e.kind === "posted" && e.data?.url && tiktokIdOf(String(e.data.url)) && tiktokLine(e));
   if (p) return { url: String(p.data!.url), id: tiktokIdOf(String(p.data!.url))! };

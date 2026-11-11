@@ -67,6 +67,16 @@ test("linkOf: a profile-only url (no /video/ or /photo/, no id) is ignored; a re
   assert.deepEqual(linkOf([bad, good]), { url: "https://www.tiktok.com/@example.one/video/7690230383996095758", id: "7690230383996095758" }, "a later, corrected line overrides the bad one — the log is append-only");
 });
 
+test("linkOf: a hand relink (a manual posted line after the last posted.link) wins; an older one does not", () => {
+  const sync: Event = { at: "2026-01-02T00:00:00.000Z", post: "p", kind: "posted.link", data: { url: "https://www.tiktok.com/@example.one/photo/111", id: "111" } };
+  const hand: Event = { at: "2026-01-03T00:00:00.000Z", post: "p", kind: "posted", data: { manual: true, url: "https://www.tiktok.com/@example.one/photo/222" } as never };
+  assert.deepEqual(linkOf([sync, hand]), { url: "https://www.tiktok.com/@example.one/photo/222", id: "222" }, "the copy picked by hand is the link");
+  const olderHand: Event = { ...hand, at: "2026-01-01T00:00:00.000Z" };
+  assert.deepEqual(linkOf([olderHand, sync]), { url: "https://www.tiktok.com/@example.one/photo/111", id: "111" }, "a posted.link written after the hand line wins");
+  const plain: Event = { ...hand, data: { url: "https://www.tiktok.com/@example.one/photo/222" } };
+  assert.deepEqual(linkOf([sync, plain]), { url: "https://www.tiktok.com/@example.one/photo/111", id: "111" }, "a posted line without manual does not override a posted.link");
+});
+
 test("directLinkFrom: the url is built from the id (no query, /photo/ for a slideshow); a profile-only platform_data.url and the internal \"p_pub_url~v2...\" id never resolve", () => {
   const handle = "@example.one";
   assert.equal(directLinkFrom(handle, { statusUrl: "https://www.tiktok.com/@example.one" }), null, "a profile url alone resolves nothing");
