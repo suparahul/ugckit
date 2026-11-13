@@ -1248,7 +1248,11 @@ def write_review(draft_path):
             ds = b.get("demo_source")
             if ds == "motion_design":
                 st = b.get("screen_story") or {}
-                where = ("rendered full screen at 1080x1920. It fills the frame and looks more like a promotion than "
+                framed = demo is not None and demo.layout_of(plan, b) == "phone_frame"
+                where = ("rendered as the bare phone screen and shown inside a phone frame in the lower part of the "
+                         "frame, with free space above it where the hook text stays up (demo_layout phone_frame"
+                         + ("" if b.get("demo_layout") else ", the default after a reaction hook") + ")" if framed else
+                         "rendered full screen at 1080x1920. It fills the frame and looks more like a promotion than "
                          "a hand holding a phone" if b.get("framing") == "app_screen" else
                          "rendered as the bare phone screen and laid into the phone or the panel like a recording. A "
                          "drawn screen in a filmed hand can look pasted on: check the composite closely")

@@ -24,6 +24,11 @@ For every segment of pipeline/character/<video>/video.json, in order:
                                 gate B (motion_design.py, review.py motion), by its checksum,
                                 laid in as it is (already 1080x1920, no crop, no punch-in), for
                                 the beats' seconds; P adds the bubble the same way
+  R or P by motion design,      (2026-10-23) demo_layout phone_frame, the default after a reaction
+  in a phone frame              hook (demo.py layout_of): the render is the bare screen (fit
+                                screen), drawn inside a phone frame in the lower part of the
+                                frame on a blurred, darker copy of itself, with free space above
+                                it (PHONE_TOP) where the hook text stays up
   a phone or panel by motion    (2026-10-21) the same approved render at fit screen: in a
   design                        phone, through its composite (motion_design.py fill, then
                                 composite.sh); in an M panel that names the screen, as a
@@ -79,6 +84,10 @@ OVERLAY_STYLE = {"hook": (0.074, 22), "paragraph": (0.048, 30), "step_label": (0
 # Placements: (x as a share of the width, text anchor, top of the block as a share of the height).
 PLACE = {"top": (0.5, "middle", 0.08), "middle": (0.5, "middle", 0.30),
          "upper_left": (0.06, "start", 0.08), "upper_right": (0.94, "end", 0.08)}
+# The phone frame of a framed demo (demo_layout phone_frame): the free space above the phone
+# and the margin under it, shares of the height; the bezel in pixels; the screen's corner
+# radius, a share of the screen's width.
+PHONE_TOP, PHONE_BOTTOM, BEZEL, SCREEN_RADIUS = 0.28, 0.025, 16, 0.11
 LOUD = "loudnorm=I=-16:TP=-1.5:LRA=11"
 CAP_BAND = (0.62, 0.82)          # the lower caption band; the safe area ends at 82%
 PROBLEMS = []
@@ -480,15 +489,60 @@ def panel_hero(p, row, t0):
     return {"t": round(t0 + float(p.get("sync") or 0) + ht - p["range"][0], 3), "rect": rect, "text": hero.get("text")}
 
 
-def build_r(seg, row, rec, out, dur, audio, fade, bubble=None, designed=False):
+def framed_geometry(size):
+    """The phone frame of a framed demo: (screen w, h, screen x, y, body w, h, body x, y), in
+    pixels of the final frame. The screen keeps the render's aspect and fills the height under
+    the free space; the body is the screen plus the bezel, centred."""
+    rw, rh = size
+    bh = int(H * (1 - PHONE_TOP - PHONE_BOTTOM))
+    sh = even(bh - 2 * BEZEL)
+    sw = even(min(0.86 * W, sh * rw / max(1, rh)))
+    sh = even(sw * rh / max(1, rw))
+    bw, bh = sw + 2 * BEZEL, sh + 2 * BEZEL
+    bx, by = (W - bw) // 2, H - int(PHONE_BOTTOM * H) - bh
+    return sw, sh, bx + BEZEL, by + BEZEL, bw, bh, bx, by
+
+
+def rounded(r):
+    """A geq alpha: opaque inside a rectangle of the frame's size with corners of radius r."""
+    return (f"if(gt(abs(X-W/2),W/2-{r})*gt(abs(Y-H/2),H/2-{r}),"
+            f"if(lte(hypot(abs(X-W/2)-(W/2-{r}),abs(Y-H/2)-(H/2-{r})),{r}),255,0),255)")
+
+
+def vf_framed(size, pad):
+    """The bare-screen render inside a phone frame, on a blurred, darker copy of itself."""
+    sw, sh, sx, sy, bw, bh, bx, by = framed_geometry(size)
+    rs = int(SCREEN_RADIUS * sw)
+    return (f"[0:v]fps={FPS},tpad=stop_mode=clone:stop_duration={pad:.3f},setsar=1,split[s0][s1];"
+            f"[s0]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},gblur=sigma=40,"
+            f"eq=brightness=-0.22:saturation=0.8[bg];"
+            f"[s1]scale={sw}:{sh}:flags=lanczos,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='{rounded(rs)}'[scr];"
+            f"color=c=0x101010:s={bw}x{bh}:r={FPS},format=rgba,geq=r=16:g=16:b=16:a='{rounded(rs + BEZEL)}'[body];"
+            f"[bg][body]overlay={bx}:{by}:shortest=1[b1];[b1][scr]overlay={sx}:{sy},setsar=1,format=yuv420p")
+
+
+def framed_rect(size, rect):
+    """A rectangle of the bare-screen render, in pixels of the final frame."""
+    sw, sh, sx, sy = framed_geometry(size)[:4]
+    k = sw / max(1, size[0])
+    return [round(sx + rect[0] * k), round(sy + rect[1] * k), round(rect[2] * k), round(rect[3] * k)]
+
+
+def build_r(seg, row, rec, out, dur, audio, fade, bubble=None, designed=False, framed=None):
     """R: the recording, 9:16 around the hero, a slow punch-in, a light blur. P adds the
     bubble: the demo performance in a circle, 28% of the width, in the top corner away
     from the hero. designed: the approved motion-design render (row: its gate B row), already
-    1080x1920 and moving by itself: laid in as it is, its last frame held if it is short."""
+    1080x1920 and moving by itself: laid in as it is, its last frame held if it is short.
+    framed: the render's size, for a demo in a phone frame (the render is the bare screen)."""
     tin = float(seg["trim"][0]) if seg.get("trim") and not designed else 0.0
     rlen = duration(rec) - tin
     pad = max(0.0, dur - rlen + 0.1)
-    if designed:
+    if designed and framed:
+        hero = (row.get("hero") or {}).get("rect")
+        size, hero = [W, H], framed_rect(framed, hero) if hero else None
+        geo, zmax = None, 1.0
+        vf = vf_framed(framed, pad)
+    elif designed:
         size, hero = [W, H], (row.get("hero") or {}).get("rect")
         geo, zmax = None, 1.0
         vf = (f"[0:v]fps={FPS},tpad=stop_mode=clone:stop_duration={pad:.3f},scale={W}:{H},"
@@ -610,7 +664,26 @@ def main():
                 bad(f"{name}: motion design: {row}")
                 continue
             item["row"], item["rec"], item["designed"] = row, rec, True
-            item["story_s"] = demo.segment_story(plan, s.get("beat_ids") or [])["seconds"]
+            st = demo.segment_story(plan, s.get("beat_ids") or [])
+            item["story_s"] = st["seconds"]
+            if st.get("layout") == "phone_frame":
+                # A phone frame takes the bare screen (fit screen); a render made full screen, before
+                # the phone-frame default (2026-10-23), is rendered again or the plan says full_screen.
+                lay = demo.segment_layout(plan, s.get("beat_ids") or [])
+                if lay not in demo.PHONE_LAYOUTS:
+                    bad(f"{name}: its beats mix demo layouts ({lay}); one segment has one layout")
+                    continue
+                rj = os.path.join(motion_design.mdir(video, name), "render.json")
+                fit = ((load(rj).get("run") or {}).get("fit") if os.path.exists(rj) else None)
+                if fit != demo.SCREEN_FIT:
+                    bad(f"{name}: the demo goes in a phone frame (demo_layout {lay}), but the approved render "
+                        f"is fit {fit}: motion_design.py start, render, check and review.py motion again, or "
+                        "demo_layout full_screen in a new plan revision")
+                    continue
+                item["framed"] = frame_size(rec)
+                if not item["framed"]:
+                    bad(f"{name}: motion design in a phone frame: the size of {os.path.relpath(rec, ROOT)} is unreadable")
+                    continue
         elif t in ("R", "P"):
             row, rec = screen_row(plan["app"], s.get("screen_id"))
             if not row or not rec or not os.path.exists(rec):
@@ -836,15 +909,19 @@ def main():
                 dur = float(s["trim"][1] - s["trim"][0]) if s.get("trim") else duration(rec)
             bubble = (it["audio_src"], 0.0) if t == "P" else None
             designed = bool(it.get("designed"))
-            geo, zmax = build_r(s, row, rec, out, dur, audio, fade, bubble, designed)
+            geo, zmax = build_r(s, row, rec, out, dur, audio, fade, bubble, designed, it.get("framed"))
             hero = row.get("hero") or {}
             entry.update({"src": os.path.relpath(rec, ROOT), "in": 0.0, "out": round(dur, 3)})
             if designed:
                 entry["demo_source"] = "motion_design"
+                if it.get("framed"):
+                    entry["demo_layout"] = "phone_frame"
+                    entry["phone_top"] = framed_geometry(it["framed"])[7]
                 if hero.get("rect") and hero.get("t") is not None and float(hero["t"]) < dur:
-                    entry["hero"] = {"t": round(t_final + float(hero["t"]), 3), "rect": list(hero["rect"]),
-                                     "text": hero.get("text")}
-                print(f"  {name}: motion design {os.path.relpath(rec, ROOT)}, as rendered, {dur:.2f}s"
+                    rect = framed_rect(it["framed"], hero["rect"]) if it.get("framed") else list(hero["rect"])
+                    entry["hero"] = {"t": round(t_final + float(hero["t"]), 3), "rect": rect, "text": hero.get("text")}
+                print(f"  {name}: motion design {os.path.relpath(rec, ROOT)}, "
+                      + ("in a phone frame" if it.get("framed") else "as rendered") + f", {dur:.2f}s"
                       + (", her demo performance in the bubble" if t == "P" else ""))
             else:
                 entry.update({"crop": list(geo[:4]), "punch_in_to_hero": zmax})

@@ -10,6 +10,10 @@ render at fit `screen`: the bare phone screen at its own aspect, 1080 wide. Afte
 composite.sh lays it into the green screen as it lays a real recording; an M panel that names
 the screen takes the render at assembly.
 
+In a phone frame (2026-10-23): a full-screen R or P whose beat has demo_layout phone_frame (the
+default on the second beat of a reaction hook, demo.py layout_of) is rendered at fit `screen`
+too; assemble.py draws the phone frame around it, with free space above it for the hook text.
+
     motion_design.py start  <video> <seg>    the segment's motion/ folder: story.json from the
                                              plan, the page template, assets/ and assets.json
     motion_design.py render <video> <seg>    motion/render.mp4 (motion_render.mjs), its stills at

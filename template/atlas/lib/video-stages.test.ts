@@ -351,3 +351,42 @@ test("a stale plan: the strip reads the draft, and each row keeps what the locke
   assert.equal(same.was, null);
   assert.ok(same.checkpoints.every((c) => c.was === null));
 });
+
+test("a reaction hook (2026-10-23): the demo after it sits in a phone frame by default, full screen by choice", () => {
+  reset();
+  const id = "rx-2026-10-25-frame";
+  const vd = `pipeline/character/${id}`;
+  const story = { screens: ["Chat"], rebuilt_from: ["code src/screens/Chat.tsx"], fit: "pad",
+    steps: [{ at_s: 0, screen: "Chat", action: "appear", target: null, shows: ["Ready"] }] };
+  const plan: any = { app: "app", handle: "@rx", format: { length_s: 6 }, hero_strings: { chat: "Ready" },
+    editorial: { hook: { channel: "reaction" } },
+    reaction_refs: [{ id: "r1", post_id: "1", handle: "@x", start_s: 10, end_s: 12 }],
+    beats: [{ id: "b1", role: "attention", start_s: 0, end_s: 2, framing: "face", performance: "silent_action",
+      reaction: { ref_id: "r1", expression_beats: [] } },
+      { id: "b2", role: "use_reveal", start_s: 2, end_s: 6, framing: "app_screen", app_on_screen: true, screen_id: "chat", viewer_must: "read",
+        demo_source: "motion_design", demo_source_reason: "no recording", screen_story: story }],
+    overlays: [{ id: "o1", role: "hook", text: "wait what", start_s: 0, end_s: 4, placement: "top" }] };
+  w(`${vd}/plan.json`, plan);
+  w(`${vd}/video.json`, { segments: [{ n: 1, type: "X", beat_ids: ["b1"] }, { n: 2, type: "R", beat_ids: ["b2"], screen_id: "chat" }] });
+  let { p } = locked(id);
+  assert.equal(p.segments[1].motion?.layout, "phone_frame", "the default after a reaction hook");
+  assert.equal(p.segments[1].motion?.fit, "screen", "a framed demo is rendered as the bare screen");
+  let tl = timeline({ plan, source: "plan.json", production: p, final: null });
+  assert.equal(tl.checkpoints[1].story?.layout, "phone_frame");
+  assert.equal(tl.checkpoints[1].app, "screen chat by motion design, in a phone frame, “Ready”");
+  assert.deepEqual(tl.checkpoints[1].text.map((t) => t.text), ["wait what"], "the hook text continues over the demo");
+  /* Full screen is the other choice. */
+  plan.beats[1].demo_layout = "full_screen";
+  w(`${vd}/plan.json`, plan);
+  ({ p } = locked(id));
+  assert.equal(p.segments[1].motion?.layout, "full_screen");
+  assert.equal(p.segments[1].motion?.fit, "pad");
+  tl = timeline({ plan, source: "plan.json", production: p, final: null });
+  assert.equal(tl.checkpoints[1].app, "screen chat by motion design, “Ready”");
+  /* Another hook: full screen stays the default. */
+  delete plan.beats[1].demo_layout;
+  plan.editorial.hook.channel = "text_visual";
+  w(`${vd}/plan.json`, plan);
+  ({ p } = locked(id));
+  assert.equal(p.segments[1].motion?.layout, "full_screen");
+});

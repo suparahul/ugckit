@@ -36,6 +36,17 @@ story says), approved at gate B like a full-screen one, and laid into the phone 
 (`motion_design.py fill` writes its insert.json) or into the panel by assemble.py, as a real
 recording is. The check notes the trade-off; it never refuses it.
 
+The layout of a full-screen motion-designed beat, its `demo_layout` (2026-10-23):
+
+  phone_frame     the render sits inside a drawn phone frame in the lower part of the 9:16
+                  frame, on a blurred copy of itself, with free space above it where the hook
+                  text of a reaction hook stays up over the demo. The render is the bare screen
+                  (fit `screen`), framed by assemble.py.
+  full_screen     the render fills the frame (fit pad or crop), as before.
+
+Absent or null: phone_frame on the second beat of a reaction hook (the demo after the
+reaction), full_screen everywhere else, so a plan locked before the field reads as it did.
+
 Used by bridge.py (the production check of the plan), video_plan.py (the planning check),
 motion_design.py (the render and its gates), review.py and assemble.py.
 """
@@ -44,6 +55,9 @@ import difflib, json, os, re
 SOURCES = ("recording", "still", "motion_design")
 ACTIONS = ("appear", "tap", "scroll", "swipe", "type", "result", "hold")
 FITS = ("pad", "crop")
+LAYOUTS = ("phone_frame", "full_screen")
+# The layouts that show the bare screen in a phone, with free space above it for the hook text.
+PHONE_LAYOUTS = ("phone_frame",)
 # A render for a phone plate or a panel: the bare screen at its own aspect (motion_render.mjs --fit screen).
 SCREEN_FIT = "screen"
 # Where a picture inside a motion-designed screen may come from: the app itself (its code,
@@ -108,6 +122,24 @@ def is_motion(beat):
     return bool(beat) and beat.get("demo_source") == "motion_design"
 
 
+def reaction_demo(plan, beat):
+    """True for the second beat of a reaction hook: the demo that follows the reaction."""
+    if ((plan.get("editorial") or {}).get("hook") or {}).get("channel") != "reaction":
+        return False
+    beats = sorted(plan.get("beats") or [], key=lambda b: b.get("start_s") or 0)
+    return len(beats) > 1 and beats[1].get("id") == beat.get("id")
+
+
+def layout_of(plan, beat):
+    """phone_frame or full_screen for a full-screen motion-designed beat (its
+    demo_layout, else the default: phone_frame after a reaction hook); None for any other beat."""
+    if not (is_motion(beat) and beat.get("framing") == "app_screen"):
+        return None
+    if beat.get("demo_layout"):
+        return beat["demo_layout"]
+    return "phone_frame" if reaction_demo(plan, beat) else "full_screen"
+
+
 def story_strings(story):
     return [s for st in (story or {}).get("steps") or [] for s in st.get("shows") or [] if isinstance(s, str)]
 
@@ -122,6 +154,8 @@ def check_beat(root, plan, b, rows, bad, note, screens=None):
     ds = b.get("demo_source")
     if ds is None and b.get("screen_story") is not None:
         bad(f"{tag}: a screen_story belongs to demo_source motion_design")
+    if ds != "motion_design" and b.get("demo_layout") is not None:
+        bad(f"{tag}: demo_layout belongs to demo_source motion_design")
     if ds is None:
         return
     if not b.get("app_on_screen"):
@@ -141,6 +175,14 @@ def check_beat(root, plan, b, rows, bad, note, screens=None):
     # Motion design. Full screen (framing app_screen, R or P), or the screen of a phone plate or a
     # panel: the user's choice (2026-10-21), noted with its trade-off.
     full = b.get("framing") == "app_screen"
+    lay = b.get("demo_layout")
+    if lay is not None and lay not in LAYOUTS:
+        bad(f"{tag}: demo_layout {lay!r}; one of {', '.join(LAYOUTS)}, or null for the default")
+    elif lay is not None and not full:
+        bad(f"{tag}: demo_layout is the layout of a full-screen demo (framing app_screen); a phone or a "
+            "panel has its own frame")
+    elif full and layout_of(plan, b) in PHONE_LAYOUTS and (b.get("screen_story") or {}).get("fit") == "crop":
+        note(f"{tag}: fit crop is not used in a phone ({layout_of(plan, b)}): the phone shows the whole screen")
     if not full:
         note(f"{tag}: motion design on a phone or in a panel (framing {b.get('framing')}), the user's choice: "
              "the render is laid into the phone's green screen or the panel like a recording; a drawn screen "
@@ -243,12 +285,25 @@ def segment_story(plan, beat_ids):
         rebuilt += [x for x in st.get("rebuilt_from") or [] if x not in rebuilt]
     sid = mb[0].get("screen_id")
     full = all(b.get("framing") == "app_screen" for b in mb)
+    framed = full and any(layout_of(plan, b) in PHONE_LAYOUTS for b in mb)
+    # A demo in a phone is rendered as the bare screen (fit screen); assemble.py draws the phone frame
+    # around it. The key is only written then, so a full-screen story stays the one its render was
+    # made from.
+    extra = {"layout": "phone_frame"} if framed else {}
     return {"screen_id": sid, "beats": [b.get("id") for b in bb],
             "seconds": round(sum((b.get("end_s") or 0) - (b.get("start_s") or 0) for b in bb), 3),
             "screens": screens, "rebuilt_from": rebuilt, "steps": steps,
-            "fit": ((mb[0].get("screen_story") or {}).get("fit") or "pad") if full else SCREEN_FIT,
+            "fit": ((mb[0].get("screen_story") or {}).get("fit") or "pad") if full and not framed else SCREEN_FIT,
             "hero": (plan.get("hero_strings") or {}).get(sid),
-            "reasons": [b.get("demo_source_reason") for b in mb]}
+            "reasons": [b.get("demo_source_reason") for b in mb], **extra}
+
+
+def segment_layout(plan, beat_ids):
+    """The demo layout of a segment's beats (phone_frame or full_screen), None when
+    no beat is a full-screen motion-designed demo, "mixed" when its beats disagree."""
+    bm = {b.get("id"): b for b in plan.get("beats") or []}
+    lays = {layout_of(plan, bm[i]) for i in beat_ids if i in bm} - {None}
+    return None if not lays else lays.pop() if len(lays) == 1 else "mixed"
 
 
 def text_close(a, b, ratio=0.85):

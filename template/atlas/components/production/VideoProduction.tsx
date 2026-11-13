@@ -377,14 +377,14 @@ function MotionDesign({ post, s, m, live }: { post: string; s: Segment; m: Motio
       {m.render ? (
         <figure><video src={frame(m.render.url)} controls playsInline preload="metadata" muted aria-label={`Motion design of ${s.name}`} /><figcaption className="tabular">the render · {m.seconds} s · {stamp(m.render.at)}{m.approved ? " · approved" : ""}</figcaption></figure>
       ) : <Quiet>Not rendered yet: the agent writes the page from the app&apos;s real screens, then renders and checks it.</Quiet>}
-      <p className="sr__hint">{m.fit === "screen" ? "It is laid into the phone or the panel like a recording; a drawn screen in a filmed hand can look pasted on, so check the composite closely." : "It fills the frame, so it looks more like a promotion than a hand holding a phone."}</p>
+      <p className="sr__hint">{m.layout === "phone_frame" ? "The bare screen: at assembly it goes inside a drawn phone frame in the lower part of the picture, with the hook text in the space above it." : m.fit === "screen" ? "It is laid into the phone or the panel like a recording; a drawn screen in a filmed hand can look pasted on, so check the composite closely." : "It fills the frame, so it looks more like a promotion than a hand holding a phone."}</p>
       {/* The gates and the decision's words stay in view while the decision is open; closed, they fold. */}
       {!m.approved ? gates : null}
       {!m.approved ? words : null}
       <details className="vprod__older">
         <summary>How it was made: the screens, the stills{m.approved ? ", the gates" : ""}</summary>
         {m.reason ? <p className="vprod__words">Why not a real recording: <em>{m.reason}</em></p> : null}
-        <p className="sr__hint">Screens: {m.screens.join(", ") || "none named"} · rebuilt from {m.rebuiltFrom.join("; ") || "nothing named"} · fit {m.fit} · {m.seconds} s{m.hero ? ` · hero “${m.hero}”` : ""}</p>
+        <p className="sr__hint">Screens: {m.screens.join(", ") || "none named"} · rebuilt from {m.rebuiltFrom.join("; ") || "nothing named"} · fit {m.fit}{m.layout ? ` · ${m.layout === "phone_frame" ? "in a phone frame" : "full screen"}` : ""} · {m.seconds} s{m.hero ? ` · hero “${m.hero}”` : ""}</p>
         {m.stills.length ? <div className="take__beside">{m.stills.map((x, i) => <figure key={x.url} className="is-small"><img src={x.url} alt={`Step ${i + 1}`} /><figcaption className="tabular">step {i + 1} · {x.at.toFixed(1)} s</figcaption></figure>)}</div> : null}
         {m.approved ? gates : null}
         {m.approved ? words : null}

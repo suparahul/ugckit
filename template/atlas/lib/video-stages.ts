@@ -29,7 +29,7 @@ import { rowWas, technicalChanges, type Was } from "./plan-changes.ts";
 import { planBeatsOf, reactionCardOf, type ReactionCard } from "./reactions.ts";
 import type { PointState } from "./production.ts";
 import { APPS_DIR, ROOT, readJsonCached } from "./root.ts";
-import type { Production, Segment } from "./video-production.ts";
+import { demoLayoutOf, type DemoLayout, type Production, type Segment } from "./video-production.ts";
 
 export type StageState = "not reached" | "agent" | "you" | "clicked" | "sent back" | "blocked" | "stale" | "done" | "n/a";
 export type StageKey = "reference" | "plan" | "keyframes" | "generate" | "review" | "composite" | "cut" | "deliver";
@@ -229,6 +229,8 @@ export type Story = {
   /** How the picture comes: rebuilt in code and animated, a real recording, a real still, or not said. */
   source: "motion_design" | "recording" | "still" | null;
   reason: string | null;
+  /** A full-screen motion-designed demo: in a phone frame with the hook text above it, or filling the frame. */
+  layout: DemoLayout | null;
   screens: string[];
   /** Each step: its time inside the beat, the action in words, the screen, and the strings new on screen at that step. */
   steps: { at: number; what: string; screen: string; reads: string[] }[];
@@ -283,7 +285,7 @@ export type TimelineInput = {
 const ACTION_WORDS: Record<string, string> = { appear: "the screen appears", tap: "a tap on", result: "the result shows", hold: "the screen holds", scroll: "a scroll", type: "typing", swipe: "a swipe" };
 
 /** The screen story of an app beat: the source in one word, and the steps with the strings that are new at each one. */
-function storyOf(b: any): Story {
+function storyOf(plan: any, b: any): Story {
   const ss = b.screen_story ?? null;
   const source: Story["source"] = b.demo_source === "motion_design" ? "motion_design" : b.demo_source === "still" ? "still" : b.demo_source === "recording" || (b.framing === "app_screen" && !b.demo_source) ? "recording" : null;
   const steps: Story["steps"] = [];
@@ -296,7 +298,7 @@ function storyOf(b: any): Story {
     const what = x.target ? `${verb} ${x.target}` : verb;
     steps.push({ at: num(x.at_s) ?? 0, what, screen: String(x.screen ?? ""), reads });
   }
-  return { source, reason: typeof b.demo_source_reason === "string" ? b.demo_source_reason : null, screens: (ss?.screens ?? []).map(String), steps };
+  return { source, reason: typeof b.demo_source_reason === "string" ? b.demo_source_reason : null, layout: demoLayoutOf(plan, b), screens: (ss?.screens ?? []).map(String), steps };
 }
 
 /** The checkpoints of the strip: one per beat, in time order (§ 4.1). */
@@ -339,11 +341,12 @@ export function timeline({ plan, source, production: p, final, locked = null }: 
     const sound = [...said, under, !said.length && !under ? (b.performance === "silent_action" || seg?.type === "X" ? "silent" : "no line") : null, i === 0 && music ? `music: ${music}` : null].filter(Boolean).join(" · ");
     /* app: the screen and its hero string, a supplied clip, or not on screen. */
     const hero = b.screen_id ? plan?.hero_strings?.[b.screen_id] ?? screens.get(b.screen_id)?.hero?.text ?? null : null;
-    const how = b.demo_source === "motion_design" ? " by motion design" : b.demo_source === "still" ? ", a real still" : b.app_on_screen && b.framing === "app_screen" ? ", a real recording" : "";
+    const lay = demoLayoutOf(plan, b);
+    const how = b.demo_source === "motion_design" ? ` by motion design${lay === "phone_frame" ? ", in a phone frame" : ""}` : b.demo_source === "still" ? ", a real still" : b.app_on_screen && b.framing === "app_screen" ? ", a real recording" : "";
     const app = b.app_on_screen && b.screen_id ? `screen ${b.screen_id}${how}${hero ? `, “${hero}”` : ""}`
       : (b.source_asset_ids ?? []).length ? `supplied ${(b.source_asset_ids as string[]).join(", ")}`
       : b.app_on_screen ? "on screen (no screen named)" : "not on screen";
-    const story: Story | null = b.app_on_screen ? storyOf(b) : null;
+    const story: Story | null = b.app_on_screen ? storyOf(plan, b) : null;
 
     /* The pictures, from the latest stage down to the plan's (§ 4.1); every one a file on disk. */
     const pics: Picture[] = [];

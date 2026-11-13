@@ -70,6 +70,8 @@ export type MotionStep = { at: number; screen: string; action: string; target: s
 /** A motion-designed R or P (demo_source motion_design, scripts/character/demo.py): the app's real screens rebuilt in code and rendered locally. */
 export type Motion = {
   screenId: string | null; reason: string | null; screens: string[]; rebuiltFrom: string[]; steps: MotionStep[]; fit: string; seconds: number; hero: string | null;
+  /** A full-screen demo: phone_frame (inside a drawn phone, free space above it for the hook text) or full_screen; null on a phone or in a panel. */
+  layout: DemoLayout | null;
   /** motion/render.mp4, when rendered; its stills at the end of each step. */
   render: { url: string; sha256: string; at: string } | null;
   stills: { url: string; at: number }[];
@@ -255,6 +257,16 @@ export function checksOf(type: string, route: string | null, motionCopy: boolean
   return route === "guided" ? [...MOTION_COPY_CHECKS, ...GUIDED_CHECKS] : MOTION_COPY_CHECKS;
 }
 
+export type DemoLayout = "phone_frame" | "full_screen";
+
+/** The layout of a full-screen motion-designed beat (demo.py layout_of): its demo_layout, else phone_frame on the second beat of a reaction hook and full_screen elsewhere; null for any other beat. */
+export function demoLayoutOf(plan: any, b: any): DemoLayout | null {
+  if (b?.demo_source !== "motion_design" || b?.framing !== "app_screen") return null;
+  if (b.demo_layout === "phone_frame" || b.demo_layout === "full_screen") return b.demo_layout;
+  const beats = [...(plan?.beats ?? [])].sort((x: any, y: any) => (num(x.start_s) ?? 0) - (num(y.start_s) ?? 0));
+  return plan?.editorial?.hook?.channel === "reaction" && beats.length > 1 && beats[1]?.id === b.id ? "phone_frame" : "full_screen";
+}
+
 /** The screen story of a segment: every motion-designed beat it carries, steps in seconds from the segment's start (demo.py segment_story). */
 export function segmentStory(plan: any, beatIds: string[]): Omit<Motion, "render" | "stills" | "gates" | "failed" | "notRun" | "decision" | "approved" | "click"> | null {
   const bm = new Map<string, any>((plan?.beats ?? []).map((b: any) => [String(b.id), b]));
@@ -272,9 +284,12 @@ export function segmentStory(plan: any, beatIds: string[]): Omit<Motion, "render
     for (const x of st.rebuilt_from ?? []) if (!rebuiltFrom.includes(x)) rebuiltFrom.push(String(x));
   }
   const sid = mb[0].screen_id ?? null;
+  const full = mb.every((b: any) => b.framing === "app_screen");
+  const layout: DemoLayout | null = full ? (mb.some((b: any) => demoLayoutOf(plan, b) === "phone_frame") ? "phone_frame" : "full_screen") : null;
   return {
     screenId: sid, reason: mb.map((b: any) => b.demo_source_reason).filter(Boolean).join(" ") || null, screens, rebuiltFrom, steps,
-    fit: mb[0].screen_story?.fit ?? "pad", seconds: Math.round(bb.reduce((a: number, b: any) => a + ((num(b.end_s) ?? 0) - (num(b.start_s) ?? 0)), 0) * 1000) / 1000,
+    /* A framed demo is rendered as the bare screen; the phone is drawn around it at assembly. */
+    fit: layout === "phone_frame" ? "screen" : mb[0].screen_story?.fit ?? "pad", layout, seconds: Math.round(bb.reduce((a: number, b: any) => a + ((num(b.end_s) ?? 0) - (num(b.start_s) ?? 0)), 0) * 1000) / 1000,
     hero: sid ? plan?.hero_strings?.[sid] ?? null : null,
   };
 }
@@ -367,7 +382,7 @@ export function readProduction(id: string, log: Pick<Event, "kind" | "at" | "not
     const a = type === "C" && s.asset_id ? assets.get(s.asset_id) : null;
     /* A motion-designed screen: full screen (R, P), a phone's screen or a panel (fit screen: the bare phone screen). */
     const story0 = segmentStory(plan, (s.beat_ids ?? []).map(String));
-    const story = story0 && type !== "R" && type !== "P" ? { ...story0, fit: "screen" } : story0;
+    const story = story0 && type !== "R" && type !== "P" ? { ...story0, fit: "screen", layout: null } : story0;
     let motion: Motion | null = null;
     if (story) {
       const md = join(sd, "motion");

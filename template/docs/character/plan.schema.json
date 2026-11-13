@@ -717,6 +717,20 @@
               }
             ]
           },
+          "demo_layout": {
+            "description": "motion_design on framing app_screen only (2026-10-23; scripts/character/demo.py layout_of): phone_frame shows the render inside a drawn phone frame in the lower part of the 9:16 frame, on a blurred copy of itself, with free space above it where the hook text of a reaction hook stays up over the demo (the render is the bare screen, fit screen; screen_story.fit is not used); full_screen fills the frame (fit pad or crop), as before. Absent or null: phone_frame on the second beat of a reaction hook, full_screen everywhere else.",
+            "anyOf": [
+              {
+                "enum": [
+                  "phone_frame",
+                  "full_screen"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "viewer_must": {
             "anyOf": [
               {

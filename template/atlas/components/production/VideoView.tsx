@@ -169,6 +169,10 @@ const SOURCE_WORDS = {
   recording: ["A real screen recording", "."],
   still: ["A real still of the screen", "."],
 };
+const LAYOUT_WORDS = {
+  phone_frame: "Shown inside a phone frame in the lower part of the picture; the hook text stays in the space above it.",
+  full_screen: "It fills the whole picture.",
+};
 const MUST_WORDS: Record<string, string> = { read: "the viewer must read it", recognise: "the viewer must recognise it", recognize: "the viewer must recognise it" };
 const quiet = (sound: string) => sound === "silent" || sound === "no line" || /^(silent|no line) · music:/.test(sound);
 
@@ -197,7 +201,7 @@ function BeatRow({ state, c, overlays, seg, first, stage, open, reaction }: { st
         <p className="row__kind">{kind}{c.viewerMust && MUST_WORDS[c.viewerMust] ? <small>{MUST_WORDS[c.viewerMust]}</small> : null}{w?.new ? <small className="row__changed">new in revision {v.draft?.revision ?? "?"}</small> : w ? <small className="row__changed">changed in revision {v.draft?.revision ?? "?"}</small> : null}</p>
         {overlays.map((t, i) => <p key={i} className="row__on">“{t.text}”<small>on screen{t.placement ? `, ${t.placement}` : ""}, {t.range}</small></p>)}
         {w?.text ? (w.text.length ? w.text.map((t, i) => <Was key={`w${i}`} head="the words on screen">“{t.text}”, {t.range}</Was>) : <Was head="the words on screen">none</Was>) : null}
-        {story ? <p className="row__src">{src ? <><b>{src[0]}</b>{src[1]}</> : "How the app is shown is not said yet."}</p> : null}
+        {story ? <p className="row__src">{src ? <><b>{src[0]}</b>{src[1]}</> : "How the app is shown is not said yet."}{story.layout ? <> {LAYOUT_WORDS[story.layout]}</> : null}</p> : null}
         {sees ? <p className="row__sees">{sees}</p> : <p className="row__sees is-blank">Nothing written yet.</p>}
         {oldSees !== undefined ? <Was head="what the viewer sees">{oldSees ?? "nothing written"}</Was> : null}
         {!quiet(c.sound) ? <p className="row__sound">{c.sound}</p> : null}
