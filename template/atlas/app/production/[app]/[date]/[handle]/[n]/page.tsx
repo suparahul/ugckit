@@ -24,7 +24,7 @@ import { StageCrumbs } from "@/components/production/VideoStages";
 import { openStageOf } from "@/lib/video-stages";
 import { SendStatusLine } from "@/components/production/Bridge";
 import { bridgeInfo, postingNotes, sendWarning, withStatusWords } from "@/lib/postbridge-flow";
-import { allStates, dateParts, findRow, getProduction, nextStep, outcomesOpenAt, postingStep, postPath, postState, primaryAction, validSlug } from "@/lib/production";
+import { allStates, dateParts, dayWalk, findRow, getProduction, nextStep, outcomesOpenAt, postingStep, postPath, postState, primaryAction, validSlug } from "@/lib/production";
 import { getZones } from "@/lib/when";
 import { plainBlock, videoStatus } from "@/lib/plain-words";
 import { handleByShort } from "@/lib/handles";
@@ -91,8 +91,8 @@ export default async function ProductionPost({ params, searchParams }: { params:
   const notes = step ? postingNotes(state) : [];
   const warning = bridge ? sendWarning(state, bridge) : null;
 
-  /* prev / next walk the day's posts in board order. */
-  const day = allStates(app).filter((s) => s.row.date === row.date);
+  /* prev / next walk the day's posts: all AM posts, then any other slot, then all PM posts, in board handle order. */
+  const day = dayWalk(allStates(app).filter((s) => s.row.date === row.date), Object.keys(getProduction(app).plan.handles));
   const i = day.findIndex((s) => s.row.key === row.key);
   const prev = i > 0 ? day[i - 1] : null;
   const after = i >= 0 && i < day.length - 1 ? day[i + 1] : null;

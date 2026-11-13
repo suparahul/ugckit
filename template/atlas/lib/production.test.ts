@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { linePlatform, parsePlatforms, platformOf, primaryOf, slideLimit } from "./platform.ts";
-import { legState, legsOfSent, platformsOf, slideLimitCheck, type Event, type PlanRow } from "./production.ts";
+import { dayWalk, legState, legsOfSent, platformsOf, slideLimitCheck, type Event, type PlanRow } from "./production.ts";
 import { backfillOutcome } from "./outcome.ts";
 
 const P = "2026-09-23/maya/1";
@@ -163,4 +163,10 @@ test("legState: an Instagram reel's numbers written without the platform count f
   ];
   assert.equal(legState(withCurrent(log), "tiktok").synced?.views, 400);
   assert.equal(legState(withCurrent(log), "instagram").synced?.views, 10);
+});
+
+test("dayWalk: all AM posts, then any other slot, then all PM posts; handles in board order inside each group", () => {
+  const r = (short: string, n: number, slot: string) => ({ row: { short, n, slot } });
+  const day = [r("b", 1, "AM"), r("b", 2, "PM"), r("a", 1, "AM"), r("a", 2, "PM"), r("z", 1, "AM"), r("c", 2, "MID"), r("c", 1, "AM"), r("c", 3, "PM")];
+  assert.deepEqual(dayWalk(day, ["a", "b", "c"]).map((s) => `${s.row.short}${s.row.n}`), ["a1", "b1", "c1", "z1", "c2", "a2", "b2", "c3"]);
 });

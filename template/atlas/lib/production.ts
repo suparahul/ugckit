@@ -953,6 +953,19 @@ export function allStates(slug: string): PostState[] {
   return getProduction(slug).rows.map((r) => postState(r, log, shared));
 }
 
+/**
+ * The order Prev / Next walk one day: every handle's AM post, then any other slot (MID, a time), then every PM
+ * post. Inside a group the handles keep the board's order (the plan's handles), then a handle's own order (n).
+ */
+export function dayWalk<T extends { row: Pick<PlanRow, "short" | "slot" | "n"> }>(day: T[], handles: string[]): T[] {
+  const group = (slot: string) => (/^am$/i.test(slot.trim()) ? 0 : /^pm$/i.test(slot.trim()) ? 2 : 1);
+  const at = (short: string) => { const i = handles.indexOf(short); return i < 0 ? handles.length : i; };
+  return day
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => group(a.s.row.slot) - group(b.s.row.slot) || at(a.s.row.short) - at(b.s.row.short) || a.s.row.n - b.s.row.n || a.i - b.i)
+    .map((x) => x.s);
+}
+
 export function findRow(slug: string, date: string, short: string, n: string): PlanRow | null {
   return getProduction(slug).rows.find((r) => r.date === date && r.short === short && String(r.n) === n) ?? null;
 }
