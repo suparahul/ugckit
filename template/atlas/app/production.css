@@ -1122,10 +1122,20 @@
 /* ---------------------------------------------------------- video post (VideoView.tsx) */
 
 /* REVIEW.md, the revision the user approves, in Details. */
+.vtext { margin-top: 16px; max-width: 860px; padding: 14px 16px; border: 1px solid var(--rule); border-left: 4px solid var(--ember-deep); border-radius: 8px; background: var(--paper-hi); }
+.vtext__h { margin: 0 0 8px; font-size: 12.5px; color: var(--ink); }
+.vtext__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.vtext__words { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.vtext__meta { margin: 2px 0 0; font-size: 13px; color: var(--ember-deep); }
 .vreview { margin-top: 16px; max-width: 860px; font-size: 14px; line-height: 1.55; color: var(--ink); overflow-wrap: anywhere; }
 .vreview table { border-collapse: collapse; font-size: 12.5px; display: block; overflow-x: auto; }
 .vreview th, .vreview td { border: 1px solid var(--rule); padding: 4px 8px; text-align: left; vertical-align: top; }
 .vreview code { font-family: var(--mono); font-size: 0.9em; }
+
+.vtakes { margin-top: 16px; max-width: 860px; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper-hi); }
+.vtakes__list { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 16px; }
+.vtakes__item { width: min(100%, 300px); }
+.vtakes__video { display: block; width: 100%; aspect-ratio: 9 / 16; background: #000; border-radius: 6px; }
 
 /* A locked video's production (VideoProduction): the storyboard, the takes, the cut. */
 .vprod { margin-top: 22px; display: flex; flex-direction: column; gap: 22px; }

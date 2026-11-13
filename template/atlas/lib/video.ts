@@ -21,7 +21,7 @@
  * by lib/video-production.ts.
  */
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import type { PlanRow, PointState } from "./production.ts";
@@ -51,6 +51,10 @@ export type Beat = {
   /** The production prompts of the segments that carry this beat. */
   prompts: { segment: string; text: string }[];
 };
+
+export type Take = { video: string; segment: string; file: string; url: string; at: string };
+
+export type Overlay = { id: string; role: string | null; text: string; start: number | null; end: number | null; placement: string | null };
 
 /** Stage 1's view of brief.json: the idea, the hooks, the user's own choices, the facts, the inputs and who owes them. */
 export type BriefSummary = {
@@ -87,6 +91,18 @@ export type VideoState = {
   changes: string[];
   /** The locked plan, as the post page shows it. */
   plan: { lengthS: number | null; caption: string | null; music: string | null; beats: Beat[] } | null;
+  /**
+   * The on-screen text, exact, with its place and time: the locked plan's
+   * overlays, else the draft's (the revision REVIEW.md shows). Shown on its own
+   * so the user reads the hook before the review's tables.
+   */
+  overlays: Overlay[];
+  /**
+   * Generated takes waiting for the user's look (gate B), newest first: the
+   * segments of this video and of its segment plans (a plan whose segment_of
+   * names this video, made before this video can lock).
+   */
+  takes: Take[];
   /** The delivered file, after gate C. */
   final: { url: string; sha256: string; duration: number | null; delivered: string | null } | null;
   /** After the lock: the storyboard, the segments and their takes, the cut (lib/video-production.ts; postState fills it). */
@@ -157,6 +173,14 @@ export function beatsOf(plan: any, segments: { name: string; beatIds: string[]; 
   });
 }
 
+/** A plan's overlays, in time order. */
+export function overlaysOf(plan: any): Overlay[] {
+  return [...(plan?.overlays ?? [])]
+    .filter((o: any) => typeof o?.text === "string" && o.text.trim())
+    .map((o: any) => ({ id: String(o.id ?? ""), role: o.role ?? null, text: String(o.text), start: num(o.start_s), end: num(o.end_s), placement: o.placement ?? null }))
+    .sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+}
+
 /** The segments production cut, with the prompt of each one that has one (segments/<nn>-<type>/prompt.txt). */
 function segmentsOf(vd: string): { name: string; beatIds: string[]; prompt: string | null }[] {
   const v = readJson(join(vd, "video.json"));
@@ -200,7 +224,7 @@ function readyOf(pd: string, digest: string | null): Ready | null {
 
 export function readVideo(row: Pick<PlanRow, "slug" | "key" | "handle" | "date"> & { videoId?: string | null; video?: Partial<Pick<VideoIdea, "recreate" | "reference">> }, briefs?: VideoBriefs): VideoState {
   const id = videoIdOf(row, briefs ?? (validVideoId(row.videoId) ? [] : videoBriefs(row.slug)));
-  const empty: VideoState = { id, brief: false, briefSummary: null, manual: false, draft: null, ready: null, review: null, lock: null, plan: null, changes: [], final: null, reference: readReference(row.slug, row.video) };
+  const empty: VideoState = { id, brief: false, briefSummary: null, manual: false, draft: null, ready: null, review: null, lock: null, plan: null, overlays: [], takes: [], changes: [], final: null, reference: readReference(row.slug, row.video) };
   if (!id) return empty;
   const pd = join(plansDir(row.slug), id);
   const vd = join(CHARACTER_DIR, id);
@@ -232,12 +256,53 @@ export function readVideo(row: Pick<PlanRow, "slug" | "key" | "handle" | "date">
     ready: readyOf(pd, head?.digest ?? null),
     review: reviewT ? { ...head!, text: reviewT } : null,
     lock,
+    overlays: overlaysOf(lock && planJ && !(draftJ && Number(draftJ.revision ?? 0) > lock.revision) ? planJ : draftJ ?? planJ),
     plan: lock && planJ ? { lengthS: num(planJ.format?.length_s), caption: planJ.publishing_note?.caption ?? null, music: planJ.publishing_note?.music_note ?? null, beats: beatsOf(planJ, segmentsOf(vd)) } : null,
+    takes: takesOf(id, briefs ? partsOf(briefs) : undefined),
     changes: lock && planJ && draftJ && Number(draftJ.revision ?? 0) > lock.revision ? planChanges(planJ, draftJ) : [],
     final,
     /* The brief's source.reading wins over the row's key once the brief exists. */
     reference: readReference(row.slug, row.video, briefJ),
   };
+}
+
+const TAKE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.mp4$/;
+
+/** Each video's segment plans (plan.json segment_of.video_id), by the parent's id: one scan of pipeline/character/. */
+export function segmentPlans(): Map<string, string[]> {
+  const m = new Map<string, string[]>();
+  try {
+    for (const d of readdirSync(CHARACTER_DIR)) {
+      const parent = validVideoId(d) ? readJson(join(CHARACTER_DIR, d, "plan.json"))?.segment_of?.video_id : null;
+      if (typeof parent === "string" && parent !== d) m.set(parent, [...(m.get(parent) ?? []), d]);
+    }
+  } catch { /* no pipeline yet */ }
+  return m;
+}
+/* allStates passes one briefs list to every row: the scan is made once for that list, not once per video. */
+const parts = new WeakMap<VideoBriefs, Map<string, string[]>>();
+const partsOf = (briefs: VideoBriefs) => { let m = parts.get(briefs); if (!m) { m = segmentPlans(); parts.set(briefs, m); } return m; };
+
+/** The generated takes of a video and of its segment plans, newest first. */
+export function takesOf(id: string, plans: Map<string, string[]> = segmentPlans()): Take[] {
+  const ids = [id, ...(plans.get(id) ?? [])];
+  const out: Take[] = [];
+  for (const v of ids) {
+    const sd = join(CHARACTER_DIR, v, "segments");
+    let segs: string[] = [];
+    try { segs = readdirSync(sd); } catch { continue; }
+    for (const seg of segs) {
+      if (!/^\d{2}-[a-z]+$/.test(seg)) continue;
+      let files: string[] = [];
+      try { files = readdirSync(join(sd, seg, "generated")); } catch { continue; }
+      for (const f of files.filter((x) => TAKE_FILE.test(x))) {
+        let at = "";
+        try { at = statSync(join(sd, seg, "generated", f)).mtime.toISOString(); } catch { continue; }
+        out.push({ video: v, segment: seg, file: `pipeline/character/${v}/segments/${seg}/generated/${f}`, url: `/media/pipeline/character/${v}/segments/${seg}/generated/${encodeURIComponent(f)}`, at });
+      }
+    }
+  }
+  return out.sort((a, b) => b.at.localeCompare(a.at));
 }
 
 /**

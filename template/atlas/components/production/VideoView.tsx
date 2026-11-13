@@ -18,6 +18,7 @@ import type { ReactNode } from "react";
 import Markdown from "@/components/Markdown";
 import { STATE_WORD, pendingLine, plainProblem, roleWord, stageLine, type Status } from "@/lib/plain-words";
 import type { PostState } from "@/lib/production";
+import type { Overlay, Take } from "@/lib/video";
 import { openStageOf, type Checkpoint } from "@/lib/video-stages";
 import type { Segment } from "@/lib/video-production";
 import { SoundIcon } from "./Marks";
@@ -35,6 +36,51 @@ export type VideoBar = { rail: ReactNode; railStage: number | null; status: Stat
 const secs = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const usd = (n: number | null) => (n === null ? "an unknown amount" : `$${n.toFixed(2)}`);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Where an overlay sits, in the user's words. */
+const PLACES: Record<string, string> = { top: "top of the frame", upper_third: "upper third", center: "centre of the frame", middle: "centre of the frame", lower_third: "lower third", bottom: "bottom of the frame" };
+const placeOf = (p: string | null) => (p ? PLACES[p] ?? p.replace(/_/g, " ") : "place not set");
+const timeOf = (o: Overlay) => (o.start === null ? "time not set" : `${secs(o.start)}–${o.end === null ? "?" : secs(o.end)} s`);
+
+/** The exact on-screen text, its place and its time, above the plan: the hook is the first thing read. */
+function OnScreenText({ overlays, source }: { overlays: Overlay[]; source: string }) {
+  return (
+    <div className="vtext" aria-label="On-screen text">
+      <p className="vtext__h"><b>On-screen text</b> · exact words, place and time · {source}</p>
+      {overlays.length ? (
+        <ol className="vtext__list">
+          {overlays.map((o) => (
+            <li key={o.id || o.text} className="vtext__item">
+              <p className="vtext__words">“{o.text}”</p>
+              <p className="vtext__meta tabular">{o.role ? <b>{o.role}</b> : null}{o.role ? " · " : ""}{placeOf(o.placement)} · {timeOf(o)}</p>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="sr__hint">No on-screen text in the plan.</p>
+      )}
+    </div>
+  );
+}
+
+/** The generated takes, for the user's look (gate B): not the delivered video. */
+function Takes({ takes }: { takes: Take[] }) {
+  if (!takes.length) return null;
+  return (
+    <div className="vtakes" aria-label="Generated takes">
+      <p className="vtext__h"><b>Generated takes</b> · not approved yet · your look decides (gate B)</p>
+      <ul className="vtakes__list">
+        {takes.map((t) => (
+          <li key={t.file} className="vtakes__item">
+            <video className="vtakes__video" src={t.url} controls playsInline loop preload="metadata" aria-label={`Take ${t.segment} of ${t.video}`} />
+            <p className="vtext__meta tabular">{t.video} · segment {t.segment} · {t.at.slice(0, 16).replace("T", " ")} UTC</p>
+            <p className="sr__hint">{t.file}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /** A video whose hook is a reaction: the brief has a reference, the hook channel is reaction, or a segment is an X. */
 const hasReactionHook = (v: NonNullable<PostState["video"]>) => !!v.briefSummary?.reaction || !!v.briefSummary?.choices.some((c) => c.slot === "hook_channel" && c.value === "reaction") || !!v.timeline?.checkpoints.some((c) => c.segment?.endsWith("-x"));
@@ -230,6 +276,8 @@ function Details({ state, view, stage, seg }: { state: PostState; view?: VideoPa
   return (
     <details className="anatomy vdetails" id="details">
       <summary>Details · the plan as written, the other hooks, the segments, the brief, the files, the decisions as recorded</summary>
+      <OnScreenText overlays={v.overlays} source={v.lock && v.review?.revision === v.lock.revision ? `locked revision ${v.lock.revision}` : `revision ${v.draft?.revision ?? "?"}, not locked`} />
+      <Takes takes={v.takes} />
       {others.length ? (
         <section className="vdetails__sec">
           <h2>The other hooks considered</h2>

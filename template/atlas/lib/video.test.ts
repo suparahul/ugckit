@@ -171,6 +171,26 @@ test("REVIEW.md's revision and digest; the beats in order with their words, text
   assert.deepEqual(beats[1].prompts, [{ segment: "01-t", text: "SUBJECT\nher" }]);
 });
 
+test("readVideo: the on-screen text comes from the draft before the lock, with its place and time", () => {
+  reset(); brief(); draft(1);
+  assert.deepEqual(readVideo(row).overlays, [{ id: "o1", role: null, text: "Nobody told me this", start: 0, end: 2.5, placement: null }]);
+  rm(PD + "/plan.draft.json");
+  assert.deepEqual(readVideo(row).overlays, []);
+});
+
+test("readVideo: generated takes come from the video and its segment plans, mp4 only, newest first", () => {
+  reset(); brief(); draft(1);
+  assert.deepEqual(readVideo(row).takes, []);
+  w(`pipeline/character/${ID}-x/plan.json`, { segment_of: { video_id: ID, beat_ids: ["b1"], words: "go" } });
+  w(`pipeline/character/${ID}-x/segments/01-x/generated/take-1.mp4`, "v");
+  w(`pipeline/character/${ID}-x/segments/01-x/generated/request.json`, "{}");
+  w(`pipeline/character/other-video/plan.json`, { segment_of: { video_id: "someone-else" } });
+  w(`pipeline/character/other-video/segments/01-x/generated/take-9.mp4`, "v");
+  const t = readVideo(row).takes;
+  assert.deepEqual(t.map((x) => [x.video, x.segment, x.file]), [[`${ID}-x`, "01-x", `pipeline/character/${ID}-x/segments/01-x/generated/take-1.mp4`]]);
+  assert.equal(t[0].url, `/media/pipeline/character/${ID}-x/segments/01-x/generated/take-1.mp4`);
+});
+
 test("readVideo: a dry run, words missing, or another revision is not a lock; prompts come from video.json", () => {
   reset(); brief(); draft(1);
   lock(1, { dry_run: true, words: null });
