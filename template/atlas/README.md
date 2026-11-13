@@ -6,6 +6,11 @@ and threads that pull the same hook or mechanic across every app you studied.
 
     ./ugckit atlas            # installs on first run, rebuilds the index, serves http://localhost:3210
     ./ugckit atlas --index    # rebuild the index only
+    ./ugckit atlas --dev      # the development server (next dev), to change the Atlas code
+
+It serves a production build (`next start`): the build runs when the code changed since
+the last one, and pages are not compiled on their first visit. The data is read per
+request, so a re-index needs no rebuild; a code change needs a restart.
 
 Do not run it by hand from this folder unless you know why; `ugckit atlas` does the
 same thing and checks Node first.

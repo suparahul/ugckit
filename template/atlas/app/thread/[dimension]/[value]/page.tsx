@@ -15,13 +15,12 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 
-import { allThreads, getBrand, getThread, threadAccounts, threadPosts, views } from "@/lib/data";
+import { getBrand, getThread, threadAccounts, threadPosts, views } from "@/lib/data";
 import { Cover, TikTokLink } from "@/components/Bits";
 import "./thread.css";
 
-export function generateStaticParams() {
-  return allThreads().map((t) => ({ dimension: t.dimension, value: t.id }));
-}
+/* Rendered per request, as every page is: `ugckit atlas --index` may change the index while the server runs. */
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ dimension: string; value: string }> }): Promise<Metadata> {
   const { dimension, value } = await params;

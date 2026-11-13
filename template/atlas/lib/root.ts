@@ -64,6 +64,20 @@ export function readJson<T = unknown>(p: string): T | null {
   }
 }
 
+/* Parsed JSON, cached on the file's mtime and size: the pipeline files that every post reads (a video's plan,
+   approval, shots; the model list) are parsed once per change, not once per post and request. The value is
+   shared between callers: read it, never change it. A missing or unparsable file is null. */
+const parsed = new Map<string, { at: number; size: number; j: unknown }>();
+export function readJsonCached<T = any>(p: string): T | null {
+  const st = statSync(p, { throwIfNoEntry: false });
+  if (!st || !st.isFile()) return null;
+  const hit = parsed.get(p);
+  if (hit && hit.at === st.mtimeMs && hit.size === st.size) return hit.j as T;
+  const j = readJson<T>(p);
+  parsed.set(p, { at: st.mtimeMs, size: st.size, j });
+  return j;
+}
+
 export function mtimeOf(p: string): number {
   try {
     return statSync(p).mtimeMs;

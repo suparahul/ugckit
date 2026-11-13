@@ -17,7 +17,7 @@ import { join } from "node:path";
 
 import { batchKindOf, batchMediaOf, batchSlideCount, nicheDetailOf, scrollDetailOf, type NicheDetail, type NichePost } from "./niche-posts";
 import type { Platform } from "./platform";
-import { appDir, exists, listDirs, listFiles, mtimeOf, readJson, readText, tableOf } from "./root";
+import { appDir, exists, listDirs, listFiles, mtimeOf, readJson, readJsonCached, readText, tableOf } from "./root";
 
 export type { NichePost } from "./niche-posts";
 
@@ -97,10 +97,11 @@ function readBatch(slug: string, date: string): Batch {
   const read = exists(join(dir, "BATCH.md"));
   type Raw = { id?: string; title?: string; views?: unknown; likes?: unknown; comments?: unknown; shares?: unknown; bookmarks?: unknown; uploadedAtFormatted?: string; song?: { title?: string; artist?: string } | null; channel?: { username?: string } | null; images?: unknown[]; inputSource?: string; postPage?: string };
   const raws: Raw[] = [];
-  const rawFile = readJson<Raw[] | { items?: Raw[] }>(join(dir, "posts.raw.json"));
+  /* The raw scrapes are large and written once: parsed once per change (lib/root.ts). Read only. */
+  const rawFile = readJsonCached<Raw[] | { items?: Raw[] }>(join(dir, "posts.raw.json"));
   if (Array.isArray(rawFile)) raws.push(...rawFile);
   for (const f of listFiles(dir).filter((f) => /\.profile\.raw\.json$/.test(f))) {
-    const j = readJson<Raw[] | { items?: Raw[] }>(join(dir, f));
+    const j = readJsonCached<Raw[] | { items?: Raw[] }>(join(dir, f));
     raws.push(...(Array.isArray(j) ? j : j?.items ?? []));
   }
   const posts = new Map<string, BatchPost>();
@@ -149,6 +150,13 @@ function readBatch(slug: string, date: string): Batch {
 export function listBatches(slug: string): Batch[] {
   if (!/^[\w.-]+$/.test(slug)) return [];
   return listDirs(join(appDir(slug), "niche", "batches")).sort().reverse().map((d) => readBatch(slug, d));
+}
+
+/** The newest batch alone, or null: the home base shows only it, and reads no other. */
+export function newestBatch(slug: string): Batch | null {
+  if (!/^[\w.-]+$/.test(slug)) return null;
+  const d = listDirs(join(appDir(slug), "niche", "batches")).sort().reverse()[0];
+  return d ? readBatch(slug, d) : null;
 }
 
 /* ---------------------------------------------------------------- detail */

@@ -30,7 +30,7 @@
 
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, normalize, sep } from "node:path";
 
 import { APPS_DIR, CHARACTER_DIR, ROOT, readJson, readText } from "./root.ts";
@@ -211,6 +211,16 @@ export function readTags(): TagFile {
 export function readLibrary(): Library {
   const lib = readJson<Library>(LIB_FILE);
   return lib && typeof lib === "object" && lib.entries ? lib : { version: 1, entries: {} };
+}
+
+/* The library as the cards read it, cached on the file's mtime and size: every reaction card of every
+   video asks for it. Read only; a writer takes its own copy with readLibrary(). */
+let seen: { at: number; size: number; lib: Library } | null = null;
+export function libraryForCards(): Library {
+  let st;
+  try { st = statSync(LIB_FILE); } catch { return { version: 1, entries: {} }; }
+  if (!seen || seen.at !== st.mtimeMs || seen.size !== st.size) seen = { at: st.mtimeMs, size: st.size, lib: readLibrary() };
+  return seen.lib;
 }
 
 export function writeLibrary(lib: Library): void {
@@ -430,7 +440,7 @@ function postPicture(dir: string): string | null {
  * library_differs); else the reference's own fields, the post's video and a picture from
  * its folder. `beats` are the plan's expression beats for it, when the caller has them.
  */
-export function reactionCardOf(r: any, beats: ReactionCard["beats"] = [], lib: Library = readLibrary()): ReactionCard | null {
+export function reactionCardOf(r: any, beats: ReactionCard["beats"] = [], lib: Library = libraryForCards()): ReactionCard | null {
   if (!r || typeof r !== "object") return null;
   const e = validEntryId(r.library_id) ? lib.entries[r.library_id] : undefined;
   if (e) {

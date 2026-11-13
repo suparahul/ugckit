@@ -17,7 +17,7 @@ import { getApp, listApps } from "@/lib/apps";
 import { canvasOf } from "@/lib/canvas";
 import { brandsOf, getPost } from "@/lib/data";
 import { listHandles } from "@/lib/handles";
-import { listBatches } from "@/lib/niche";
+import { newestBatch } from "@/lib/niche";
 import { allStates, dateParts, getProduction, today } from "@/lib/production";
 import { isPosted, numbersOf } from "@/lib/read";
 import { Room, Section, n } from "@/components/factory/Bits";
@@ -79,8 +79,7 @@ export default async function HomeBase({ params, searchParams }: { params: Promi
   /* The order of the waiting strip: yours first, then what goes out on its own, then the agent's. */
   const order = [...todays.filter((st) => whoOf(st) === "you"), ...todays.filter((st) => whoOf(st) === "set"), ...todays.filter((st) => whoOf(st) === "agent")].filter((st) => st.stage !== "posted" && st.stage !== "read");
 
-  const batches = listBatches(slug);
-  const newest = batches[0] ?? null;
+  const newest = newestBatch(slug);
   const brands = brandsOf(slug);
   const appShows = brands.map((b) => ({ brand: b, post: b.stats.topPostId ? getPost(b.stats.topPostId)?.post ?? null : null })).filter((x) => x.post);
   const complete = handles.filter((h) => h.complete).length;

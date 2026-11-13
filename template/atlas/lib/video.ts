@@ -30,7 +30,7 @@ import type { Ready, StagesView, Timeline } from "./video-stages.ts";
 import { mediaUrl } from "./media-paths.ts";
 import { planChanges } from "./plan-changes.ts";
 import { planBeatsOf, reactionCardOf, type ReactionCard } from "./reactions.ts";
-import { appDir, CHARACTER_DIR } from "./root.ts";
+import { appDir, CHARACTER_DIR, readJsonCached } from "./root.ts";
 import { readReference, type ReferenceView } from "./video-reference.ts";
 import type { VideoIdea } from "./video-row.ts";
 
@@ -98,9 +98,8 @@ export type VideoState = {
   timeline?: Timeline;
 };
 
-const readJson = (p: string): any => {
-  try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; }
-};
+/* Cached on each file's mtime and size (lib/root.ts): allStates reads every video's plan files. Read only. */
+const readJson = (p: string): any => readJsonCached(p);
 const readText = (p: string): string | null => {
   try { return readFileSync(p, "utf8"); } catch { return null; }
 };
@@ -113,15 +112,20 @@ export const plansDir = (slug: string) => join(appDir(slug), "production", "vide
  * brief whose strategy_ref.post is the row's key (video-plan writes it); else
  * the one brief for the row's handle and date.
  */
-export function videoIdOf(row: Pick<PlanRow, "slug" | "key" | "handle" | "date"> & { videoId?: string | null }): string | null {
+export function videoIdOf(row: Pick<PlanRow, "slug" | "key" | "handle" | "date"> & { videoId?: string | null }, briefs: VideoBriefs = videoBriefs(row.slug)): string | null {
   if (validVideoId(row.videoId)) return row.videoId;
-  const dir = plansDir(row.slug);
-  if (!existsSync(dir)) return null;
-  const briefs = readdirSync(dir).filter(validVideoId).map((id) => ({ id, b: readJson(join(dir, id, "brief.json")) })).filter((x) => x.b);
   const byKey = briefs.find((x) => x.b.strategy_ref?.post === row.key);
   if (byKey) return byKey.id;
   const same = briefs.filter((x) => String(x.b.handle ?? "").toLowerCase() === row.handle.toLowerCase() && x.b.date === row.date && !x.b.strategy_ref?.post);
   return same.length === 1 ? same[0].id : null;
+}
+
+/** Every brief of an app's video plans: video-plans/<id>/brief.json. allStates reads them once for all its rows. */
+export type VideoBriefs = { id: string; b: any }[];
+export function videoBriefs(slug: string): VideoBriefs {
+  const dir = plansDir(slug);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter(validVideoId).map((id) => ({ id, b: readJson(join(dir, id, "brief.json")) })).filter((x) => x.b);
 }
 
 /** REVIEW.md's revision and content digest, from the lines video_plan.py writes. */
@@ -194,8 +198,8 @@ function readyOf(pd: string, digest: string | null): Ready | null {
   return { revision: num(j.revision), digest: typeof j.digest === "string" ? j.digest : null, blocking: (j.blocking ?? []).map(String).filter((x: string) => !burned(x)), dependencies: (j.dependencies ?? []).map(String).filter((x: string) => !burned(x)), current: !!digest && j.digest === digest };
 }
 
-export function readVideo(row: Pick<PlanRow, "slug" | "key" | "handle" | "date"> & { videoId?: string | null; video?: Partial<Pick<VideoIdea, "recreate" | "reference">> }): VideoState {
-  const id = videoIdOf(row);
+export function readVideo(row: Pick<PlanRow, "slug" | "key" | "handle" | "date"> & { videoId?: string | null; video?: Partial<Pick<VideoIdea, "recreate" | "reference">> }, briefs?: VideoBriefs): VideoState {
+  const id = videoIdOf(row, briefs ?? (validVideoId(row.videoId) ? [] : videoBriefs(row.slug)));
   const empty: VideoState = { id, brief: false, briefSummary: null, manual: false, draft: null, ready: null, review: null, lock: null, plan: null, changes: [], final: null, reference: readReference(row.slug, row.video) };
   if (!id) return empty;
   const pd = join(plansDir(row.slug), id);

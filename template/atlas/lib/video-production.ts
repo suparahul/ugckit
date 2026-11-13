@@ -33,7 +33,7 @@ import { join } from "node:path";
 
 import { mediaUrl } from "./media-paths.ts";
 import type { Event } from "./production.ts";
-import { APPS_DIR, CHARACTER_DIR, ROOT } from "./root.ts";
+import { APPS_DIR, CHARACTER_DIR, ROOT, readJsonCached } from "./root.ts";
 
 /* The segment types generate.sh makes; the phone plates among them get the app at P4. */
 const GENERATED = ["T", "O", "G", "S", "H", "F", "B", "X"];
@@ -163,9 +163,8 @@ export type Production = {
   notes: string[];
 };
 
-const readJson = (p: string): any => {
-  try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; }
-};
+/* Cached on each file's mtime and size (lib/root.ts): a board reads every video's files, and the model list once. Read only. */
+const readJson = (p: string): any => readJsonCached(p);
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const shaCache = new Map<string, { mtime: number; size: number; sha: string }>();
 /* A file's sha256, cached on its mtime and size: a take is written once, then only read. */

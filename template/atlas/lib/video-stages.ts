@@ -20,7 +20,7 @@
  * type: the segments and the beats decide what shows, never a type switch.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { MOTION_HARD } from "./accept-fail.ts";
@@ -28,7 +28,7 @@ import { mediaUrl } from "./media-paths.ts";
 import { rowWas, technicalChanges, type Was } from "./plan-changes.ts";
 import { planBeatsOf, reactionCardOf, type ReactionCard } from "./reactions.ts";
 import type { PointState } from "./production.ts";
-import { APPS_DIR, ROOT } from "./root.ts";
+import { APPS_DIR, ROOT, readJsonCached } from "./root.ts";
 import type { Production, Segment } from "./video-production.ts";
 
 export type StageState = "not reached" | "agent" | "you" | "clicked" | "sent back" | "blocked" | "stale" | "done" | "n/a";
@@ -309,10 +309,8 @@ export function timeline({ plan, source, production: p, final, locked = null }: 
   const assets = new Map<string, any>((plan?.assets ?? []).map((a: any) => [a.id, a]));
   const overlays: any[] = plan?.overlays ?? [];
   const screensFile = slug ? join(APPS_DIR, slug, "screens", "screens.json") : "";
-  let screens = new Map<string, any>();
-  try {
-    if (screensFile && existsSync(screensFile)) screens = new Map((JSON.parse(readFileSync(screensFile, "utf8")).screens ?? []).map((r: any) => [r.id, r]));
-  } catch { /* no library */ }
+  const screensJ = screensFile ? readJsonCached(screensFile) : null;
+  const screens = new Map<string, any>((Array.isArray(screensJ?.screens) ? screensJ.screens : []).map((r: any) => [r.id, r]));
   const music = plan?.publishing_note?.music_note && !/^<.*>$/.test(plan.publishing_note.music_note) ? String(plan.publishing_note.music_note) : null;
   const length = num(plan?.format?.length_s) ?? (beats.length ? Math.max(...beats.map((b) => num(b.end_s) ?? 0)) : 0);
   const segOf = (bid: string) => p?.segments.find((s) => s.beatIds.includes(bid)) ?? null;

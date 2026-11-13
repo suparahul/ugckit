@@ -29,7 +29,7 @@ import { declaredPlatforms } from "./accounts.ts";
 import { PLATFORMS, PLATFORM_NAME, linePlatform, platformOf, primaryOf, slideLimit, type Platform } from "./platform.ts";
 import { musicDirectNote } from "./video-post.ts";
 import { shownCards } from "./callout.ts";
-import { readVideo, timelinePlan, videoPlanPoint, type VideoState } from "./video.ts";
+import { readVideo, timelinePlan, videoBriefs, videoPlanPoint, type VideoBriefs, type VideoState } from "./video.ts";
 import { timeline, videoStages } from "./video-stages.ts";
 import { productionStep, readProduction } from "./video-production.ts";
 import type { Kind, VideoIdea } from "./video-row.ts";
@@ -211,8 +211,9 @@ export type Production = {
   notes: string[];
 };
 
-/* Cached on the file's mtime: a rebuild (npm run index) shows on the next request, no restart. */
-const cache = new Map<string, { at: number; data: Production }>();
+/* Cached on the file's mtime: a rebuild (npm run index) shows on the next request, no restart.
+   `decks` is each post key's deck, found once per load: a post looks its deck up, never scans every deck file. */
+const cache = new Map<string, { at: number; data: Production; decks: Map<string, { deckFile: DeckFile; deck: Deck }> }>();
 
 const EMPTY_PLAN: Production["plan"] = { title: null, range: null, app: null, slug: null, appStoreId: null, service: "postbridge", zones: { posting: null, home: null }, handles: {}, rules: [], tasks: {} };
 
@@ -233,9 +234,17 @@ export function getProduction(slug: string): Production {
   data.plan.service ??= "postbridge";
   data.plan.appStoreId ??= null;
   for (const r of data.rows) r.slug ??= slug;
-  cache.set(slug, { at, data });
+  const decks = new Map<string, { deckFile: DeckFile; deck: Deck }>();
+  for (const deckFile of data.decks) for (const deck of deckFile.posts) if (!decks.has(deck.key)) decks.set(deck.key, { deckFile, deck });
+  cache.set(slug, { at, data, decks });
   setZones(data.plan.zones.posting, data.plan.zones.home);
   return data;
+}
+
+/** The deck of a post key (the first deck file that holds it), or null. */
+export function deckOf(slug: string, key: string): { deckFile: DeckFile; deck: Deck } | null {
+  getProduction(slug);
+  return cache.get(slug)?.decks.get(key) ?? null;
 }
 
 /** Every app with a built plan: the slugs of data/production-*.json. */
@@ -376,6 +385,18 @@ export function readLog(slug: string): Event[] {
   return events;
 }
 
+/* The log by post key, grouped once per log read: a post takes its own lines, never filters the whole log. */
+const byPost = new WeakMap<Event[], Map<string, Event[]>>();
+export function eventsOf(all: Event[], key: string): Event[] {
+  let m = byPost.get(all);
+  if (!m) {
+    m = new Map();
+    for (const e of all) if (e.post) { const l = m.get(e.post); if (l) l.push(e); else m.set(e.post, [e]); }
+    byPost.set(all, m);
+  }
+  return m.get(key) ?? [];
+}
+
 export function appendEvent(slug: string, e: Omit<Event, "at">): Event {
   if (!validSlug(slug)) throw new Error(`"${slug}" is not an app`);
   mkdirSync(storeOf(slug), { recursive: true });
@@ -418,10 +439,19 @@ export function fileAbs(rel: string): string | null {
   return abs.startsWith(root + "/") ? abs : null;
 }
 
+/* A folder's listing, cached on the folder's mtime: adding, removing or renaming a file in it changes that
+   time, so one stat stands in for a read of the folder. Every slide of every post asks for its folder. */
+const listings = new Map<string, { at: number; files: string[] }>();
+
 export function uploadedFiles(slug: string, key: string, sub: string): string[] {
   const dir = join(filesRoot(slug), fileKey(key), sub);
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir).filter((f) => !f.startsWith(".")).sort().map((f) => `${slug}/${fileKey(key)}/${sub}/${f}`);
+  const st = statSync(dir, { throwIfNoEntry: false });
+  if (!st) return [];
+  const hit = listings.get(dir);
+  if (hit && hit.at === st.mtimeMs) return hit.files;
+  const files = readdirSync(dir).filter((f) => !f.startsWith(".")).sort().map((f) => `${slug}/${fileKey(key)}/${sub}/${f}`);
+  listings.set(dir, { at: st.mtimeMs, files });
+  return files;
 }
 
 /**
@@ -435,8 +465,9 @@ export function newestComposed(files: string[]): { file: string; mtime: number }
   for (const f of files) {
     if (!/^composed-[^/]*\.(png|jpe?g)$/i.test(f.split("/").pop() ?? "")) continue;
     const abs = fileAbs(f);
-    if (!abs || !existsSync(abs)) continue;
-    const mtime = statSync(abs).mtimeMs;
+    const st = abs ? statSync(abs, { throwIfNoEntry: false }) : undefined;
+    if (!st) continue;
+    const mtime = st.mtimeMs;
     if (!best || mtime > best.mtime) best = { file: f, mtime };
   }
   return best;
@@ -774,16 +805,21 @@ function deckChange(deck: Deck | null, log: Event[], plan: PointState, posted: b
   return { slides, unknown: slides.length === 0, since };
 }
 
-export function postState(row: PlanRow, all: Event[] = readLog(row.slug)): PostState {
+/** What every post of an app reads alike: read once by allStates, not once per post. */
+export type Shared = { declared: Map<string, Platform[]>; briefs: VideoBriefs };
+export const sharedOf = (slug: string): Shared => ({ declared: declaredPlatforms(slug), briefs: videoBriefs(slug) });
+
+export function postState(row: PlanRow, all: Event[] = readLog(row.slug), shared: Shared = sharedOf(row.slug)): PostState {
   const slug = row.slug;
   const prod = getProduction(slug);
-  const deckFile = prod.decks.find((d) => d.posts.some((p) => p.key === row.key)) ?? null;
-  const deck = deckFile ? deckFile.posts.find((p) => p.key === row.key) ?? null : null;
-  const log = all.filter((e) => e.post === row.key);
-  const platforms = platformsOf(row, prod.plan);
+  const found = deckOf(slug, row.key);
+  const deckFile = found?.deckFile ?? null;
+  const deck = found?.deck ?? null;
+  const log = eventsOf(all, row.key);
+  const platforms = platformsOf(row, prod.plan, shared.declared.get(row.handle.toLowerCase()) ?? null);
   const primary = primaryOf(platforms);
 
-  const video = isVideo(row) ? readVideo(row) : null;
+  const video = isVideo(row) ? readVideo(row, shared.briefs) : null;
   /* After the lock: the storyboard, the takes and the cut, each with the user's decision (lib/video-production.ts). */
   if (video?.lock && video.id) video.production = readProduction(video.id, log, video.lock.digest);
 
@@ -913,7 +949,8 @@ export function postState(row: PlanRow, all: Event[] = readLog(row.slug)): PostS
 
 export function allStates(slug: string): PostState[] {
   const log = readLog(slug);
-  return getProduction(slug).rows.map((r) => postState(r, log));
+  const shared = sharedOf(slug);
+  return getProduction(slug).rows.map((r) => postState(r, log, shared));
 }
 
 export function findRow(slug: string, date: string, short: string, n: string): PlanRow | null {

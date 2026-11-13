@@ -10,14 +10,13 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 
-import { getAccount, getBrands, commas, shortDate, views } from "@/lib/data";
+import { getAccount, commas, shortDate, views } from "@/lib/data";
 import { Cover, Pending, TikTokLink } from "@/components/Bits";
 import PostTable from "@/components/PostTable";
 import "./account.css";
 
-export function generateStaticParams() {
-  return getBrands().flatMap((b) => b.accounts.map((a) => ({ handle: a.handle })));
-}
+/* Rendered per request, as every page is: `ugckit atlas --index` may change the index while the server runs. */
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }): Promise<Metadata> {
   const { handle } = await params;

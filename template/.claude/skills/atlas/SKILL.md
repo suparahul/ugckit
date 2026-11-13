@@ -11,6 +11,7 @@ called `atlas/` and the command `ugckit atlas`.
 
     scripts/atlas.sh            # rebuilds the index, serves http://localhost:3210
     scripts/atlas.sh --index    # rebuild the index only
+    scripts/atlas.sh --dev      # the development server, only to change the Atlas code
 
 `install.sh` installs the Node dependencies. If they are missing (Node came after the
 install), the first run installs them and takes a minute or two; say so before you start it. It needs Node 22.18+; if `node` is missing, say how to install it and stop.
@@ -25,7 +26,9 @@ install), the first run installs them and takes a minute or two; say so before y
   the chat is not.
 
 Start it in the background and wait for the "serving" line. It keeps running; re-index
-with `--index` after any later scrape rather than restarting it.
+with `--index` after any later scrape rather than restarting it. It serves a production
+build: a change to the Atlas code (`atlas/app`, `components`, `lib`) shows only after a
+restart, which builds again (about 20 seconds). While you change that code, run `--dev`.
 
 ## How to show it
 

@@ -10,7 +10,13 @@ export const NY = "America/New_York";
 export const KOLKATA = "Asia/Kolkata";
 
 const machine = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } };
-const valid = (tz: string) => { try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch { return false; } };
+/* Asked once per zone: Intl builds a formatter to answer, and the plan's zones are set on every read of it. */
+const known = new Map<string, boolean>();
+const valid = (tz: string) => {
+  let ok = known.get(tz);
+  if (ok === undefined) { try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); ok = true; } catch { ok = false; } known.set(tz, ok); }
+  return ok;
+};
 
 export type Zones = { posting: string; home: string };
 let zones: Zones = { posting: machine(), home: machine() };
