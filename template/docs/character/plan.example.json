@@ -197,7 +197,7 @@
       "role": "hook | paragraph | step_label | comparison_label | day_counter | source_credit",
       "text": "<exact words>",
       "start_s": 0,
-      "end_s": "<at least words / 3 s, and 1 s>",
+      "end_s": "<at least words / 3 s, and 1 s; the hook of a reaction hook: at least 3 s and its reading time, and past the end of the first beat>",
       "placement": "top | middle | upper_left | upper_right | panel",
       "panel_id": null,
       "fact_refs": [],

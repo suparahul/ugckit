@@ -653,7 +653,10 @@ def text_on(video_file, work, n=6):
     got = ocr.read([fp for _, fp in frames])
     if got is None:
         return None
-    return {t: got[fp] for t, fp in frames if re.search(r"[A-Za-z0-9]{2,}", got.get(fp, ""))}
+    # One short token alone (a paw's pads read as "(bal)") is texture, not a caption or a handle.
+    noise = lambda s: len(s.split()) == 1 and len(re.sub(r"[^A-Za-z0-9]", "", s)) < 5
+    return {t: got[fp] for t, fp in frames
+            if re.search(r"[A-Za-z0-9]{2,}", got.get(fp, "")) and not noise(got[fp].strip())}
 
 
 def plan_of(video):

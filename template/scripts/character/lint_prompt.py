@@ -111,6 +111,19 @@ def lint_first_frame(video, seg, shot, plan, ref):
     cid = (plan.get("characters") or [""])[0].split("@")[0]
     cp = os.path.join(hdir, "characters", cid, "creator.json")
     lock = (json.load(open(cp)).get("identity_lock") or {}) if os.path.exists(cp) else {}
+    # An edit still (shots.edit_base) keeps the base picture and names only what it replaces:
+    # the face comes from the hero picture and the caption is removed, so neither the lock's
+    # words nor a band sentence belong in its short prompt.
+    import shots
+    if shots.edit_base(video, plan, shot):
+        check("an edit of the base picture: the prompt names what it replaces",
+              "edit the base picture" in low, "open with 'Edit the base picture.'")
+        fn = sorted({m.group(0) for m in re.finditer(FILE_NAME, kp)})
+        check("no file name", not fn, ", ".join(fn))
+        names = [str(ref.get(k)) for k in ("post_id", "handle") if ref.get(k)]
+        cpn = [n for n in names if n.lower() in low]
+        check("no name of the reference", not cpn, ", ".join(cpn))
+        return results
     miss = [k for k in ("face", "hair") if not lock.get(k) or norm(lock[k]).lower() not in low]
     check("the identity lock's face and hair, word for word", not miss,
           ("missing: " + ", ".join(miss)) if miss else "")

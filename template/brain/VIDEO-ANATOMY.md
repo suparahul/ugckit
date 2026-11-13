@@ -152,7 +152,7 @@ Phrasings that are not new jobs: "Everyone asks how I…" is `specific_promise` 
 
 ### Reaction hooks
 
-A reaction hook is never spoken. The first beat is a `silent_action` on the `face`: no line, no voice-over. The hook is a text overlay that starts in that beat and stays up for words ÷ 3 s.
+A reaction hook is never spoken. The first beat is a `silent_action` on the `face`: no line, no voice-over. The hook is a text overlay that starts in that beat and continues into the second beat. It stays up at least 3 s and never less than its reading time (words ÷ 3 s); a shorter hook overlay, or one that ends with the reaction, blocks the plan (2026-10-23). Real reaction posts keep the hook text up over the next shot, often 5 s or more, while library reactions run 1 to 4.5 s (median 2.25 s).
 
 When the second beat is a motion-designed demo, its default layout is a phone frame (`demo_layout: "phone_frame"`): the demo sits inside a drawn phone in the lower part of the frame, and the hook text stays in the free space above it (placement `top`). `demo_layout: "full_screen"` lets the demo fill the frame instead.
 
@@ -238,7 +238,7 @@ Per beat: origin `generated`, `supplied`, `mixed`; layout `sequence`, `split_scr
 | Slot | Values | Rule |
 |---|---|---|
 | Performance per beat | `on_camera`, `voiceover`, `silent_action` | speech ceiling 15 words per 4 s (guidance: over it is a note, 2026-10-21); each spoken line belongs to one beat |
-| Overlay role | `hook`, `paragraph`, `step_label`, `comparison_label`, `day_counter`, `source_credit` | exact text, start and end; on screen for at least words ÷ 3 s (guidance: shorter is a note); never the lower caption band; never the app's real words or a clinical result |
+| Overlay role | `hook`, `paragraph`, `step_label`, `comparison_label`, `day_counter`, `source_credit` | exact text, start and end; on screen for at least words ÷ 3 s (guidance: shorter is a note; the hook of a reaction hook: at least 3 s and its reading time, into the second beat, a block); never the lower caption band; never the app's real words or a clinical result |
 | Music | a publishing note only | the production file has no music |
 
 ---

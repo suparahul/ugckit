@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "ugckit/docs/character/plan.schema.json",
   "title": "The locked plan of a character video, v2",
-  "description": "pipeline/character/<video>/plan.json. A plan without schema_version is a legacy (v1) plan and is not described here: it keeps the fields of the v1 example and runs as before. This schema is the shape; scripts/character/bridge.py checks the shape and the rules a schema cannot say: beats in order with no gap that cover format.length_s, at most 15 words per 4 s, each line in one beat, voiceover beats bound to a narrator, an original synthetic narrator never over a human face, a real subject never generated, panel ranges inside the approved asset range, split-screen panels that do not overlap, overlays long enough to read (words / 3 s, 1 s at least) that are never a hero string, a source credit while a licensed or permitted clip is on screen, a day counter that is the series day, the live pairing of an input clip and its app recording, and planning-approval.json matching the digest of this exact content.",
+  "description": "pipeline/character/<video>/plan.json. A plan without schema_version is a legacy (v1) plan and is not described here: it keeps the fields of the v1 example and runs as before. This schema is the shape; scripts/character/bridge.py checks the shape and the rules a schema cannot say: beats in order with no gap that cover format.length_s, at most 15 words per 4 s, each line in one beat, voiceover beats bound to a narrator, an original synthetic narrator never over a human face, a real subject never generated, panel ranges inside the approved asset range, split-screen panels that do not overlap, overlays long enough to read (words / 3 s, 1 s at least) that are never a hero string, the hook overlay of a reaction hook up at least 3 s and its reading time and into the second beat (a refusal), a source credit while a licensed or permitted clip is on screen, a day counter that is the series day, the live pairing of an input clip and its app recording, and planning-approval.json matching the digest of this exact content.",
   "type": "object",
   "required": [
     "schema_version",
@@ -851,6 +851,7 @@
       }
     },
     "overlays": {
+      "description": "Timed text on screen. The hook overlay of a reaction hook (role hook, starting in the first beat; 2026-10-23) stays up over the reaction and continues into the second beat, for at least 3 s and never less than its reading time (words / 3 s): a refusal, not a note. Over a demo in a phone frame (demo_layout phone_frame) it sits in the free space above the phone: placement top.",
       "type": "array",
       "items": {
         "type": "object",

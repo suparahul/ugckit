@@ -260,9 +260,18 @@ def cmd_check(video):
     subjects = {s.get("id"): s for s in world.get("fixed_subjects") or []}
     beat_sets = {b.get("set_id") for b in plan["beats"] if not placeholder(b.get("set_id"))}
     # Motion copy makes its first frame from the reference clip's, room and clothes: a plan
-    # whose generated beats are all motion-copy reactions names no set and no outfit.
-    gen_beats = [b for b in plan["beats"] if b.get("media_origin", "generated") == "generated"]
-    fr_only = v2 and bool(gen_beats) and all(bridge.motion_copy_ref(plan, b) for b in gen_beats)
+    # whose generated beats are all motion-copy reactions names no set and no outfit. A
+    # full-screen app beat (R or P) is never a video model's, so it does not count.
+    gen_beats = [b for b in plan["beats"] if b.get("media_origin", "generated") == "generated"
+                 and b.get("framing") != "app_screen"]
+    # A written-route beat with a reference clip and no set_id also takes its first frame (room
+    # and clothes) from the clip's own first frame, edited (the shot's keyframe_base).
+    def clip_frame_beat(b):
+        if bridge.motion_copy_ref(plan, b):
+            return True
+        rx = b.get("reaction") if isinstance(b.get("reaction"), dict) else {}
+        return bool(bridge.reaction_refs(plan).get(rx.get("ref_id"))) and placeholder(b.get("set_id"))
+    fr_only = v2 and bool(gen_beats) and all(clip_frame_beat(b) for b in gen_beats)
     for raw, cid, ver in pins(plan):
         if not cid:
             bad(f"character pin {raw!r} is not <character>@v<n>")
@@ -390,6 +399,24 @@ def gen_refs(shot):
 
 def kf_refs(shot):
     return kinded(shot.get("keyframe_references"))
+
+
+def edit_base(video, plan, shot):
+    """The picture an edit still starts from, absolute, else None. The shot's keyframe_base;
+    by default (2026-10-30) the pose picture of an X shot on the motion or animate
+    route, so the first frame keeps the clip's head turn, gaze, hands, crop and camera.
+    keyframe_base false makes a new picture from the references instead."""
+    b = shot.get("keyframe_base")
+    if b is False:
+        return None
+    if isinstance(b, str) and b:
+        return resolve(video, plan, b)
+    fx = shot.get("motion_copy", shot.get("face_replace"))
+    if str(shot.get("segment_type", "")).upper() != "X" or not isinstance(fx, dict) \
+            or fx.get("route", "motion") not in ("motion", "animate"):
+        return None
+    pose = [r["file"] for r in kf_refs(shot) if r.get("kind") == "pose_frame"]
+    return resolve(video, plan, pose[0]) if pose else None
 
 
 def supplied_paths(plan):
@@ -786,13 +813,27 @@ def cmd_job(video, only):
             refs.append({"kind": r.get("kind"), "file": p})
             if p not in attach:
                 attach.append(p)
+        # An edit still (2026-10-30): the reaction's first frame is the clip's own first
+        # frame, edited. The tool replaces the person, the room and the caption and keeps the
+        # head turn, the gaze, the hands, the crop, the camera and the light as they are.
+        base = edit_base(video, plan, shot)
+        if base and not os.path.exists(base):
+            bad(f"{name}: keyframe_base missing: {shot.get('keyframe_base')}")
+            continue
         for key, prompt, rel in kf_targets(shot, name):
             if placeholder(prompt):
                 bad(f"{key}: no prompt")
                 continue
-            stills.append({"name": key, "prompt": prompt, "references": refs,
-                           "people": PEOPLE.get(shot.get("framing_kind") or "face", PEOPLE["face"]),
-                           "out": resolve(video, plan, rel)})
+            still = {"name": key, "prompt": prompt, "references": refs,
+                     "people": PEOPLE.get(shot.get("framing_kind") or "face", PEOPLE["face"]),
+                     "out": resolve(video, plan, rel)}
+            if base and key == name:
+                still["base"] = base
+                still["references"] = [r for r in refs if r["file"] != base]
+                if base in attach:
+                    attach.remove(base)
+                attach.insert(0, base)
+            stills.append(still)
     if PROBLEMS:
         finish()
     job = {"video": video, "size": list(KEYFRAME_SIZE), "stills": stills, "attach": attach}
@@ -813,6 +854,10 @@ For each still in the job's "stills":
      it, never its person's face, hair or identity, and never a band, a blur or text. Who is in the picture is the still's
      "people" rule, as written. No text, no captions, no logo in the picture. A phone
      screen, when there is one, is flat solid green (RGB 0 177 64).
+     A still with a "base" is an edit, not a new picture: give the tool the "base" file as
+     the picture to edit, with the other references beside it, and change only what the
+     prompt names. Everything else stays exactly as in the base: the head turn, where the
+     eyes look, the expression, the hands, the crop, the camera angle and the light.
   2. Ask the tool for a portrait picture (1024x1536).
   3. Save the generated file next to the still's "out" path as <out without .png>-raw.png,
      then make "out" at exactly {w}x{h} with ffmpeg:

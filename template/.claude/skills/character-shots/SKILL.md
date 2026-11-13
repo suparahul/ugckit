@@ -96,18 +96,28 @@ Mark the cut points on the frozen script first, then give each segment its lines
   **The route is `motion`** (`models.json` `motion_copy.default_route`, the founder's
   final decision after the paid tests): Kling 3.0 Pro Motion Control on Supagen. Write
   `"route": "motion"` (a shot that names no route takes it). Two steps:
-  1. **The character's first frame** is the shot's keyframe (`keyframes/<nn>-x.png`),
-     made by Codex like any keyframe, from the hero (kind `hero`) and the pose picture
-     `segments/<nn>-x/source/first-frame.png` (kind `pose_frame`). Kling takes
-     the room, the light and the camera of this picture, so copy the clip's first frame:
-     its room and light, the camera height and angle, the clothes, the pose mid-motion and
-     the mouth as it starts. A cropped portrait (a front anchor as it is) gave a still
-     camera in a bright room and a reaction that read as a yawn. The `keyframe_prompt`
-     pastes the identity lock's face and hair word for word, says "Exactly one person",
-     calls the pictures "the first reference picture" and "the pose picture" (never a file
-     name), and pastes, word for word, the band sentence of every `blur` or `box` mask
-     (`bridge.band_sentence(masks, "picture")`): no band in the still. The user approves
-     this still at gate A, and its checksum goes into `approval.json` (step 6).
+  1. **The character's first frame** is the shot's keyframe (`keyframes/<nn>-x.png`):
+     **an edit of the clip's own first frame** (2026-10-30), never a new picture
+     described in words. `shots.py job` gives Codex the pose picture
+     `segments/<nn>-x/source/first-frame.png` (kind `pose_frame`) as the base picture to
+     edit (the still's `base`; `keyframe_base` in the shot names another file, `false`
+     turns it off), with the other references beside it. Kling takes the room, the light
+     and the camera of this picture, and the edit keeps the clip's head turn, gaze,
+     expression, hands, crop, camera angle and light exactly. Text that described the pose
+     ("eyes on the camera", "chest-up", "the other arm reaches out of frame") overrode the
+     pose picture, and the frontal hero pulled a turned head front-on. The
+     `keyframe_prompt` is short and names only what to replace, numbered: (1) the person:
+     the persona of the first reference picture, her face and hair exactly, her signature
+     details, her outfit; (2) the room: her set, "in the same light"; (3) the fixed subject
+     where the plan puts it, with its true size and what it does; (4) "Remove the caption
+     and all its text". It opens with "Edit the base picture. Keep everything in it exactly
+     as it is:" and names the head turn, the gaze, the expression, the hands, the crop, the
+     camera and the light. It never describes the pose, the framing or the camera itself.
+     References are numbered without the base (the hero first). Look at the result against
+     the clip's first frame (head turn, gaze, hands, crop, camera, no phone arm the clip
+     does not show) and against the hero (her face, not the clip's person); show the user
+     both side by side. The user approves this still at gate A, and its checksum goes into
+     `approval.json` (step 6).
   2. **The motion**: the generation references are the clip (kind `motion_clip`)
      and the keyframe (kind `keyframe`), in that order, nothing else. `shots.py reference`
      writes the ORIGINAL clip (no mask; Kling removes the text), held on its last frame to
@@ -261,6 +271,10 @@ not compute that cost."**
   scripts/character/shots.py storyboard <video>`.
 
 Every still is 1080x1920 at `keyframes/<nn>-<type>.png` (and `<nn>-h-end.png` for H).
+The first frame of a face-replace reaction is also checked against the pose picture: the
+pose, the hand and the framing match it, the face and hair are hers, and no band, blur or
+text is left. Check the still against the hero by eye; `identity.py` measures the face
+later, on the generated video.
 **Look at each one before the user does**, against the anchors: is it her (face, hair,
 signature details); who is in the picture, by the shot's `framing_kind` (face: exactly
 one person; hands only: one person's hands and forearms, no face; subject only: no

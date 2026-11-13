@@ -62,6 +62,9 @@ MIN_OVERLAY_S = 1.0
 # The reason pin stores for a written reaction chosen with none (2026-10-21: the user's choice up front).
 WRITTEN_DEFAULT = "the user chose the written route"
 TOL = 0.05
+# The hook text of a reaction hook (2026-10-23): up over the reaction and into the next beat,
+# at least this long and never less than its reading time. A refusal, not a note.
+HOOK_HOLD_S = 3.0
 EDITORIAL_KEYS = ["objective", "distribution", "lane", "filming_format", "hook", "recipe_id",
                   "product", "app_presence", "proof", "close", "cast_kind", "narrator_ref",
                   "series", "comparison_mode", "experiment", "strategy_ref", "evidence_ids",
@@ -647,6 +650,8 @@ def check_contract(plan, out, brief=None):
     seen = set()
     series = ed.get("series") if isinstance(ed.get("series"), dict) else None
     hero_norm = {norm(v) for v in heroes.values() if v}
+    first_end = (beats[0].get("end_s") or 0) if beats else 0
+    reaction_hook = ((ed.get("hook") or {}).get("channel")) == "reaction"
     for o in ovs:
         oid = o.get("id")
         if not oid or oid in seen:
@@ -661,7 +666,19 @@ def check_contract(plan, out, brief=None):
             out.no(f"overlay {oid}: start_s and end_s inside the video")
             continue
         need = max(MIN_OVERLAY_S, words(o.get("text")) / READ_WORDS_PER_S)
-        if e - s < need - 1e-6:
+        # A segment's overlay that runs to its end continues in the parent video, checked there.
+        runs_on = plan.get("segment_of") is not None and length and abs(e - length) <= TOL
+        if reaction_hook and o.get("role") == "hook" and s < first_end:
+            # The hook text of a reaction hook: read while the reaction plays and after it (2026-10-23).
+            need = max(HOOK_HOLD_S, need)
+            if e - s < need - 1e-6 and not runs_on:
+                out.no(f"overlay {oid}: {words(o.get('text'))} words for {e - s:g} s; the hook of a reaction hook "
+                       f"stays up {need:.1f} s (at least {HOOK_HOLD_S:g} s, and its reading time at "
+                       f"{READ_WORDS_PER_S:g} words a second)")
+            if len(beats) > 1 and e <= first_end + TOL and not runs_on:
+                out.no(f"overlay {oid}: ends at {e:g} s with the reaction; the hook text continues into the second "
+                       f"beat ({beats[1].get('id')}, from {beats[1].get('start_s')} s)")
+        elif e - s < need - 1e-6:
             out.note(f"overlay {oid}: {words(o.get('text'))} words for {e - s:g} s; reading it takes {need:.1f} s "
                      "(the user's choice: some viewers will not finish it)")
         if norm(o.get("text")) in hero_norm:

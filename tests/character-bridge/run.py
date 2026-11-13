@@ -545,6 +545,12 @@ FR_KEYFRAME = (
     "The pose, as in the pose picture: her face fills the upper half of the frame, her eyes on the lens.\n\n"
     "{band}\n\nNo text, no captions, no watermark, no logo.")
 
+# The keyframe prompt of an edit still: it names only what it replaces, never a file or the reference.
+FR_EDIT = ("Edit the base picture. Keep everything in it exactly as it is: the head turn, the gaze, the "
+           "expression, the hands, the crop, the camera and the light. Replace only: (1) the person: the "
+           "woman of the first reference picture, her face and hair exactly, her outfit; (2) the room: her "
+           "set, in the same light; (3) remove the caption and all its text. Exactly one person.")
+
 FR_MOTION = ("The woman in the reference image reacts to the camera exactly as the person in the reference video "
              "does, at the same moments: her brows go up, then she smiles at the lens. Keep her face, hair, clothes "
              "and the room as in the reference image. No captions and no on-screen text.")
@@ -595,6 +601,9 @@ def motion_copy(assemble_on):
                                    {"file": "keyframes/01-x.png", "kind": "keyframe",
                                     "role": "the subject and the room"}])
     sh["keyframe_prompt"] = FR_KEYFRAME.replace("{band}", band)
+    # A new picture from the references (keyframe_base false): the default, an edit of the clip's
+    # first frame, is checked on its own below.
+    sh["keyframe_base"] = False
     sh["keyframe_references"] = [{"file": "references/face.png", "kind": "hero", "role": "her face"},
                                  {"file": frame_rel, "kind": "pose_frame", "role": "the pose and the room"}]
     sh["reaction"] = copy.deepcopy(pl["beats"][0]["reaction"])
@@ -634,6 +643,14 @@ def motion_copy(assemble_on):
         wj(shp, {**sh, "keyframe_prompt": kp or sh["keyframe_prompt"]})
         open(pp, "w").write(vp)
         expect(f"{v_}: lint refuses {label}", [PY, f"{SC}/lint_prompt.py", v_, "01-x"], ok=False, contains=why)
+    # The default first frame (2026-10-30): an edit of the clip's first frame, the pose picture.
+    edit = {k: v for k, v in sh.items() if k != "keyframe_base"}
+    open(pp, "w").write(FR_MOTION)
+    wj(shp, {**edit, "keyframe_prompt": FR_EDIT})
+    expect(f"{v_}: lint of an edit of the clip's first frame (the default)", [PY, f"{SC}/lint_prompt.py", v_, "01-x"])
+    wj(shp, {**edit, "keyframe_prompt": FR_EDIT.replace("Edit the base picture. ", "")})
+    expect(f"{v_}: lint refuses an edit still that does not say it edits the base picture",
+           [PY, f"{SC}/lint_prompt.py", v_, "01-x"], ok=False, contains="an edit of the base picture")
     wj(shp, sh)
     open(pp, "w").write(FR_MOTION)
     ap = os.path.join(vd, "approval.json")

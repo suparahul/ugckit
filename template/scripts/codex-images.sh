@@ -63,7 +63,7 @@ CODEX_MODEL="${CODEX_MODEL:-gpt-6-luna}"; CODEX_EFFORT="${CODEX_EFFORT:-medium}"
 echo "model: $CODEX_MODEL; reasoning effort: $CODEX_EFFORT"
 START=$(date +%s)
 codex exec -C "$ROOT" -s workspace-write --skip-git-repo-check --ephemeral --json -m "$CODEX_MODEL" -c "model_reasoning_effort=\"$CODEX_EFFORT\"" \
-  -o "$POSTDIR/images-result.md" "${IARGS[@]}" - \
+  -o "$POSTDIR/images-result.md" ${IARGS[@]+"${IARGS[@]}"} - \
   < "$POSTDIR/images-instruction.txt" > "$POSTDIR/images-events.jsonl" 2> "$POSTDIR/images-stderr.txt"
 RC=$?
 echo "codex exec exited $RC after $(( $(date +%s) - START )) s"

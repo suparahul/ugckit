@@ -89,6 +89,9 @@ NARRATOR_KINDS = {"character", "supplied_speaker", "original_synthetic"}
 
 MAX_WORDS_PER_S = 3.75          # 15 words per 4 s: the speech ceiling of the plan
 READ_WORDS_PER_S = 3.0          # an overlay stays up at least words / 3 s
+# The hook text of a reaction hook (2026-10-23): it stays up over the reaction and into the
+# next beat, at least this long and never less than its reading time.
+HOOK_HOLD_S = 3.0
 MIN_OVERLAY_S = 1.0
 BEAT_TOL_S = 0.05               # beats meet end to start
 SYNC_TOL_S = 0.25               # live pairing: measured offset against the panel offsets
@@ -607,7 +610,10 @@ def check_beats(plan, beats, lines, length, pins, subjects, sets, assets, narrat
             if src and not from_assets and all((assets.get(a) or {}).get("kind") in ("clip", "still") for a in src):
                 out.bad(f"{tag}: subject {sid} is in no source asset of this beat (subject_ids of the asset)")
         sid_ = b.get("set_id")
-        if action_only and framing != "face" and placeholder(sid_):
+        # A motion-copy beat takes its room from the clip's first frame, so it has no set_id.
+        rr = reaction_refs(plan).get((b.get("reaction") or {}).get("ref_id"))
+        mc = bool(rr) and ref_mode(rr) == MOTION_COPY
+        if action_only and framing != "face" and placeholder(sid_) and not mc:
             out.bad(f"{tag}: a generated action names its set (set_id)")
         if not placeholder(sid_) and action_only and sid_ not in sets:
             out.bad(f"{tag}: set {sid_!r} is not in world.json")
@@ -893,12 +899,44 @@ def check_panels(tag, layout, panels, src, assets, out):
                     out.bad(f"{tag}: split_screen panels overlap; picture_in_picture is the layout for an inset")
 
 
+def hook_hold(plan, beats, ovs, ed, tol):
+    """The hook text of a reaction hook (2026-10-23): [(overlay id, problem)] for each hook overlay
+    that starts in the first beat and ends with it, or is up less than HOOK_HOLD_S or its reading
+    time. A segment's overlay that runs to the segment's end continues in the parent video."""
+    if ((ed or {}).get("hook") or {}).get("channel") != "reaction" or not beats:
+        return []
+    bb = sorted(beats, key=lambda b: b.get("start_s") or 0)
+    first_end = bb[0].get("end_s") or 0
+    length = (plan.get("format") or {}).get("length_s")
+    out = []
+    for o in ovs:
+        s, e = o.get("start_s"), o.get("end_s")
+        if o.get("role") != "hook" or not (num(s) and num(e) and s < first_end):
+            continue
+        if plan.get("segment_of") is not None and num(length) and abs(e - length) <= tol:
+            continue
+        n = words(o.get("text"))
+        need = max(HOOK_HOLD_S, n / READ_WORDS_PER_S)
+        if e - s < need - 1e-6:
+            out.append((o.get("id"), f"{n} words for {e - s:g} s; the hook of a reaction hook stays up "
+                                     f"{need:.1f} s (at least {HOOK_HOLD_S:g} s, and its reading time at "
+                                     f"{READ_WORDS_PER_S:g} words a second)"))
+        if len(bb) > 1 and e <= first_end + tol:
+            out.append((o.get("id"), f"ends at {e:g} s with the reaction; the hook text continues into the "
+                                     f"second beat ({bb[1].get('id')}, from {bb[1].get('start_s')} s)"))
+    return out
+
+
 def check_overlays(plan, beats, length, assets, ed, out):
     ovs = plan.get("overlays") or []
     seen = set()
     panels = {p.get("id") for b in beats for p in b.get("panels") or []}
     heroes = {norm(v) for v in (plan.get("hero_strings") or {}).values() if not placeholder(v)}
     series = ed.get("series") if isinstance(ed.get("series"), dict) else None
+    held = hook_hold(plan, beats, ovs, ed, BEAT_TOL_S)
+    hooked = {i for i, _ in held}
+    for oid, why in held:
+        out.bad(f"overlay {oid}: {why}")
     for o in ovs:
         oid = o.get("id")
         tag = f"overlay {oid}"
@@ -920,8 +958,9 @@ def check_overlays(plan, beats, length, assets, ed, out):
             out.bad(f"{tag}: panel_id {o.get('panel_id')!r} is not a panel of any beat")
         need = max(MIN_OVERLAY_S, words(o.get("text")) / READ_WORDS_PER_S)
         # A segment's overlay that runs to its end continues in the parent video, checked there.
-        if e - s < need - 1e-6 and not (plan.get("segment_of") is not None and length
-                                        and abs(e - length) <= BEAT_TOL_S):
+        # The hook of a reaction hook is checked above, as a refusal.
+        if e - s < need - 1e-6 and oid not in hooked and not (plan.get("segment_of") is not None and length
+                                                               and abs(e - length) <= BEAT_TOL_S):
             out.note(f"{tag}: {words(o.get('text'))} words for {e - s:g} s; reading it takes {need:.1f} s (the user's "
                      "choice: some viewers will not finish it)")
         if norm(o.get("text")) in heroes:
