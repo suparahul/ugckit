@@ -9,6 +9,7 @@ data/niche-*.json
 data/production-*.json
 data/handles-*.json
 public/search.json
+data/live-open.json
 # Secrets
 .env
 .env.local

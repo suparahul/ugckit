@@ -10,6 +10,10 @@ one per app in the ledger, from what R1–R4 collected for that app. There is a 
 the handoff at the end. The cross-app learnings are a later stage, not this one — this
 stage describes one app at a time, so that two teardowns can be read against each other.
 
+When you start an app's teardown, send the open Atlas to the app's page:
+`scripts/atlas.sh --open "/brand/<app>"`. Its thirteen headings fill as you write
+`TEARDOWN.md`.
+
 ## The thirteen headings
 
 Fixed, in this order, every time. They are fixed so that two teardowns can be read

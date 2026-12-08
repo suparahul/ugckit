@@ -10,6 +10,9 @@ description: Phase 4, the fetch — everything the user brought in one batch, pu
 
 `<date>` is the batch folder `niche-hunt` wrote, `apps/<slug>/niche/batches/<date>/`.
 
+When the fetch starts, send the open Atlas to the niche page:
+`scripts/atlas.sh --open "/app/<slug>/niche"`. The batch's posts fill in as they land.
+
 ## Screenshots first
 
 The script cannot read a picture; you can. Before the plan, open every screenshot the

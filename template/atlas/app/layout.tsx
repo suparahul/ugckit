@@ -12,6 +12,7 @@ import "./niche.css";
 import "./factory.css";
 import "./platform.css";
 import CommandBar from "@/components/CommandBar";
+import Live from "@/components/Live";
 import { Breadcrumb, RouteFlag, Ticker } from "@/components/Chrome";
 import { Pbar, ResearchRow } from "@/components/Shell";
 import { listApps } from "@/lib/apps";
@@ -71,6 +72,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main id="main" className="above">
           {children}
         </main>
+
+        {/* The live Atlas: new data and the agent's "open this page" reach the open page. */}
+        <Live />
       </body>
     </html>
   );

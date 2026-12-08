@@ -105,6 +105,14 @@ When the user says yes and the check is green, record the cap:
 
     scripts/state.py cap <project> r1 <usd>
 
+**Open the Atlas on All Posts, right before round 1 starts:**
+
+    scripts/atlas.sh --open "/posts?app=<project>&tab=unheld"
+
+The Atlas is live: each keyword's posts appear on that page as its search file lands,
+in the "not held" tab (nothing is downloaded at R1). Say so in one line. Do it once, not
+per round.
+
 Then the rounds run without a yes each. `apps.sh` prints the R1 spend against the cap
 before each round, and refuses a round that would go over it, before any call. Then
 drop keywords, or ask the user for a new cap; never raise it yourself. Report each round

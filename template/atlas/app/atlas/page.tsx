@@ -4,7 +4,10 @@
  * app. The flat view: one card per torn-down app with its store facts and its
  * network in numbers, then an explorer of every handle the research holds,
  * filterable and sortable; every pick is a URL. Every number is from
- * data/index.json. Before the phase starts, the state band and the rooms.
+ * data/index.json, except the creators the user confirmed in the promoter step
+ * (R2) that no harvest holds yet: those come from the ledger, read live, and
+ * sit in the handles list with no figures until their posts land. Before the
+ * phase starts, the state band and the rooms.
  */
 
 import type { Metadata } from "next";
@@ -13,6 +16,7 @@ import Link from "next/link";
 import { defaultApp, getApp } from "@/lib/apps";
 import { canvasOf } from "@/lib/canvas";
 import { brandsOf, commas, views, type Account, type Brand } from "@/lib/data";
+import { ledgerApps } from "@/lib/ledger";
 import { Face, Room, Section } from "@/components/factory/Bits";
 import { NicheFilters, type Pick } from "@/components/factory/NicheFilters";
 import { StateBand } from "@/components/factory/StateBand";
@@ -81,7 +85,12 @@ export default async function AtlasPage({ searchParams }: { searchParams: Promis
     return `/atlas?${u.toString()}`;
   };
 
-  if (!brands.length) {
+  /* The creators the user confirmed (state.py checked; a harvested one was confirmed before), by ledger app. */
+  const confirmed = slug ? ledgerApps(slug).flatMap((a) => Object.entries(a.row.handles ?? {}).filter(([, h]) => h.checked === "yes" || h.harvested === "yes").map(([handle]) => ({ handle, app: brands.find((b) => b.app === a.name)?.id ?? a.name }))) : [];
+  const scraped = new Set(brands.flatMap((b) => b.accounts.map((a) => a.handle)));
+  const waiting = confirmed.filter((c) => !scraped.has(c.handle));
+
+  if (!brands.length && !waiting.length) {
     return (
       <div className="page stack">
         <header className="prod__head"><div><h1 className="prod__title">Atlas</h1><p className="prod__counts">{app ? "No app torn down yet" : "No app yet"}</p></div></header>
@@ -110,8 +119,12 @@ export default async function AtlasPage({ searchParams }: { searchParams: Promis
   rows.sort((a, b) => kf(b) - kf(a));
   const torn = brands.filter((b) => b.hasTeardown).length;
   const brandName = (id: string) => brands.find((b) => b.id === id)?.fullName || brands.find((b) => b.id === id)?.name || id;
+  /* Confirmed, not harvested yet: no figures, so a convention or "active only" pick leaves them out. */
+  const waitRows = waiting.filter((c) => (!q.brand || c.app === q.brand) && !q.convention && q.active !== "1");
+  const appIds = [...new Set([...brands.map((b) => b.id), ...waiting.map((c) => c.app)])];
+  const perApp = (id: string) => accounts.filter((a) => a.brand === id).length + waiting.filter((c) => c.app === id).length;
   const picks: Pick[] = [
-    { key: "brand", label: "app", def: "", opts: [{ v: "", label: `all ${wordN(brands.length)} apps`, n: accounts.length }, ...brands.map((b) => ({ v: b.id, label: b.fullName || b.name, n: b.accounts.length }))] },
+    { key: "brand", label: "app", def: "", opts: [{ v: "", label: `all ${wordN(appIds.length)} apps`, n: accounts.length + waiting.length }, ...appIds.map((id) => ({ v: id, label: brandName(id), n: perApp(id) }))] },
     { key: "convention", label: "convention", def: "", opts: [{ v: "", label: "any convention" }, ...conventions.map((c) => ({ v: c, label: c, n: accounts.filter((a) => a.handleConvention.label === c).length }))] },
   ];
   const sorts: [string, string][] = [["max", "top post"], ["median", "median"], ["x", "×median"], ["followers", "followers"], ["week", "posts / week"]];
@@ -122,7 +135,7 @@ export default async function AtlasPage({ searchParams }: { searchParams: Promis
       <header className="prod__head">
         <div>
           <h1 className="prod__title">Atlas</h1>
-          <p className="prod__counts">{torn === brands.length ? <><b>{brands.length}</b> {brands.length === 1 ? "app" : "apps"} torn down</> : <><b>{torn} of {brands.length}</b> apps torn down</>} · <b>{accounts.length}</b> handles scraped of <b>{known}</b> known · <b>{commas(posts)}</b> posts · <b>{views(tv)}</b> views{first ? <> · {ym(first)} → {ym(last)}</> : null}</p>
+          <p className="prod__counts">{!brands.length ? <>No app harvested yet · <b>{waiting.length}</b> {waiting.length === 1 ? "creator" : "creators"} confirmed</> : <>{torn === brands.length ? <><b>{brands.length}</b> {brands.length === 1 ? "app" : "apps"} torn down</> : <><b>{torn} of {brands.length}</b> apps torn down</>} · <b>{accounts.length}</b> handles scraped of <b>{known}</b> known · <b>{commas(posts)}</b> posts · <b>{views(tv)}</b> views{first ? <> · {ym(first)} → {ym(last)}</> : null}</>}</p>
         </div>
         <div className="settoggle" aria-label="View">
           <Link className={`settoggle__opt${view === "orb" ? " is-on" : ""}`} href={base({ view: "orb" })} aria-current={view === "orb" ? "true" : undefined}>orb</Link>
@@ -139,7 +152,7 @@ export default async function AtlasPage({ searchParams }: { searchParams: Promis
       ) : (
         <section className="rview" aria-label="The flat view">
           <Section title="The apps" small="a card opens the app’s home" link={{ href: `/app/${s}/canvas#phase-3`, label: "Phase 3 on the canvas" }}>
-            <ul className="strip strip--apps">{brands.map((b) => <AppCard key={b.id} b={b} />)}</ul>
+            {brands.length ? <ul className="strip strip--apps">{brands.map((b) => <AppCard key={b.id} b={b} />)}</ul> : <Room text="One card per app torn down: the store facts, the network in numbers, the top posts." small="fills at the harvest" />}
           </Section>
           <Section id="handles" title="The handles" small="every account the Atlas holds · a row opens the account" link={{ href: `/posts?app=${s}`, label: "All posts" }}>
             <NicheFilters picks={picks} checks={[{ key: "active", label: "active only" }]} values={{ ...q, app: slug ?? "" }} keep={["app"]} anchor="handles" />
@@ -149,7 +162,7 @@ export default async function AtlasPage({ searchParams }: { searchParams: Promis
                 {sorts.map(([k, label]) => <Link key={k} className={`settoggle__opt${q.sort === k ? " is-on" : ""}`} href={`${base({ sort: k === "max" ? null : k })}#handles`} aria-current={q.sort === k ? "true" : undefined}>{label}</Link>)}
               </div>
             </div>
-            <p className="state hx__count" aria-live="polite"><b>{rows.length}</b> handles · the brand’s own handles sit in the list unmarked</p>
+            <p className="state hx__count" aria-live="polite"><b>{rows.length + waitRows.length}</b> handles · the brand’s own handles sit in the list unmarked</p>
             <div className="plist__wrap" style={{ marginTop: 8 }}>
               <table className="plist plist--wide hx">
                 <thead><tr><th>Handle</th><th style={{ textAlign: "right" }}>Followers</th><th style={{ textAlign: "right" }}>Posts</th><th style={{ textAlign: "right" }}>Median</th><th style={{ textAlign: "right" }}>Top post</th><th style={{ textAlign: "right" }}>×median</th><th style={{ textAlign: "right" }}>/ week</th><th style={{ textAlign: "right" }}>Engage.</th><th>State</th><th>Convention · disclosure</th></tr></thead>
@@ -171,6 +184,14 @@ export default async function AtlasPage({ searchParams }: { searchParams: Promis
                       </tr>
                     );
                   })}
+                  {waitRows.map((c) => (
+                    <tr key={`wait-${c.handle}`}>
+                      <td className="hx__who"><span className="hx__thumb" /><a href={`https://www.tiktok.com/@${encodeURIComponent(c.handle)}`} target="_blank" rel="noreferrer"><b>@{c.handle}</b><small>{brandName(c.app)} · confirmed by you</small></a></td>
+                      <td className="plist__num">—</td><td className="plist__num">—</td><td className="plist__num">—</td><td className="plist__num">—</td><td className="plist__num">—</td><td className="plist__num">—</td><td className="plist__num">—</td>
+                      <td className="plist__muted"><span className="state">to harvest</span></td>
+                      <td className="plist__muted">—</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

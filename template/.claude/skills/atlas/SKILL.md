@@ -12,6 +12,7 @@ called `atlas/` and the command `ugckit atlas`.
     scripts/atlas.sh            # rebuilds the index, serves http://localhost:3210
     scripts/atlas.sh --index    # rebuild the index only
     scripts/atlas.sh --dev      # the development server, only to change the Atlas code
+    scripts/atlas.sh --open "<path>"   # send the open Atlas to a page (§ The live Atlas)
 
 `install.sh` installs the Node dependencies. If they are missing (Node came after the
 install), the first run installs them and takes a minute or two; say so before you start it. It needs Node 22.18+; if `node` is missing, say how to install it and stop.
@@ -28,10 +29,41 @@ install), the first run installs them and takes a minute or two; say so before y
 - Whenever the user asks what the research found. The Atlas is the answer; a list in
   the chat is not.
 
-Start it in the background and wait for the "serving" line. It keeps running; re-index
-with `--index` after any later scrape rather than restarting it. It serves a production
+Start it in the background and wait for the "serving" line. It keeps running and
+re-indexes by itself on every write (§ The live Atlas); `--index` is only for when it is
+not running. It serves a production
 build: a change to the Atlas code (`atlas/app`, `components`, `lib`) shows only after a
 restart, which builds again (about 20 seconds). While you change that code, run `--dev`.
+
+## The live Atlas
+
+While it runs, the Atlas follows the work. The user sees it beside the chat, so show the
+work there as it happens.
+
+- **New data shows by itself.** The server watches `research/`, `apps/` and the ledger.
+  A write there re-indexes (a few seconds at most, however many files land), and the open
+  page shows the new posts and creators with no reload. A script only has to write its
+  files as it goes. You do not need `--index` while the Atlas runs.
+- **You send the Atlas to the right page** when a piece of work starts, with one command:
+
+        scripts/atlas.sh --open "/posts?app=<project>&tab=unheld"
+
+  Every open page goes to the path. Give a path on this server, in quotes. If the Atlas
+  is not running, the command says so: start it, then give the link instead.
+
+Which page, at which step:
+
+| Step | Page |
+|---|---|
+| R1 `apps`, right before round 1 | `/posts?app=<project>&tab=unheld` (the searched posts, nothing downloaded yet) |
+| R2 `network`, at the start of each app | `/atlas?app=<project>&brand=<app>#handles` (the creator list; each confirmed creator appears, "to harvest") |
+| R3 `harvest` | `/posts?app=<project>` (the held posts; covers land as each account is pulled) |
+| R4 `deepen`, before `--deep` | `/posts?app=<project>&brand=<app>&media=1` (only posts whose video or slides are on disk) |
+| R5 `teardown`, at each app | `/brand/<app>` |
+| `niche-search`, `niche-fetch` | `/app/<slug>/niche` |
+
+Send it once per step, not per file. Do not send it while the user is answering a
+question on another page.
 
 ## How to show it
 

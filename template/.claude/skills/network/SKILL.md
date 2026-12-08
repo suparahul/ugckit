@@ -10,6 +10,16 @@ description: Stage R2 — for each app, find the handles that really promote it 
 Writes `research/<project>/<app>/candidates.tsv`: one row per handle with the evidence
 columns. Run it once per app in the ledger, one app at a time.
 
+## The Atlas: open the app's creator list first
+
+When you start an app, send the open Atlas to its creator list:
+
+    scripts/atlas.sh --open "/atlas?app=<project>&brand=<app>#handles"
+
+Each creator the user confirms (`state.py checked`, § The user's check) appears there at
+once, marked "to harvest"; the harvest then fills its figures. The posts this stage's
+searches find land on All Posts (`/posts?app=<project>&tab=unheld`) as they come.
+
 ## Start from R1
 
 The R1 searches already saved the posts and the creators that name each app. The script

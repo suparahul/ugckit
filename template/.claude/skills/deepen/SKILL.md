@@ -10,6 +10,12 @@ description: Stage R4 — per app, mark the top 5 accounts by total views and pu
 
 One app at a time. The ranking is inside an app, never across apps.
 
+Before `--deep`, send the open Atlas to the posts with their media on disk:
+
+    scripts/atlas.sh --open "/posts?app=<project>&brand=<app>&media=1"
+
+Each pulled video or slide set appears there as it lands.
+
 ## The ranking is arithmetic, not judgement
 
 Top 5 by **total account views** — not followers, not how good the content looks to you.

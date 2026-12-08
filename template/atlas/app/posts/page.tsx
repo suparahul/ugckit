@@ -7,14 +7,18 @@
  * handle, app and platform options come from the posts themselves. The
  * tiles play in place and expand for the text. Every filter is a URL; the page is a server component over data/index.json. The search
  * (`search=`) is one box over all three tabs and stays when the tab changes;
- * what it reads of a post is lib/search.ts.
+ * what it reads of a post is lib/search.ts. The posts the searches found
+ * before any harvest (data/index.json's `searched`) sit in "not held" beside
+ * the harvested ones; "media downloaded" keeps the held posts whose video or
+ * slides are on disk. The page follows the live Atlas (components/Live.tsx):
+ * a post appears as its search or pull lands.
  */
 
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { defaultApp, getApp } from "@/lib/apps";
-import { brandsOf, captionBody, commas, views as shortViews, type Brand, type Post } from "@/lib/data";
+import { brandsOf, captionBody, commas, searchedOf, views as shortViews, type Brand, type Post } from "@/lib/data";
 import { listHandles } from "@/lib/handles";
 import { allStates } from "@/lib/production";
 import { PLATFORMS, PLATFORM_NAME, linePlatform, type Platform } from "@/lib/platform";
@@ -34,7 +38,11 @@ export const metadata: Metadata = { title: "All posts — Organic Factory" };
 type SP = Record<string, string | string[] | undefined>;
 const PER_PAGE = 48;
 
-type Row = { p: Post; b: Brand; held: boolean; kind: "video" | "carousel" };
+type RowApp = { id: string; name: string; fullName?: string; accent?: string };
+type Row = { p: Post; b: RowApp; held: boolean; kind: "video" | "carousel" };
+
+/* A searched post's app: the app whose search found it (R2), else the searches themselves (R1). */
+const SEARCHES: RowApp = { id: "", name: "Search", fullName: "Found by a search" };
 
 export default async function PostsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
@@ -49,7 +57,10 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
   /* The "title only" toggle (`title=1`): our posts by their name alone. */
   const titleOnly = one("title") === "1";
 
-  const rows: Row[] = brands.flatMap((b) => b.accounts.flatMap((a) => a.posts.map((p) => ({ p, b, held: !!(p.cover || p.video || p.slides.length), kind: (p.format === "slideshow" ? "carousel" : "video") as "video" | "carousel" }))));
+  const kindOf = (p: Post) => (p.format === "slideshow" ? "carousel" : "video") as "video" | "carousel";
+  const rows: Row[] = brands.flatMap((b) => b.accounts.flatMap((a) => a.posts.map((p) => ({ p, b, held: !!(p.cover || p.video || p.slides.length), kind: kindOf(p) }))));
+  /* The searches' posts: nothing on disk yet, so "not held". An app-scoped find names its app. */
+  for (const p of slug ? searchedOf(slug) : []) rows.push({ p, b: brands.find((b) => b.id === p.brand) ?? (p.brand ? { id: p.brand, name: p.brand } : SEARCHES), held: false, kind: kindOf(p) });
   const states = slug ? allStates(slug) : [];
   const handles = slug ? listHandles(slug) : [];
   const posted = states.filter(isPosted).sort((a, b) => (b.posted!.at > a.posted!.at ? 1 : -1));
@@ -132,7 +143,9 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
   }
 
   /* ---- the research tabs, from the URL */
-  const q = { brand: one("brand"), kind: one("kind"), hook: one("hook"), handle: one("handle"), platform: one("platform"), date: one("date"), from: one("from"), to: one("to"), sort: metricOf(one("sort"), "views"), order: one("order") === "asc" ? "asc" : "desc", tab: tab === "unheld" ? "unheld" : "", search };
+  const q = { brand: one("brand"), kind: one("kind"), hook: one("hook"), handle: one("handle"), platform: one("platform"), date: one("date"), from: one("from"), to: one("to"), sort: metricOf(one("sort"), "views"), order: one("order") === "asc" ? "asc" : "desc", tab: tab === "unheld" ? "unheld" : "", search, media: tab === "held" && one("media") === "1" ? "1" : "" };
+  /* Media downloaded: the video file or the slideshow's images on disk, not the cover alone. */
+  const hasMedia = (p: Post) => !!(p.video || p.slides.length);
   const defaults: Record<string, string> = { sort: "views", order: "desc" };
   const w = dateWindow(q.date, q.from, q.to);
   /* A research post's platform, read from its link (absent or unknown reads as TikTok). */
@@ -142,14 +155,16 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
   const hooks = [...new Set(inTab.flatMap((r) => r.p.tags.hook.map((t) => t.label)))].sort();
   const handleN = [...inTab.reduce((m, r) => m.set(r.p.handle, (m.get(r.p.handle) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const platformN = [...inTab.reduce((m, r) => { const x = platformOfPost(r.p); return m.set(x, (m.get(x) ?? 0) + 1); }, new Map<string, number>())];
-  const match = inTab.filter((r) => (!q.brand || r.b.id === q.brand) && (!q.kind || r.kind === q.kind) && (!q.hook || r.p.tags.hook.some((t) => t.label === q.hook)) && (!q.handle || r.p.handle === q.handle) && (!q.platform || platformOfPost(r.p) === q.platform) && inWindow(r.p.date, w));
+  const match = inTab.filter((r) => (!q.brand || r.b.id === q.brand) && (!q.kind || r.kind === q.kind) && (!q.hook || r.p.tags.hook.some((t) => t.label === q.hook)) && (!q.handle || r.p.handle === q.handle) && (!q.platform || platformOfPost(r.p) === q.platform) && (!q.media || hasMedia(r.p)) && inWindow(r.p.date, w));
   const value = (p: Post, m: Metric) => (m === "date" ? p.uploadedAt || (p.date ? Date.parse(p.date) / 1000 : null) : m === "saves" ? p.bookmarks : p[m]);
   match.sort((a, b) => compare(value(a.p, q.sort), value(b.p, q.sort), q.order));
   const page = Math.max(1, Number(one("page")) || 1);
   const pages = Math.max(1, Math.ceil(match.length / PER_PAGE));
   const slice = match.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  /* The apps of this tab's posts: the harvested ones, and an app only a search has found so far. */
+  const appsIn = [...brands, ...[...new Map(inTab.filter((r) => r.b.id && !brands.some((b) => b.id === r.b.id)).map((r) => [r.b.id, r.b])).values()]];
   const picks: Pick[] = [
-    { key: "brand", label: "app", def: "", opts: [{ v: "", label: brands.length === 1 ? "the one app" : `all ${brands.length} apps`, n: inTab.length }, ...brands.map((b) => ({ v: b.id, label: b.fullName || b.name, n: inTab.filter((r) => r.b.id === b.id).length }))] },
+    { key: "brand", label: "app", def: "", opts: [{ v: "", label: appsIn.length === 1 ? "the one app" : `all ${appsIn.length} apps`, n: inTab.length }, ...appsIn.map((b) => ({ v: b.id, label: b.fullName || b.name, n: inTab.filter((r) => r.b.id === b.id).length }))] },
     { key: "kind", label: "kind", def: "", opts: [{ v: "", label: "both kinds" }, { v: "carousel", label: "slideshows", n: inTab.filter((r) => r.kind === "carousel").length }, { v: "video", label: "videos", n: inTab.filter((r) => r.kind === "video").length }] },
     { key: "hook", label: "hook", def: "", opts: [{ v: "", label: "any hook" }, ...hooks.map((h) => ({ v: h, label: h, n: inTab.filter((r) => r.p.tags.hook.some((t) => t.label === h)).length }))] },
     { key: "handle", label: "handle", def: "", opts: [{ v: "", label: "every handle", n: inTab.length }, ...handleN.map(([h, n]) => ({ v: h, label: `@${h}`, n }))] },
@@ -173,7 +188,7 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
         {rows.length ? (
           <>
             <PostSearch value={search} placeholder="hook, caption, handle, post id, date… &quot;exact phrase&quot;" count={words.length ? `${commas(inTab.length)} of ${commas(inTabAll)} in this tab match` : ""} />
-            <NicheFilters picks={picks} checks={[]} values={{ ...q, app: slug ?? "" }} sort={sortPicks} range="date" keep={["app", "tab"]} anchor="grid" />
+            <NicheFilters picks={picks} checks={tab === "held" ? [{ key: "media", label: "media downloaded" }] : []} values={{ ...q, app: slug ?? "" }} sort={sortPicks} range="date" keep={["app", "tab"]} anchor="grid" />
             <p className="state hx__count">
               {q.handle ? <>@{q.handle} · <Link href={pageHref(1, { handle: "" })}>every handle</Link> · </> : null}
               {commas(slice.length)} of {commas(match.length)}{tab === "held" ? " · a tile plays in place; + opens the text" : " · the cover is not on disk; the text and the link are"}
@@ -184,7 +199,7 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
                   const p = r.p;
                   const anchor = `card-${(page - 1) * PER_PAGE + i}`;
                   return (
-                    <PostTile key={anchor} handle={p.handle} views={shortViews(p.views)} accent={r.b.accent || "var(--ember)"} media={{ video: p.video, slides: p.slides, cover: p.cover }} mediaType={r.kind} detailHref={`/post/${p.id}`} tikTokUrl={p.url} recovered={false}>
+                    <PostTile key={anchor} handle={p.handle} views={shortViews(p.views)} accent={r.b.accent || "var(--ember)"} media={{ video: p.video, slides: p.slides, cover: p.cover }} mediaType={r.kind} detailHref={p.rank ? `/post/${p.id}` : p.url /* a searched post has no page of its own yet: rank 0 */} tikTokUrl={p.url} recovered={false}>
                       <div id={anchor} className="xcard__body">
                         <div className="xcard__id">
                           <span className="xcard__brand">{r.b.fullName || r.b.name}</span>

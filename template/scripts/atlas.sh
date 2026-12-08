@@ -4,6 +4,11 @@
 #   scripts/atlas.sh            install on first run, rebuild the index, serve on :3210
 #   scripts/atlas.sh --index    rebuild the index only, print what it found
 #   scripts/atlas.sh --dev      serve the development server instead, to change the Atlas itself
+#   scripts/atlas.sh --open <path>   send the open Atlas to a page, e.g. "/posts?app=catwise&tab=unheld"
+#
+# The Atlas is live while it runs: it watches research/, apps/ and the ledger, re-indexes
+# on a write, and the open page shows the new data with no reload (atlas/lib/live.ts).
+# --open writes atlas/data/live-open.json; every open page goes to the path.
 #
 # It serves a production build (next start): every page is compiled once, at the build,
 # not on its first visit, and renders two to three times faster than under next dev. The
@@ -26,6 +31,26 @@ command -v node >/dev/null 2>&1 || {
 node -e "const [a,b]=process.versions.node.split('.').map(Number); process.exit(a>22||(a===22&&b>=18)?0:1)" \
   || { echo "node $(node --version) is too old -- the Atlas needs 22.18+" >&2; exit 1; }
 [ -d "$ATLAS" ] || { echo "no atlas/ folder -- re-run install.sh" >&2; exit 1; }
+
+if [ "${1:-}" = "--open" ]; then
+  P="${2:-}"
+  case "$P" in
+    /*) ;;
+    http://*/*) P="/${P#http://*/}" ;;   # a full localhost link: its path
+    *) echo "usage: scripts/atlas.sh --open </path?query>   e.g. /posts?app=<slug>&tab=unheld" >&2; exit 1 ;;
+  esac
+  mkdir -p "$ATLAS/data"
+  OPEN_PATH="$P" OUT="$ATLAS/data/live-open.json" node -e '
+    const fs = require("fs"); const out = process.env.OUT; const tmp = out + ".tmp";
+    fs.writeFileSync(tmp, JSON.stringify({ path: process.env.OPEN_PATH, at: Date.now() }) + "\n");
+    fs.renameSync(tmp, out);'
+  if command -v curl >/dev/null 2>&1 && [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://localhost:$PORT/favicon.ico" 2>/dev/null)" = "000" ]; then
+    echo "the Atlas is not running: start it (scripts/atlas.sh, in the background), then give the user http://localhost:$PORT$P" >&2
+    exit 0
+  fi
+  echo "the open Atlas goes to http://localhost:$PORT$P"
+  exit 0
+fi
 
 cd "$ATLAS"
 if [ ! -d node_modules ] || [ ! node_modules/.package-lock.json -nt package.json ]; then

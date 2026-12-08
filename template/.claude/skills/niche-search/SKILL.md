@@ -10,6 +10,10 @@ description: Phase 4, first step — the automated niche search. Two TikTok door
     DOORS=photo,general,instagram IG_FEEDS="top recent"        (TikTok and Instagram, after a yes)
     scripts/niche-import.sh <slug>     free: the covers not on disk yet, and the niche page again
 
+When the run starts, send the open Atlas to the niche page:
+`scripts/atlas.sh --open "/app/<slug>/niche"`. The posts appear there as each door's
+pages land.
+
 Runs after the cross-app read (`apps-learnings`). It gives the spread of the niche:
 what exists, sorted by views, slideshows and videos. It does not say what wins now;
 the scroll does that (`niche-hunt`). Say that in one sentence when it finishes.
