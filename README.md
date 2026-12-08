@@ -145,9 +145,12 @@ tracker, the eight phases from Setup to Production, so you watch each one fill i
 it reads your app, finds the competitor apps and how each is promoted, then the strategy,
 the handles and the content plan. There is no choice of path to make.
 
-No key is asked for in setup. The Monid key comes just before the research first spends
-(the first competitor search, a few cents): the agent says the figure and gives you
-`./ugckit key`, which asks for the key and hides what you type.
+No key is asked for in setup. The Monid key comes right before the first competitor
+search. The agent first says in plain words how Monid is used: it searches TikTok for
+keywords like `<niche> app`, it costs a few cents a round, and it is spent only after
+your yes on a cap. Then it gives you `./ugckit key`, which asks for the key and hides
+what you type. No search starts before that. While the first search runs, the agent asks
+which competitor apps you already know; it adds them to the search.
 
 ### Video (optional)
 
@@ -195,7 +198,7 @@ The research is the path setup starts. Its stages:
 | Stage | What happens | Cost |
 |---|---|---|
 | R0 product | read your website, doc or repo; write what the product is and which niche it is in | — |
-| R1 apps | `<niche> app` searches in rounds, expanding the keywords from each confirmed app, until five apps are found; one yes for all rounds, with a cost cap | ~$0.04 a keyword |
+| R1 apps | the Monid step first (how it is used, the cost, your yes on a cap, the key); then `<niche> app` searches in rounds, expanding the keywords from each confirmed app and from the rivals you name while round 1 runs, until five apps are found | ~$0.04 a keyword |
 | R2 network | per app, the handles that really promote it — with evidence, or rejected | ~$0.02 a search |
 | R3 harvest | metrics, cover frames, and the on-screen hook off every cover; breadth first: the top three handles of every app, then the first app comparison in the Atlas, then the rest | ~$0.02 an account |
 | R4 deepen | per app, top 5 accounts by views, their best posts as video or slides | free — reuses R3 |

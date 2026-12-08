@@ -118,6 +118,10 @@ if ! printf '%s\n' "$@" | grep -qi '\bapps\?\b'; then
   echo "      hidden-promoter round." >&2
 fi
 
+# No search before the Monid step (the apps skill, § The Monid step): with no CLI or no
+# key, the round stops here, before the cap check and before any call.
+monid_ready || exit 1
+
 # The R1 cap: the user approves the whole stage once, with a ceiling (state.py cap <p> r1
 # <usd>), and the rounds run without a yes each. A round that would take the R1 spend over
 # the ceiling stops here, before any call. Only searches not on disk cost anything.

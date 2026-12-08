@@ -59,16 +59,10 @@ monid_unlock() { rmdir "$LOCK" 2>/dev/null || true; trap - EXIT INT TERM; }
 
 # Returns 0 having left valid JSON at <outfile>. Idempotent: a previous run's output
 # that still parses is reused and costs nothing, which is what makes R1-R4 resumable.
-monid_run() {
-  local provider="$1" endpoint="$2" input="$3" out="$4"
-
-  if [ -s "$out" ] && json_rows "$out" >/dev/null; then
-    echo "  have $(basename "$out") already ($(json_rows "$out") rows) — skipping"
-    return 0
-  fi
-
-  # The Monid key is not part of setup: it is asked for just in time, before the first
-  # spend (the setup skill, § 4, The Monid key). A script run before that stops here.
+# The Monid key is not part of setup: it is asked for just in time, right before the
+# first search (the setup skill, § 4, The Monid key; the apps skill, § The Monid step).
+# A script run before that stops here, before any call. apps.sh calls it before a round.
+monid_ready() {
   command -v monid >/dev/null 2>&1 || {
     echo "monid not found -- the Monid step comes first (the setup skill, § 4, The Monid key):" >&2
     echo "  npm install -g @monid-ai/cli, then ./ugckit key, then scripts/doctor.py --monid" >&2; return 1; }
@@ -77,7 +71,17 @@ monid_run() {
     echo "  (the setup skill, § 4, The Monid key): the user runs ./ugckit key, then scripts/doctor.py --monid" >&2
     return 1
   fi
+}
 
+monid_run() {
+  local provider="$1" endpoint="$2" input="$3" out="$4"
+
+  if [ -s "$out" ] && json_rows "$out" >/dev/null; then
+    echo "  have $(basename "$out") already ($(json_rows "$out") rows) — skipping"
+    return 0
+  fi
+
+  monid_ready || return 1
   monid_lock || return 1
   echo "  monid run -p $provider -e $endpoint"
   local tmp="$out.part" err="$out.err" attempt=1 wait=20

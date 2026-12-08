@@ -44,5 +44,7 @@ teardown, and whenever they ask what was found.
 If this is a fresh checkout, start with the `setup` skill. The app comes first: your
 first message asks about the user's app (the repo, the App Store link or the website);
 in the same turn you check the tools and the brain and open the Atlas on the tracker.
-The Monid key is asked for later, before the research first spends. Do not ask them
-which path they want.
+The Monid key is asked for later, right before the first search (the `apps` skill:
+first how Monid is used, what it costs, and that it is spent only with their yes on a
+cap; then `./ugckit key`). While that first search runs, ask which competitor apps they
+already know. Do not ask them which path they want.

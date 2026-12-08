@@ -208,9 +208,13 @@ phrase; the app itself is read when they have one. Point them at the tracker whe
 ## 3. Then the research
 
 After the user confirms the niche phrase and the search words, phase 3 (Competitor
-apps) starts with the `apps` skill. Its first keyword round is the first spend, so the
-Monid key comes first: § 4. Say that nothing costs money until then, and that you will
-say the figure first.
+apps) starts with the `apps` skill. Its first keyword round is the first search and the
+first spend, so the Monid step comes right before it (the `apps` skill, § The Monid
+step, with § 4 below for the key): in plain words, what Monid searches, what it costs,
+and that it is spent only with the user's yes on a cap; then `./ugckit key`. No search
+starts before that. Say that nothing costs money until then, and that you will say the
+figure first. While round 1 runs, the `apps` skill asks the user which competitor apps
+they already know; those go into the ledger and into the next rounds' keywords.
 
 ## 4. The Monid key — just in time, before the first spend
 
@@ -222,9 +226,12 @@ it. A script run without the key stops before any call and points here. Check fi
 
     scripts/doctor.py --monid
 
-No red ✗ means the key and the CLI are in place: go on. Otherwise ask in the same
-message as the figure of the first round: "The search spends through Monid, a few
-cents a round. It needs your Monid key, once."
+No red ✗ means the key and the CLI are in place: go on. Otherwise, in the same message
+as the figure of the first round, first say in plain words how Monid is used: it searches
+TikTok for the keywords (`<niche> app` and the like) and returns the top posts with their
+accounts, captions, hashtags and views; it costs $0.00045 a result, about $0.036 a
+keyword, a few cents a round; and it is spent only with the user's yes on a cap, which
+the scripts cannot pass. Then: "It needs your Monid key, once." Then the steps below.
 
 **The CLI.** `monid` missing → `npm install -g @monid-ai/cli` (Node is in place since
 step 1). Monid publishes its own agent instructions at https://monid.ai/SKILL.md —
@@ -257,7 +264,9 @@ first — which is the thing being avoided. So:
 4. Verify with `scripts/doctor.py --monid` — never by reading `.env`. The Monid key is
    accepted and the balance is above zero.
 
-Then the round runs, after the user's yes on its figure (rule 9).
+Then the round runs, after the user's yes on its figure or on the R1 cap (rule 9). In
+phase 3 the `apps` skill then asks, while round 1 runs, which rival apps the user
+already knows.
 
 Besides hiding the value, the command fixes the three things that silently break a
 hand-edited `.env`: a missing trailing newline welding two variables into one, and the

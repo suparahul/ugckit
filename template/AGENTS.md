@@ -203,6 +203,15 @@ their posts, the handle patterns of their promoters), search again. **Every keyw
 carries the word "app"** — `youth sports app`, not `how to film youth sports`; problem
 phrases return tutorials, and are for a later hidden-promoter round only. A keyword
 already searched is free. Stop at five apps or when a round adds none.
+
+**The Monid step comes right before round 1.** In one message: say in plain words how
+Monid is used (it searches TikTok for the keywords and returns the top posts; what a
+round and the stage cost; it is spent only with the user's yes on a cap), ask for that
+yes, and, if `doctor.py --monid` is red, give `./ugckit key`. No search starts before
+it: `apps.sh` stops before any call without the CLI or the key. **While round 1 runs**
+(in the background), ask the user which competitor apps they already know. Each one goes
+into the ledger ("named by the user as a rival", round 0) and into the next round's
+keywords (`<name> app`, `apps like <name>`, `<name> alternative`).
 Spend more here than feels natural — a wrong app in the ledger is paid for at every
 stage after it.
 
@@ -230,7 +239,7 @@ the Organic Factory UI reads them in place, and "filled" is derived from the fil
 |---|---|---|---|---|
 | 1 | Setup | `setup` | the question about the app asked, the state file, the brain in place, the Atlas open on the tracker (no Monid key, no Supagen) | `setup` done |
 | 2 | The app | `product` (`product-facts.sh`) | `apps/<slug>/APP.md`, `product.json`, `icon.jpg` | both exist and `product.json` has a source |
-| 3 | Competitor apps | the Monid key first, just in time (`setup` § 4, `doctor.py --monid`), then `apps` → `teardown` as above, then `apps-learnings` | the ledger, the teardowns; the first sections of `niche/{learnings,anatomy,architecture}.md`, marked `competitor apps` | every ledger app has a teardown |
+| 3 | Competitor apps | the Monid step first, right before the first search (`apps` § The Monid step: how Monid is used, its cost, the yes on a cap, then `./ugckit key`, `setup` § 4, `doctor.py --monid`), then `apps` (while round 1 runs, the rivals the user already knows go into the ledger) → `teardown` as above, then `apps-learnings` | the ledger, the teardowns; the first sections of `niche/{learnings,anatomy,architecture}.md`, marked `competitor apps` | every ledger app has a teardown |
 | 4 | The niche | `niche-search` (`niche-search.sh`, `niche-import.sh`), `niche-hunt`, `niche-fetch` (`niche-fetch.sh`, `niche-raw.py`), `niche-read` (`niche-stats.py`), `niche-curate` (`niche-marks.py`) | `niche/NICHE.md`, `searches/` (TikTok: the Photo tab for slideshows, the general search for recent videos), `covers/`, `instagram/{searches,covers}/` after a yes, `batches/<date>/{LINKS.md, posts.raw.json, …, BATCH.md}`; the `niche` sections and rows of the findings trio | one batch read and the trio exists |
 | 5 | Account architecture | `account-architecture` | `strategy/ACCOUNTS.md` | it exists; the user approves on the strategy page |
 | 6 | Handle identities | `handles`, `persona-identity` | `handles/<handle>/HANDLE.md`, `references/` | one handle complete at five steps; two recommended |

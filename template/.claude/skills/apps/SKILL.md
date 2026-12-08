@@ -1,6 +1,6 @@
 ---
 name: apps
-description: Stage R1 — find up to five apps in the niche that are promoting on TikTok. Keyword searches through Monid in rounds, with keyword expansion between rounds. A few cents a round.
+description: Stage R1 — find up to five apps in the niche that are promoting on TikTok. Keyword searches through Monid in rounds, with keyword expansion between rounds. A few cents a round. The Monid step (how Monid is used, its cost, the yes on a cap, then ./ugckit key) comes right before the first search; while round 1 runs, ask the user which rival apps they already know and add them to the ledger and the next keywords.
 ---
 
 # Stage R1 — apps
@@ -52,20 +52,44 @@ Problem phrases have one job, later: a **hidden-promoter round**, after the ledg
 apps, to catch posts where the app is only on the screen. Say that is what the round is
 for when you propose it.
 
-## Before round 1: the Monid key
+## The Monid step: right before round 1, and never later
 
-Round 1 is the first spend of the research, and the Monid key is asked for here, not in
-setup. Run `scripts/doctor.py --monid`. With a red ✗, do the `setup` skill's § 4 (the
-CLI, then `./ugckit key`, which the user runs, then `doctor.py --monid` again) in the
-same message as the figure below. `apps.sh` without a key stops before any call.
+Round 1 is the first search and the first spend of the research. The Monid step comes
+here, right before it: not in setup, not at the app, and never after a search has
+started. **No search runs before this step is done.** `apps.sh` checks the CLI and the
+key before each round (`monid_ready` in `scripts/monid.sh`) and stops before any call
+without them; do not route around it.
 
-## One yes for the whole stage, with a cap
+Do it in this order, in one message, once the round-1 keyword list is ready:
 
-Before round 1, ask once. Show the round-1 keyword list and its cost, and propose a cap
-for all of R1: "up to three rounds, at most $<cap>". Each keyword is two searches at 40
-results — about $0.036 a keyword, so six keywords is about $0.22 and a cap of about
-$0.60 covers three rounds of six new keywords. Say the figures. When the user says yes,
-record the cap:
+1. **Say in plain words how Monid is used.** Three points, short:
+   - **What it searches.** "Monid is the service that searches TikTok for us. I give it
+     keywords like `<niche> app`; it returns the top posts for each, with the account,
+     the caption, the hashtags and the views. From those I find the apps in your niche
+     that are promoted on TikTok."
+   - **What it costs.** It bills per result, $0.00045. Each keyword is two searches at
+     40 results (all time and the last three months): about $0.036 a keyword. Say the
+     figure of round 1 (six keywords: about $0.22) and of all of R1 (a cap of about
+     $0.60 covers three rounds of six new keywords). A keyword already searched is free.
+     Label the figures computed (rule 8).
+   - **When it is spent.** Only with the user's yes on a cap. "Nothing is spent until you
+     say yes to a cap for this stage. I cannot go over it: the script refuses a round
+     that would pass it, before any call. If more is needed, I ask you for a new cap."
+2. **Show the round-1 keyword list and ask for the yes on the cap**: "up to three rounds,
+   at most $<cap>".
+3. **Give the key command, if the key is not in place.** Run `scripts/doctor.py --monid`
+   first. With no red ✗, the key and the CLI are in place: skip to the yes. With a red
+   ✗, do the `setup` skill's § 4: the CLI (`npm install -g @monid-ai/cli`), where the key
+   is (https://app.monid.ai/access/api-keys, with a few dollars of credit), then the one
+   command the user runs, character for character:
+
+        ./ugckit key
+
+   In Claude Code they can type `! ./ugckit key` to run it inside the session. Wait until
+   they say it is done, then run `scripts/doctor.py --monid` again. Never ask for the key
+   in the chat.
+
+When the user says yes and the check is green, record the cap:
 
     scripts/state.py cap <project> r1 <usd>
 
@@ -74,9 +98,43 @@ before each round, and refuses a round that would go over it, before any call. T
 drop keywords, or ask the user for a new cap; never raise it yourself. Report each round
 in one or two lines as it ends (keywords, new apps, spend so far), and go on.
 
+With no cap (the user declines one), the step is the same, but each round waits for its
+own yes on its figure.
+
+## While round 1 runs: the rivals the user already knows
+
+Round 1 takes a while: twelve searches or so, one at a time (rule 13). Start it in the
+background (in Claude Code, a background Bash command; in Codex, a background shell) so
+the conversation stays open. Then, in the same turn, ask the user one question:
+
+> While this runs: which competitor apps do you already know about? Names are enough.
+> Apps your users mention, apps you compare yourself with, apps you saw promoted on
+> TikTok. "None" is a fine answer.
+
+Do not wait on the answer to read round 1. When the user answers:
+
+- **Each app they name goes into the ledger**, with the source:
+
+        scripts/state.py app <project> <app> "named by the user as a rival"
+
+  It is a candidate like any other: the next rounds confirm it with posts, or the notes
+  say no promotion was found for it. Record the round as `0` (`state.py app-set <project>
+  <app> round 0`), so it is clear that no search found it.
+- **Each name goes into the next round's keywords**: `<name> app`, `apps like <name>`,
+  `<name> alternative`. Rivals name each other in comparison posts, so these keywords
+  find the apps the user did not name. `apps.sh --expand` reads the ledger, so after
+  round 1 it also prints the hashtags and the handle patterns around the user's apps.
+- **Note them in `NOTES.md`** under the ledger, marked "named by the user".
+
+If round 1 ends before the user answers, read it and propose round 2 as usual; add their
+apps to round 2 or 3 when the answer comes. With the user's apps in the ledger, the
+next rounds start from known names instead of guesses, so they need fewer keywords.
+
 ## Rounds
 
 Each round is the same four steps. Expect two or three rounds; sometimes more.
+Round 1 starts only after the Monid step above; from round 2 on, the keyword list also
+carries the apps the user named while round 1 ran.
 
 1. **Say the keyword list and the cost** in one line. Inside the cap there is no wait.
    With no cap recorded (the user declined one), show the cost and wait for a yes, as
@@ -99,6 +157,7 @@ Each round is the same four steps. Expect two or three rounds; sometimes more.
    keywords not yet searched. That is the raw material; you choose. The confirmed apps
    are the best guide to the words the niche's promoters use, because their posts were
    written to be found by the same people you are looking for. New keywords come from:
+   - the apps the user named while round 1 ran (§ above), with the same three forms
    - the app's own name, `<name> app`, `apps like <name>`, `<name> alternative` — the
      rivals name each other in comparison posts
    - the hashtags its posts carry that are not the niche word itself — turn each into
