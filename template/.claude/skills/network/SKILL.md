@@ -140,7 +140,7 @@ has a network and the user's check is done:
 
     scripts/state.py set <project> network done
 
-Report the ledger per app and the R3 bill for the checked handles only: handles × 50
-posts × $0.00045, about two cents an account, split as the `harvest` skill runs it —
-pass 1 (the top three handles of each app; the first app comparison in the Atlas comes
-after it) and pass 2 (the rest). Get one yes on the number before running `harvest`.
+Report the ledger per app and the R3 bill for the checked handles only: handles × 20
+posts × $0.00045, about one cent a creator (half that for a creator below the bar, which
+stops after its 10 popular posts). The harvest runs every checked creator in one run.
+Get one yes on the number before running `harvest`.

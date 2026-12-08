@@ -58,6 +58,10 @@ export type Post = {
   slides: string[];
   notes: { verbatim: string | null; structure: string | null; visualStyle: string | null; notes: string | null } | null;
   tier: Tier;
+  /** The post promotes the app (the harvest's promo.tsv). Absent in an older index. */
+  promo?: boolean;
+  /** What showed it: caption, cover, speech, or a join with "+". */
+  promoFoundBy?: string | null;
   tags: { hook: Tag[]; insertion: Tag[]; disclosure: Tag[]; sound: Tag[]; format: Tag[] };
 };
 
@@ -79,6 +83,7 @@ export type AccountStats = {
   withCover: number;
   withHook: number;
   slideshows: number;
+  promoPosts?: number;
 };
 
 export type Account = {
@@ -94,6 +99,8 @@ export type Account = {
   totalLikes: number | null;
   /** The brand's own account. It sits in the carousel unmarked and at true size. */
   isOwn: boolean;
+  /** The harvest skipped it for low numbers: only its 10 most popular posts, no covers. */
+  belowBar?: boolean;
   handleConvention: { id: string; label: string; evidence: string | null };
   bioDisclosure: Tag[];
   posts: Post[];

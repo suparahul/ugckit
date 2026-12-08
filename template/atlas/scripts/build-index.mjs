@@ -105,6 +105,10 @@ function readLedger() {
       const own = Object.entries(handles)
         .filter(([h, v]) => String(v.own || "") === "yes" || h.toLowerCase().replace(/[^a-z0-9]/g, "").includes(token))
         .map(([h]) => h);
+      // A creator the harvest skipped for low numbers: shown with its 10 popular posts only.
+      const belowBar = Object.entries(handles)
+        .filter(([, v]) => String(v.bar || "") === "below")
+        .map(([h]) => h);
       cfg.order.push(id);
       cfg.brands[id] = {
         id,
@@ -117,6 +121,7 @@ function readLedger() {
         tagline: r.niche ? `${r.niche} · ${project}` : project,
         blurb: row.note || row.evidence || null,
         own,
+        belowBar,
         ledgerHandles: Object.keys(handles).length,
         accent: PALETTE[cfg.order.length % PALETTE.length],
         ...readAppJson(join(MEDIA, project, app)),
@@ -452,8 +457,19 @@ function buildAccount(brandId, brandDir, handle, cfg) {
     }
   }
 
+  // promo.tsv (the harvest): the posts that promote the app, and what showed it.
+  const promo = new Map();
+  const promoText = readText(join(dir, "promo.tsv"));
+  if (promoText) {
+    for (const line of promoText.split("\n").slice(1)) {
+      const c = line.split("\t");
+      if (c[1]) promo.set(c[1], c[5] || "");
+    }
+  }
+
   const channel = sorted[0].channel || {};
   const isOwn = (cfg.own || []).includes(handle);
+  const belowBar = (cfg.belowBar || []).includes(handle);
   const handleConvention = applyRules(cfg.handleRules || [], handle)[0] || null;
   const bioDisclosure = applyRules(disclosureRules, channel.bio, { key: "bioRe" });
 
@@ -536,6 +552,8 @@ function buildAccount(brandId, brandDir, handle, cfg) {
       slides,
       notes: notes ? { verbatim: notes.verbatim, structure: notes.structure, visualStyle: notes.visualStyle, notes: notes.notes } : null,
       tier,
+      promo: promo.has(p.id),
+      promoFoundBy: promo.get(p.id) || null,
       tags: {
         hook: hookTags,
         insertion,
@@ -571,6 +589,7 @@ function buildAccount(brandId, brandDir, handle, cfg) {
     totalVideos: channel.videos ?? null,
     totalLikes: channel.likes ?? null,
     isOwn,
+    belowBar,
     handleConvention: handleConvention
       ? { id: handleConvention.id, label: handleConvention.label, evidence: handleConvention.evidence }
       : isOwn
@@ -597,6 +616,7 @@ function buildAccount(brandId, brandDir, handle, cfg) {
       withCover: posts.filter((p) => p.cover).length,
       withHook: posts.filter((p) => p.onScreen).length,
       slideshows: posts.filter((p) => p.format === "slideshow").length,
+      promoPosts: posts.filter((p) => p.promo).length,
     },
     coverage: { hookRows, hookRejected },
   };

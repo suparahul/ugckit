@@ -176,8 +176,8 @@ others), just read that file and follow it. Same instructions either way.
 | R0 | `product` | `product` | `apps/<slug>/APP.md`, `product.json`, `icon.jpg` — what the user's own app is, its market, its niche, the callout facts. (`PRODUCT-SCREENS.md`, the screens a callout can show, waits for the first `deck`.) Optional for a video project; phase 2 of the slideshow path. No cost. |
 | R1 | `apps` | `apps` | up to five apps in the niche, found by keyword search in rounds → the app ledger, `scan.tsv`, `handles.tsv` |
 | R2 | `network` | `network` | per app: the handles that really promote it, with evidence, starting from the creators R1 found → the handle ledger, `<app>/candidates.tsv`, `NETWORK.md`; then the user checks the kept creators' profile links in chat (`state.py to-check`, `state.py checked`) |
-| R3 | `harvest` | `harvest` | per handle the user checked: `posts.json`, `index.tsv`, `covers/`, `HOOKS.md`. Breadth first: pass 1 is the top three handles of every app (`harvest.sh <project> --first`), then the Atlas shows the first app comparison; pass 2 (`--rest`) runs in the background |
-| R4 | `deepen` | `deepen` | per app, top 5 accounts by views: their best posts as `video.mp4` or `slide-NN.jpg`, plus `notes.md` |
+| R3 | `harvest` | `harvest` | every creator the user checked, in one run (`harvest.sh <project>`): the 10 most popular posts; under the bar (10k views or 1k likes) it stops there, marked "below the bar" in the Atlas; above it the 10 latest too, `covers/`, `promo.tsv` (the promotional posts, from caption and cover) and the `video.mp4` or `slide-NN.jpg` of each. The hooks of the good performers are a separate action: `hooks.sh` → `HOOKS.md` |
+| R4 | `deepen` | `deepen` | the creators the user picks after the harvest: `notes.md` for their top promotional posts, read frame by frame |
 | R5 | `teardown` | `teardown` | one `<app>/TEARDOWN.md` per app — thirteen fixed headings — and the pick of the best video post worth recreating |
 
 Research output lives in `research/<project>/<app>/<handle>/`, never in `pipeline/`. A post
@@ -190,9 +190,10 @@ read in place from `research/`. The rest of the same UI serves the slideshow pat
 strategy page, the handle pages and the studio, read in place from `apps/<slug>/`. **Start it
 in setup**, right after the install checks, and open the home page (http://localhost:3210/): the
 tracker of the eight phases, so the user sees each one fill in from the first step. It keeps
-running. Re-index it (`atlas.sh --index`) after the first harvest pass (every app then has a
-cluster, so this is the first app comparison), when the second pass ends, after a teardown,
-and whenever the user asks what was found. Give them URLs, not lists.
+running, and it is live: it watches `research/` and refreshes the open page as files land.
+Send it to the posts page when the harvest starts (`atlas.sh --open "/posts?app=<project>"`),
+and to the right page after a teardown and whenever the user asks what was found. Give them
+URLs, not lists.
 
 A **niche** is a short phrase — `mental wellness`, `cat care`, `looksmaxxing`. Two or
 three words. It is the starting point for R1, not a definition to be refined.
@@ -220,8 +221,8 @@ evidence quoted; a handle without it is `reject`ed with the reason, and never re
 The posts most worth finding are the ones that never name the app — it is on the screen
 and the comments ask "what app is this" — so `network.sh --comments` exists to read them.
 
-Monid bills per result: **$0.00045**. A search of 40 results is under two cents, an
-account of 50 posts about two, and a whole app teardown a few cents — real money but
+Monid bills per result: **$0.00045**. A search of 40 results is under two cents, a
+harvested creator (20 posts) about one, and a whole app teardown a few cents — real money but
 small money, so the approval you need is **one yes for all of R1, with a cap**
 (`state.py cap <project> r1 <usd>`; `apps.sh` refuses a round that would pass it) and one
 for the *number of accounts* at R3, not for each round or call. R4 costs no Monid at all; it reuses what R3 bought.
@@ -636,8 +637,8 @@ the post pages and the handle pages are the rest. A video post's page shows ever
 the video: the Reference (a recreation's reading), the plan, the keyframes (gate A), the
 takes (gate B), the composites, the cut (gate C) and the delivered file. Start it in
 setup, right after the install checks, on the home page (http://localhost:3210/, the
-tracker), and keep it running. Point the user to it after the first `harvest` pass
-(`--first`), after each `teardown`, at every video gate, and whenever the user asks what
+tracker), and keep it running. Point the user to it when the `harvest` starts, after
+each `teardown`, at every video gate, and whenever the user asks what
 was found. `scripts/atlas.sh --index` after a new scrape. It
 runs in the background and keeps running. Say why you open it in one sentence.
 
@@ -667,7 +668,7 @@ there: a change to it is a note, and you rewrite the prompt.
 - **Report failures with the evidence.** If a stage fails, show the actual error.
 - **Long jobs go in the background.** Generation and compositing run for minutes; start
   them with `run_in_background` and wait for the notification rather than polling. A
-  harvest over twenty accounts runs far longer than that — it is serial on purpose
+  harvest over twenty creators runs far longer than that — it is serial on purpose
   (rule 13), and it is resumable, so let it run and re-run it if it dies rather than
   parallelising it.
 - **When the user asks for a change, find the step that owns it** and re-run from

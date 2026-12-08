@@ -78,6 +78,7 @@ export default function MapPage() {
                     @{a.handle}
                     <span className="tabular"> {views(a.stats.maxViews)}</span>
                     {a.isOwn && <em> · brand&rsquo;s own</em>}
+                    {a.belowBar && <em> · below the bar</em>}
                   </Link>
                 </li>
               ))}

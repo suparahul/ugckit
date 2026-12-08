@@ -43,6 +43,7 @@ export type CarouselAccount = {
   disclosure: string;
   cover: string | null;
   isOwn: boolean;
+  belowBar?: boolean;
 };
 
 function fmt(n: number | null): string {
@@ -263,6 +264,7 @@ export default function AccountCarousel({ accounts }: { accounts: CarouselAccoun
                   <span className="ccard__name">@{a.handle}</span>
                   <span className="ccard__role">
                     {fmt(a.maxViews)} top · {a.videos}v · {a.slideshows}c
+                    {a.belowBar ? " · below the bar" : ""}
                   </span>
                 </span>
               </span>
@@ -279,7 +281,7 @@ export default function AccountCarousel({ accounts }: { accounts: CarouselAccoun
           id: a.handle,
           name: `@${a.handle} · ${fmt(a.maxViews)} top · ${a.videos} videos · ${a.slideshows} carousels · ${a.convention}${
             a.isOwn ? " · the brand's own account" : ""
-          }`,
+          }${a.belowBar ? " · below the bar" : ""}`,
         }))}
         onSelect={focus}
       />

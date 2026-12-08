@@ -46,6 +46,11 @@ export default async function AccountPage({ params }: { params: Promise<{ handle
           {a.bio && <p className="ahead__bio">{a.bio}</p>}
           <div className="ahead__links">
             <TikTokLink href={a.url} />
+            {a.belowBar && (
+              <span className="chip" title="Its best posts have under 10k views and under 1k likes. Only its 10 most popular posts were pulled.">
+                Below the bar
+              </span>
+            )}
             <Link className="chip" href={`/thread/handleConvention/${a.handleConvention.id}`}>
               {a.handleConvention.label}
             </Link>
@@ -62,6 +67,7 @@ export default async function AccountPage({ params }: { params: Promise<{ handle
           {[
             ["followers", a.followers === null ? "—" : commas(a.followers)],
             ["posts scraped", commas(s.postCount)],
+            ["promotional", s.promoPosts === undefined ? "—" : commas(s.promoPosts)],
             ["median views", views(s.medianViews)],
             ["top post", views(s.maxViews)],
             ["× median", s.xMedian === null ? "—" : `×${s.xMedian}`],

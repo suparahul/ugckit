@@ -200,8 +200,8 @@ The research is the path setup starts. Its stages:
 | R0 product | read your website, doc or repo; write what the product is and which niche it is in | — |
 | R1 apps | the Monid step first (how it is used, the cost, your yes on a cap, the key); then `<niche> app` searches in rounds, expanding the keywords from each confirmed app and from the rivals you name while round 1 runs, until five apps are found | ~$0.04 a keyword |
 | R2 network | per app, the handles that really promote it — with evidence, or rejected | ~$0.02 a search |
-| R3 harvest | metrics, cover frames, and the on-screen hook off every cover; breadth first: the top three handles of every app, then the first app comparison in the Atlas, then the rest | ~$0.02 an account |
-| R4 deepen | per app, top 5 accounts by views, their best posts as video or slides | free — reuses R3 |
+| R3 harvest | every confirmed creator in one run: the 10 most popular posts, and below the bar (10k views or 1k likes) it stops there; above it the 10 latest too, the covers, the promotional posts and their video or slides. The hooks of the good performers are a separate action | ~$0.01 a creator |
+| R4 deepen | the creators you pick after the harvest: their top promotional posts read frame by frame | free — reuses R3 |
 | R5 teardown | one thirteen-heading analysis per app, and the best video post worth recreating | — |
 
 The unit of research is the app. A niche is a short phrase — `cat care`, `looksmaxxing`.
@@ -225,7 +225,7 @@ Atlas, and each gate is your click there:
 
 Progress lives in `pipeline/state/pipeline.json`. The agent reads it before every action,
 so you can stop and resume at any point. That matters most in the research: a harvest
-over twenty accounts runs for a long time, and every stage of it is resumable — an account
+over twenty creators runs for a long time, and every stage of it is resumable — a creator
 already scraped is not paid for twice, a cover already on disk is not fetched again.
 
 ## The slideshow path
@@ -275,8 +275,8 @@ such a row, with the post as its `Source` and `Recreate` filled.
 **The Organic Factory UI** (`./ugckit atlas`, http://localhost:3210): the home base of each
 app, the studio, the post and handle pages, and the Atlas, its research part. It opens in
 setup, on the home page's tracker, and stays open: each phase fills in there as the work
-goes on. The Atlas shows the first app comparison after the first harvest pass (one
-cluster per app) and fills in after each teardown. A video post's page shows every step of the video, from a
+goes on. The Atlas is live: each creator appears as the harvest pulls it, and each app
+fills in after its teardown. A video post's page shows every step of the video, from a
 recreation's reference to the delivered file, and every approval is your click there. The
 agent starts it at the right moment and hands you the link.
 

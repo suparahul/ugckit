@@ -80,6 +80,7 @@ export default async function BrandPage({ params }: { params: Promise<{ brand: s
             disclosure: a.bioDisclosure[0]?.label ?? a.posts.find((p) => p.tags.disclosure[0]?.id !== "none")?.tags.disclosure[0]?.label ?? "None",
             cover: a.posts.find((p) => p.cover)?.cover ?? null,
             isOwn: a.isOwn,
+            belowBar: Boolean(a.belowBar),
           }))}
         />
         {b.ownNote && <p className="section__note section__note--wide">{b.ownNote}</p>}

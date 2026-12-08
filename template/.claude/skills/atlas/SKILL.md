@@ -22,10 +22,11 @@ install), the first run installs them and takes a minute or two; say so before y
 - **In setup, right after the install checks** (the `setup` skill, step 1): open the
   home page, http://localhost:3210/, on the tracker. With no app yet it is the blank
   home base; the user watches each phase fill in from there. It stays running.
-- After the first `harvest` pass (`--first`): every app has a cluster, so this is the
-  first app comparison. Re-index (`--index`) and give the orb's link; start it again
-  only if it is not running. Re-index when the second pass ends.
-- After `deepen` and `teardown` — the videos, slides and the thirteen headings appear.
+- When the `harvest` starts: send it to `/posts?app=<project>`. Each creator lands as
+  it is pulled, a creator below the bar with its 10 popular posts and the mark; start the
+  Atlas again only if it is not running.
+- After `harvest`, `deepen` and `teardown` — the videos, slides, notes and the thirteen
+  headings appear.
 - Whenever the user asks what the research found. The Atlas is the answer; a list in
   the chat is not.
 
@@ -57,8 +58,8 @@ Which page, at which step:
 |---|---|
 | R1 `apps`, right before round 1 | `/posts?app=<project>&tab=unheld` (the searched posts, nothing downloaded yet) |
 | R2 `network`, at the start of each app | `/atlas?app=<project>&brand=<app>#handles` (the creator list; each confirmed creator appears, "to harvest") |
-| R3 `harvest` | `/posts?app=<project>` (the held posts; covers land as each account is pulled) |
-| R4 `deepen`, before `--deep` | `/posts?app=<project>&brand=<app>&media=1` (only posts whose video or slides are on disk) |
+| R3 `harvest`, when it starts | `/posts?app=<project>` (the held posts; covers and the media of the promotional posts land as each creator is pulled) |
+| R4 `deepen`, before it runs | `/posts?app=<project>&brand=<app>&media=1` (only posts whose video or slides are on disk) |
 | R5 `teardown`, at each app | `/brand/<app>` |
 | `niche-search`, `niche-fetch` | `/app/<slug>/niche` |
 

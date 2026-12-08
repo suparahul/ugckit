@@ -179,7 +179,7 @@ export default async function AtlasPage({ searchParams }: { searchParams: Promis
                         <td className="plist__num">{a.stats.xMedian != null ? `×${Math.round(a.stats.xMedian)}` : "—"}</td>
                         <td className="plist__num">{a.stats.postsPerWeek}</td>
                         <td className="plist__num">{a.stats.engagementRate.toFixed(2)}%</td>
-                        <td className="plist__muted"><span className="state">{a.stats.active ? "active" : "dormant"}</span></td>
+                        <td className="plist__muted"><span className="state">{a.belowBar ? "below the bar" : a.stats.active ? "active" : "dormant"}</span></td>
                         <td className="plist__muted">{a.handleConvention.label}<small>{a.bioDisclosure.length ? a.bioDisclosure.map((t) => t.label).join(", ") : "None"}</small></td>
                       </tr>
                     );

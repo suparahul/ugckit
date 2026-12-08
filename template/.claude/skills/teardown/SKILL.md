@@ -47,7 +47,9 @@ working files, and a sample caveat saying plainly what the scrape did and did no
 ## Sourcing
 
 `NOTES.md`, `<app>/NETWORK.md`, the ledger (`scripts/state.py handles <project> <app>`), every `HOOKS.md`,
-`index.tsv`, `manifest.tsv`, `slides.tsv`, and every deep-dive `notes.md`.
+`index.tsv`, `promo.tsv` (the promotional posts, and how each was found), the media in
+`<handle>/<post-id>/`, and every deep-dive `notes.md`. A creator marked `bar below` in
+the ledger has only its 10 popular posts: count it in the network, not in the analysis.
 
 **Every number is quoted from a file, and every hook is quoted verbatim.** If you cannot
 point at where a claim came from, it belongs under heading 12, not stated as fact. Round

@@ -12,8 +12,8 @@ has its `TEARDOWN.md`, before the niche phase.
 ## What you read
 
 Every `research/<slug>/<app>/TEARDOWN.md`, side by side, with the files under them:
-`index.tsv` and `slides.tsv` per handle (the numbers), the contact sheets and slides
-`deepen` pulled (`<handle>/<postId>/`), every `notes.md`, every `HOOKS.md`. Read the
+`index.tsv` and `promo.tsv` per handle (the numbers, the promotional posts), the videos
+and slides the harvest pulled (`<handle>/<postId>/`), every `notes.md`, every `HOOKS.md`. Read the
 brain first: `brain/learnings-slideshows.md` gives you the format definitions and the
 hook shapes to name things by; `brain/SLIDESHOW-ANATOMY.md` and
 `brain/ACCOUNT-ARCHITECTURE.md` give you the columns. Then read the app: `apps/<slug>/APP.md`.

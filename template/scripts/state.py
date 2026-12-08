@@ -59,7 +59,8 @@ NUM = {s: f"R{i}" for i, s in enumerate(RESEARCH, 0)}
 NUM.update({s: f"S{i}" for i, s in enumerate(SLIDESHOW, 1)})
 NUM["setup"] = "0"
 
-HANDLE_KEYS = ("harvested", "deep", "views", "posts", "winner", "evidence", "note", "own", "checked")
+HANDLE_KEYS = ("harvested", "deep", "views", "posts", "winner", "evidence", "note", "own", "checked",
+               "bar", "promo")
 APP_KEYS = ("round", "posts", "views", "evidence", "note", "sound")
 
 EMPTY_RESEARCH = {"niche": "", "product": "", "apps": {}, "rejected": {}}

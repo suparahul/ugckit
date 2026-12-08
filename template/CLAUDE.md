@@ -38,8 +38,9 @@ screen, rendered locally), `character-review` (gate B),
 
 `atlas` is not a stage: it shows the user the work, in a browser. Start it in setup,
 right after the install checks, on the home page (the tracker of the eight phases), and
-keep it running; re-index it after the first harvest pass (one cluster per app), after a
-teardown, and whenever they ask what was found.
+keep it running. It is live: send it to the posts page when the harvest starts
+(`scripts/atlas.sh --open "/posts?app=<project>"`), to the app's page at a teardown, and
+to what they ask about.
 
 If this is a fresh checkout, start with the `setup` skill. The app comes first: your
 first message asks about the user's app (the repo, the App Store link or the website);
