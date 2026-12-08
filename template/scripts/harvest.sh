@@ -7,10 +7,7 @@
 #   2. above the bar, the 10 latest posts too (pinned posts left out). posts.json is the
 #      union, up to 20 posts, and every cover is downloaded.
 #   3. the promotional posts among them: the caption or a hashtag names the app (free),
-#      or the cover does (one headless read of the covers, promo-covers.tsv). TRANSCRIPT=1
-#      also asks the speech of the other video posts (scrapecreators, $0.00188 a video):
-#      tested Dec 2026, it did not help -- promoters post music with on-screen text, and the
-#      AI transcript was the song lyrics. Off by default.
+#      or the cover does (one headless read of the covers, promo-covers.tsv).
 #   4. the real content of every promotional post: video.mp4, or every slide of a
 #      slideshow, in <handle>/<post-id>/ (scripts/lib/post-media.sh). Free.
 # The on-screen hooks are not read here: that is scripts/hooks.sh, for the good performers.
@@ -35,8 +32,6 @@ SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 STATE="$SCRIPTS/state.py"
 BAR_VIEWS=${BAR_VIEWS:-10000}
 BAR_LIKES=${BAR_LIKES:-1000}
-TRANSCRIPT=${TRANSCRIPT:-0}
-PER_TRANSCRIPT=0.00188
 POSTS=10
 
 # ---------------------------------------------------------------- the whole project
@@ -114,7 +109,7 @@ print(" ".join(out))
 PY
 )
 
-RESULTS=0; TCALLS=0
+RESULTS=0
 rows_of() { json_rows "$1" 2>/dev/null || echo 0; }
 
 for HANDLE in $HANDLES; do
@@ -135,7 +130,7 @@ for HANDLE in $HANDLES; do
     for OTHER in "$(research_dir "$NAME")"/*/"$HANDLE"/popular.json; do
       [ -s "$OTHER" ] && [ "$OTHER" != "$H/popular.json" ] || continue
       OD=$(dirname "$OTHER")
-      for F in popular.json latest.json covers transcripts; do
+      for F in popular.json latest.json covers; do
         [ -e "$OD/$F" ] && cp -R "$OD/$F" "$H/"
       done
       echo "  harvested already under $(basename "$(dirname "$OD")"): pulls and covers copied, free"
@@ -280,39 +275,10 @@ cover that decided it (verbatim words where there are any, else a short clause).
     fi
   fi
 
-  # TRANSCRIPT=1: the speech of every video post the caption and cover did not mark.
-  if [ "$TRANSCRIPT" = 1 ]; then
-    mkdir -p "$H/transcripts"
-    ASK=$(python3 - "$H" <<'PY'
+  # promo.tsv: every promotional post, and what showed it.
+  PROMO=$(python3 - "$H" <<'PY'
 import csv, os, sys
 h = sys.argv[1]
-cov = {}
-p = os.path.join(h, "promo-covers.tsv")
-if os.path.exists(p):
-    for line in open(p):
-        x = line.rstrip("\n").split("\t")
-        if len(x) >= 2:
-            cov[x[0].strip().zfill(3)] = x[1].strip().lower()
-for r in csv.DictReader(open(os.path.join(h, "index.tsv")), delimiter="\t"):
-    if r["kind"] == "video" and not r["caption_names_app"] and cov.get(r["rank"].zfill(3)) != "yes":
-        print(r["id"])
-PY
-)
-    for ID in $ASK; do
-      T="$H/transcripts/$ID.json"
-      [ -s "$T" ] && continue
-      if monid_try scrapecreators /tiktok/video-transcript \
-           "{\"url\":\"https://www.tiktok.com/@$HANDLE/video/$ID\",\"use_ai_as_fallback\":\"true\",\"language\":\"en\"}" "$T"; then
-        grep -q '"missing"' "$T" || TCALLS=$((TCALLS + 1))
-      fi
-    done
-  fi
-
-  # promo.tsv: every promotional post, and what showed it.
-  PROMO=$(python3 - "$H" "$TOKENS" <<'PY'
-import csv, json, os, re, sys
-h, tokens = sys.argv[1], sys.argv[2].split()
-norm = lambda s: re.sub(r"[^a-z0-9]", "", (s or "").lower())
 cov = {}
 p = os.path.join(h, "promo-covers.tsv")
 if os.path.exists(p):
@@ -328,14 +294,6 @@ for r in csv.DictReader(open(os.path.join(h, "index.tsv")), delimiter="\t"):
     c = cov.get(r["rank"].zfill(3))
     if c and c[0] == "yes":
         how.append("cover"); ev.append(c[1])
-    t = os.path.join(h, "transcripts", r["id"] + ".json")
-    if os.path.exists(t):
-        try:
-            text = json.load(open(t)).get("transcript") or ""
-        except Exception:
-            text = ""
-        if text and any(k in norm(text) for k in tokens):
-            how.append("speech"); ev.append(text[:80])
     if how:
         out.append([r["rank"], r["id"], r["kind"], r["views"], r["likes"], "+".join(how), " | ".join(ev).replace("\t", " ")])
 with open(os.path.join(h, "promo.tsv"), "w") as f:
@@ -358,9 +316,9 @@ PY
   echo "  total views of these posts: $VIEWS"
 done
 
-if [ "$RESULTS" -gt 0 ] || [ "$TCALLS" -gt 0 ]; then
-  USD=$(python3 -c "print(f'{$RESULTS * $PER_RESULT + $TCALLS * $PER_TRANSCRIPT:.4f}')")
-  spend "$NAME" "$USD" "R3 harvest/$APP: $RESULTS posts, $TCALLS transcripts"
+if [ "$RESULTS" -gt 0 ]; then
+  USD=$(python3 -c "print(f'{$RESULTS * $PER_RESULT:.4f}')")
+  spend "$NAME" "$USD" "R3 harvest/$APP: $RESULTS posts"
 fi
 
 [ -n "${HARVEST_PASS:-}" ] && exit 0   # the whole-project run prints its own next step

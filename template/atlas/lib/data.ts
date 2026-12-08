@@ -60,7 +60,7 @@ export type Post = {
   tier: Tier;
   /** The post promotes the app (the harvest's promo.tsv). Absent in an older index. */
   promo?: boolean;
-  /** What showed it: caption, cover, speech, or a join with "+". */
+  /** What showed it: caption, cover, or both joined with "+". */
   promoFoundBy?: string | null;
   tags: { hook: Tag[]; insertion: Tag[]; disclosure: Tag[]; sound: Tag[]; format: Tag[] };
 };

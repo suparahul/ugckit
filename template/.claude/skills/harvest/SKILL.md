@@ -34,11 +34,6 @@ creator already harvested under another app is copied from that app's folder, at
    - `cover`: one headless read of all the covers writes `promo-covers.tsv`, a yes or no
      per cover with the words that decided it. Only the app under study counts; another
      app on a cover (Canva, CapCut) is a no.
-   - `speech`, only with `TRANSCRIPT=1`: the transcript of each video post the caption and
-     cover did not mark (scrapecreators, AI speech-to-text, $0.00188 a video). Tested in
-     Dec 2026 on six promotional videos: TikTok's own caption track was empty on all of
-     them, and the AI transcript was the song's lyrics. Promoters post music with
-     on-screen text, so it is off by default. Turn it on for an app whose creators talk.
 4. **The real content of every promotional post** in `<handle>/<post-id>/`: `video.mp4`
    (ffprobed), or every slide of a slideshow as `slide-NN.jpg`. Free.
 
@@ -46,7 +41,7 @@ creator already harvested under another app is copied from that app's folder, at
 
 State the bill in one message, for the confirmed creators not harvested yet: about **one
 cent a creator** — 20 posts × $0.00045 = $0.009 above the bar, half that below it. So 20
-creators are at most $0.18. With `TRANSCRIPT=1`, add up to $0.04 a creator. (Monid lists
+creators are at most $0.18. (Monid lists
 the scraper at $0.0003 a post in Dec 2026; the kit counts $0.00045.) Get one yes on that
 number, not one for each app or creator.
 
