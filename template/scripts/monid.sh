@@ -19,12 +19,17 @@ PER_RESULT=0.00045
 #   month (apidojo dateRange). There is no all-time search.
 #   the slideshow search is TikHub fetch_search_photo (the Photo tab, 20 slideshows a page,
 #   no date filter: the window is applied when the rows are read, research_rows.py). It is
-#   listed at $0.001 a call; the kit counts $0.0015, as the niche search does.
+#   listed at $0.001 a call; the kit counts $0.0015, as the niche search does. It pages on
+#   (photo_search, below) to PHOTO_PAGES pages, 25 by default: 500 posts, at most $0.0375 a
+#   keyword. It stops early when has_more is 0. Measured Dec 2026, the tab is shallow:
+#   "cat care app" ended after 3 pages (44 posts, 17 of the last six months), "cat care"
+#   after 6 (113 posts, 37 of the last six months). So a keyword is usually 1-2 cents.
 #   the account search is everyinfra /tiktok/user_search ($0.000556 a call, up to 20
 #   accounts). It matches handles and display names, not bios: a bio is read with
 #   litescrape /tiktok/profile ($0.00015 a call; a missing account is free).
 POST_WINDOWS="LAST_SIX_MONTHS THIS_MONTH"
 PER_PHOTO_PAGE=0.0015
+PHOTO_PAGES="${PHOTO_PAGES:-25}"
 PER_ACCOUNT_SEARCH=0.000556
 PER_PROFILE=0.00015
 HOOK_MODEL="${HOOK_MODEL:-claude-haiku-4-5-20251001}"
@@ -142,6 +147,75 @@ monid_run() {
   monid_unlock
   mv "$tmp" "$out"
   return 0
+}
+
+# The slideshow search, paged deep: photo.<slug>.p<N>.json in <dir>, page 0 up to
+# PHOTO_PAGES-1. Page 0 has no search_id; every later page passes page 0's extra.logid and
+# the previous page's cursor as offset. It stops when has_more is 0, a page is empty, or a
+# page brings no new post. A page already on disk is read again for free, so a stopped
+# run resumes where it ended. <from> (optional) is a folder whose pages of the same search
+# are copied first, free (R2 copies R1's). Adds each page it paid for to PHOTO_CALLS.
+#   photo_search <keyword> <dir> <slug> [from]
+photo_search() {
+  local kw="$1" dir="$2" slug="$3" from="${4:-}" p=0 out before facts items more cur sid="" fresh
+  local seen="$dir/.photo.$slug.ids"
+  : > "$seen"
+  cur=0
+  while [ "$p" -lt "$PHOTO_PAGES" ]; do
+    out="$dir/photo.$slug.p$p.json"
+    if [ -n "$from" ] && [ ! -s "$out" ] && [ -s "$from/photo.$slug.p$p.json" ] && json_rows "$from/photo.$slug.p$p.json" >/dev/null; then
+      cp "$from/photo.$slug.p$p.json" "$out"; echo "  page $p: R1 already has it, copied, free"
+    fi
+    before=$([ -s "$out" ] && echo 1 || echo 0)
+    monid_run tikhub /api/v1/tiktok/web/fetch_search_photo \
+      "{\"keyword\":\"$kw\",\"count\":\"20\",\"offset\":\"$cur\"${sid:+,\"search_id\":\"$sid\"}}" "$out" >/dev/null || break
+    [ "$before" = 0 ] && PHOTO_CALLS=$((PHOTO_CALLS + 1))
+    facts=$(python3 - "$out" "$seen" "$cur" <<'PY'
+import json, sys
+d = json.loads(open(sys.argv[1], encoding="utf-8").read(), strict=False)
+if isinstance(d, dict) and "item_list" not in d and isinstance(d.get("data"), dict):
+    d = d["data"]
+items = (d.get("item_list") if isinstance(d, dict) else None) or []
+seen = set(open(sys.argv[2]).read().split())
+new = [str(i.get("id")) for i in items if isinstance(i, dict) and i.get("id") and str(i.get("id")) not in seen]
+open(sys.argv[2], "a").write("".join(i + "\n" for i in new))
+cur = d.get("cursor") if isinstance(d, dict) else None
+sid = ((d.get("extra") or {}).get("logid") or (d.get("log_pb") or {}).get("impr_id") or "-") if isinstance(d, dict) else "-"
+more = 1 if isinstance(d, dict) and d.get("has_more") in (1, True, "1") else 0
+print(len(items), len(new), more, int(cur) if str(cur or "").isdigit() else int(sys.argv[3]) + 20, sid)
+PY
+) || break
+    read -r items fresh more cur facts <<< "$facts"
+    [ -n "$sid" ] || { [ "$facts" = "-" ] || sid=$facts; }
+    p=$((p + 1))
+    if [ "$more" != 1 ] || [ "$items" = 0 ] || [ "$fresh" = 0 ]; then break; fi
+    [ -n "$sid" ] || { echo "  no search_id on page 0; stopping" >&2; break; }
+  done
+  echo "  $p pages, $(grep -c . "$seen" || true) slideshows"
+  rm -f "$seen"
+}
+
+# The pages one slideshow search may still pay for: 0 when its pages on disk already end
+# (has_more 0, or PHOTO_PAGES pages), else the pages left to PHOTO_PAGES. The worst case,
+# for the cap check: the search usually ends sooner.
+#   photo_pages_left <dir> <slug>
+photo_pages_left() {
+  python3 - "$1" "$2" "$PHOTO_PAGES" <<'PY'
+import json, os, sys
+d, slug, cap = sys.argv[1], sys.argv[2], int(sys.argv[3])
+p = 0
+while p < cap and os.path.exists(os.path.join(d, f"photo.{slug}.p{p}.json")):
+    p += 1
+if p:
+    try:
+        j = json.loads(open(os.path.join(d, f"photo.{slug}.p{p - 1}.json"), encoding="utf-8").read(), strict=False)
+        if isinstance(j, dict) and "item_list" not in j and isinstance(j.get("data"), dict): j = j["data"]
+        if not (isinstance(j, dict) and j.get("has_more") in (1, True, "1") and j.get("item_list")):
+            p = cap
+    except Exception:
+        pass
+print(max(cap - p, 0))
+PY
 }
 
 # One call, one attempt, query parameters (not a body), for the cheap lookups (a profile's

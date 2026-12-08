@@ -8,7 +8,9 @@
 # the app is read first, for free. The searches only find more:
 #   - the post search, per keyword, over the last six months and the last month
 #     ($0.00045 a result, MAXITEMS 40 a window); a keyword R1 already searched is copied
-#   - the slideshow search, per keyword (the Photo tab, $0.0015 a page of 20; PHOTO=0 skips it)
+#   - the slideshow search, per keyword (the Photo tab, $0.0015 a page of 20, paged on to
+#     PHOTO_PAGES pages, 500 posts, or until the tab has no more: at most $0.0375 a keyword,
+#     usually 1-2 cents; R1's pages are copied free; PHOTO=0 skips it)
 #   - the account search on the app's name (the first keyword; ACCOUNT_QUERY to change
 #     it), $0.000556 for up to 20 accounts: the handle and display name are the proof
 #   - the bio of each account found, and of the biggest handles with no other evidence
@@ -95,7 +97,7 @@ fi
 #
 # A keyword R1 already searched is not searched again: its file is copied from R1 (free).
 # Every post search runs over $POST_WINDOWS (no all-time search); the slideshow search
-# (the Photo tab) runs beside it, once per keyword.
+# (the Photo tab, paged deep: monid.sh photo_search) runs beside it, once per keyword.
 R1="$(research_dir "$NAME")/searches"
 mkdir -p "$DIR/searches/accounts" "$R1/profiles"
 PHOTO="${PHOTO:-1}"
@@ -124,13 +126,8 @@ for KW in "$@"; do
     [ "$BEFORE" = 0 ] && CALLS=$((CALLS + 1))
   done
   if [ "$RANGES" != PAGE ] && [ "$PHOTO" != 0 ]; then
-    OUT="$DIR/searches/photo.$SLUG.p0.json"
-    echo "== $KW (slideshows) =="
-    from_r1 "photo.$SLUG.p0.json"
-    BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
-    monid_run tikhub /api/v1/tiktok/web/fetch_search_photo \
-      "{\"keyword\":\"$KW\",\"count\":\"20\",\"offset\":\"0\"}" "$OUT" || true
-    [ "$BEFORE" = 0 ] && [ -s "$OUT" ] && PHOTO_CALLS=$((PHOTO_CALLS + 1))
+    echo "== $KW (slideshows, up to $PHOTO_PAGES pages) =="
+    photo_search "$KW" "$DIR/searches" "$SLUG" "$R1" || true
   fi
 done
 
@@ -267,7 +264,7 @@ build tsv
 
 if [ "$CALLS" -gt 0 ] || [ "$PHOTO_CALLS" -gt 0 ] || [ "$ACCOUNT_CALLS" -gt 0 ] || [ "$BIO_CALLS" -gt 0 ]; then
   USD=$(python3 -c "print(f'{$CALLS * $MAXITEMS * $PER_RESULT + $PHOTO_CALLS * $PER_PHOTO_PAGE + $ACCOUNT_CALLS * $PER_ACCOUNT_SEARCH + $BIO_CALLS * $PER_PROFILE:.4f}')")
-  spend "$NAME" "$USD" "R2 network/$APP: $CALLS post searches x $MAXITEMS results, $PHOTO_CALLS slideshow searches, $ACCOUNT_CALLS account search, $BIO_CALLS bios"
+  spend "$NAME" "$USD" "R2 network/$APP: $CALLS post searches x $MAXITEMS results, $PHOTO_CALLS slideshow pages, $ACCOUNT_CALLS account search, $BIO_CALLS bios"
 fi
 
 echo

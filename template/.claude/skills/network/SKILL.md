@@ -1,6 +1,6 @@
 ---
 name: network
-description: Stage R2 — for each app, find the handles that really promote it and reject the false positives. Starts from the creators R1 already found, then searches only to find more (posts of the last six months and the last month, slideshows, accounts named after the app, bios), about a cent and a half a keyword. Ends with the user's check of the kept creators in chat; only the creators the user confirms go to the harvest.
+description: Stage R2 — for each app, find the handles that really promote it and reject the false positives. Starts from the creators R1 already found, then searches only to find more (posts of the last six months and the last month, slideshows, accounts named after the app, bios), at most about seven cents a keyword. Ends with the user's check of the kept creators in chat; only the creators the user confirms go to the harvest.
 ---
 
 # Stage R2 — network
@@ -42,11 +42,12 @@ page:
 | Search | Monid call | Cost |
 |---|---|---|
 | Posts, the last six months and the last month (no all-time search) | `apify /apidojo/tiktok-scraper`, `dateRange` `LAST_SIX_MONTHS` and `THIS_MONTH`, 40 results each | $0.036 a keyword |
-| Slideshows, beside the posts | `tikhub /api/v1/tiktok/web/fetch_search_photo`, the Photo tab, one page of 20. No date filter on the server: posts older than six months are dropped when read. `PHOTO=0` skips it | $0.0015 a keyword |
+| Slideshows, beside the posts | `tikhub /api/v1/tiktok/web/fetch_search_photo`, the Photo tab, paged on to 25 pages of 20 (500 posts) or until the tab has no more (`PHOTO_PAGES` changes the depth); R1's pages of the same keyword are copied free. No date filter on the server: posts older than six months are dropped when read. `PHOTO=0` skips it | $0.0015 a page, at most $0.0375 a keyword |
 | Accounts named after the app, once per run | `everyinfra /tiktok/user_search` on the first keyword (`ACCOUNT_QUERY` to change it), up to 20 accounts | $0.000556 |
 | Bios | `litescrape /tiktok/profile`, for each account found and for the biggest handles with no other evidence, at most `BIOS` (30) a run. A slideshow post carries its creator's bio already, at no cost | $0.00015 each |
 
-So about $0.038 a keyword, plus under a cent for the accounts and the bios. Say the
+So at most about $0.074 a keyword (less when the Photo tab ends early, as it often
+does), plus under a cent for the accounts and the bios. Say the
 figure before the run.
 
 The account search matches the handle and the display name, **not the bio** (tested

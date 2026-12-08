@@ -5,8 +5,8 @@ Two kinds of file sit in research/<project>/searches/ and research/<project>/<ap
     <kw>.<WINDOW>.json   the post search (apify /apidojo/tiktok-scraper): a list of posts,
                          WINDOW is LAST_SIX_MONTHS or THIS_MONTH (ALL_TIME and
                          LAST_THREE_MONTHS in projects from before 2026-12)
-    photo.<kw>.p0.json   the slideshow search (tikhub /api/v1/tiktok/web/fetch_search_photo,
-                         the Photo tab): {"item_list": [...]}, the same shape as the niche
+    photo.<kw>.p<N>.json the slideshow search (tikhub /api/v1/tiktok/web/fetch_search_photo,
+                         the Photo tab), one file a page, up to 25 pages: {"item_list": [...]}, the same shape as the niche
                          search's Photo tab door, so the niche page reads it as it is
 
 rows(path) returns apidojo-shaped dicts for both: id, title, hashtags, views, likes,

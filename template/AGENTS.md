@@ -312,7 +312,7 @@ written into `brain/`; the findings are the only place a niche fact is written, 
 day-7 read writes `own posts` rows there too.
 
 **Money.** The slideshow path spends through Monid in phases 3, 4 and 8 only, in cents:
-the keyword rounds (about $0.75 for a full phase 3), the niche search (about $0.03 on TikTok, about $0.09 with Instagram), a
+the keyword rounds (about $1.50 at the most for a full phase 3), the niche search (about $0.03 on TikTok, about $0.09 with Instagram), a
 scrolled batch (about $0.03), the hashtag pool if measured ($0.0015 a tag), the sync
 (under a cent a day). Say the figure before each spend and wait for the yes, as rule 9;
 compute it and label it computed, as rule 8. The pictures run on the user's Codex plan;

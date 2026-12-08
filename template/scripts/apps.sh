@@ -3,8 +3,9 @@
 # everything that came back: which names, hashtags and handles keep recurring.
 #
 # Each keyword is three searches: the post search over the last six months and over the
-# last month (no all-time search), and the slideshow search (the Photo tab, its posts of
-# the last six months). The posts and creators that name each app stay in searches/:
+# last month (no all-time search), and the slideshow search (the Photo tab, paged deep: up
+# to PHOTO_PAGES pages of 20, 500 posts, until the tab has no more; its posts of the last
+# six months are kept). The posts and creators that name each app stay in searches/:
 # R2 (network.sh) starts each app's promoters from them.
 #
 #   scripts/apps.sh <project> <keyword> [keyword ...]
@@ -19,6 +20,9 @@
 # Run it in rounds. Each round the agent reads scan.tsv, decides which apps are real,
 # expands the keyword list from what it saw, and runs again. A keyword that was already
 # searched costs nothing the second time. PHOTO=0 leaves the slideshow search out.
+# A keyword costs at most 2 x MAXITEMS x $0.00045 (the post searches, $0.036) plus
+# PHOTO_PAGES x $0.0015 (the slideshow search, $0.0375 at 25 pages): about 7 cents at the
+# most, and less when the Photo tab ends early, which it usually does (monid.sh).
 # MAXITEMS defaults to 40 -- larger than a
 # normal search on purpose: this is where the whole research is aimed, so a cent more
 # here is cheaper than a wrong account at R3.
@@ -131,27 +135,28 @@ monid_ready || exit 1
 
 # The R1 cap: the user approves the whole stage once, with a ceiling (state.py cap <p> r1
 # <usd>), and the rounds run without a yes each. A round that would take the R1 spend over
-# the ceiling stops here, before any call. Only searches not on disk cost anything.
+# the ceiling stops here, before any call. Only searches not on disk cost anything. The
+# slideshow search is counted at its worst case, every page to PHOTO_PAGES.
 NEW=0; NEWPH=0
 for KW in "$@"; do
   SLUG=$(printf '%s' "$KW" | tr '[:upper:] ' '[:lower:]-' | tr -cd 'a-z0-9-')
   for RANGE in $POST_WINDOWS; do
     [ -s "$DIR/searches/$SLUG.$RANGE.json" ] || NEW=$((NEW + 1))
   done
-  [ "$PHOTO" = 0 ] || [ -s "$DIR/searches/photo.$SLUG.p0.json" ] || NEWPH=$((NEWPH + 1))
+  [ "$PHOTO" = 0 ] || NEWPH=$((NEWPH + $(photo_pages_left "$DIR/searches" "$SLUG")))
 done
 IFS=$'\t' read -r CAP SPENT < <(python3 "$(dirname "$0")/state.py" cap "$NAME" r1 2>/dev/null || printf 'none\t0\n')
 EST=$(python3 -c "print(f'{$NEW * $MAXITEMS * $PER_RESULT + $NEWPH * $PER_PHOTO_PAGE:.4f}')")
 if [ "${CAP:-none}" != none ]; then
   if python3 -c "import sys; sys.exit(0 if ${SPENT:-0} + $EST > $CAP + 1e-9 else 1)"; then
-    echo "this round is $NEW new post searches and $NEWPH slideshow searches, about \$$EST; R1 has spent \$$SPENT of the \$$CAP the user" >&2
+    echo "this round is $NEW new post searches and up to $NEWPH slideshow pages, at most \$$EST; R1 has spent \$$SPENT of the \$$CAP the user" >&2
     echo "approved. It would go over the cap, so nothing ran. Drop keywords, or ask the user for a" >&2
     echo "new cap and record it: scripts/state.py cap $NAME r1 <usd>" >&2
     exit 3
   fi
-  echo "R1 cap: \$$SPENT spent of \$$CAP; this round adds about \$$EST ($NEW post searches, $NEWPH slideshow searches)"
+  echo "R1 cap: \$$SPENT spent of \$$CAP; this round adds at most \$$EST ($NEW post searches, up to $NEWPH slideshow pages)"
 else
-  echo "no R1 cap recorded (scripts/state.py cap $NAME r1 <usd>): this round is about \$$EST"
+  echo "no R1 cap recorded (scripts/state.py cap $NAME r1 <usd>): this round is at most \$$EST"
 fi
 
 for KW in "$@"; do
@@ -165,15 +170,12 @@ for KW in "$@"; do
       "$OUT"
     [ "$BEFORE" = 0 ] && CALLS=$((CALLS + 1))
   done
-  # The slideshow search: the Photo tab, one page of 20. No date filter on the server; the
+  # The slideshow search: the Photo tab, paged on to PHOTO_PAGES pages of 20 (500 posts)
+  # or until it has no more (monid.sh photo_search). No date filter on the server; the
   # scan keeps the posts of the last six months (research_rows.py).
   if [ "$PHOTO" != 0 ]; then
-    OUT="$DIR/searches/photo.$SLUG.p0.json"
-    echo "== $KW (slideshows) =="
-    BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
-    monid_run tikhub /api/v1/tiktok/web/fetch_search_photo \
-      "{\"keyword\":\"$KW\",\"count\":\"20\",\"offset\":\"0\"}" "$OUT" || true
-    [ "$BEFORE" = 0 ] && [ -s "$OUT" ] && PHOTO_CALLS=$((PHOTO_CALLS + 1))
+    echo "== $KW (slideshows, up to $PHOTO_PAGES pages) =="
+    photo_search "$KW" "$DIR/searches" "$SLUG" || true
   fi
 done
 
@@ -232,7 +234,11 @@ for f in sorted(glob.glob(os.path.join(d, "searches", "*.json"))):
             add(m.group(1), "phrase", r, u)
         if ch.get("name"):
             add(re.sub(r"[^A-Za-z0-9 ]", "", ch["name"]), "channel", r, u)
-    log.append((kw, rng, len(rows), len(hs)))
+    # The slideshow search is one search over many pages: one log row for all its pages.
+    if log and log[-1][:2] == (kw, rng) and rng == "PHOTO":
+        log[-1] = (kw, rng, log[-1][2] + len(rows), log[-1][3] | hs)
+    else:
+        log.append((kw, rng, len(rows), hs))
 
 with open(os.path.join(d, "scan.tsv"), "w") as fh:
     fh.write("term\tkind\tposts\tviews\thandles\tsample_handles\n")
@@ -256,7 +262,7 @@ with open(os.path.join(d, "handles.tsv"), "w") as fh:
 with open(os.path.join(d, "searches.tsv"), "w") as fh:
     fh.write("keyword\trange\trows\thandles\n")
     for row in log:
-        fh.write("\t".join(str(x) for x in row) + "\n")
+        fh.write("\t".join(str(x) for x in (row[0], row[1], row[2], len(row[3]))) + "\n")
 
 print(f"{len(log)} searches, {len(seen)} posts, {len(best)} handles")
 print(f"-> {d}/scan.tsv  handles.tsv  searches.tsv")
@@ -269,7 +275,7 @@ PY
 
 if [ "$CALLS" -gt 0 ] || [ "$PHOTO_CALLS" -gt 0 ]; then
   USD=$(python3 -c "print(f'{$CALLS * $MAXITEMS * $PER_RESULT + $PHOTO_CALLS * $PER_PHOTO_PAGE:.4f}')")
-  spend "$NAME" "$USD" "R1 apps: $CALLS post searches x $MAXITEMS results, $PHOTO_CALLS slideshow searches"
+  spend "$NAME" "$USD" "R1 apps: $CALLS post searches x $MAXITEMS results, $PHOTO_CALLS slideshow pages"
 fi
 
 echo

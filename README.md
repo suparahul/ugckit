@@ -147,7 +147,7 @@ the handles and the content plan. There is no choice of path to make.
 
 No key is asked for in setup. The Monid key comes right before the first competitor
 search. The agent first says in plain words how Monid is used: it searches TikTok for
-keywords like `<niche> app`, it costs a few cents a round, and it is spent only after
+keywords like `<niche> app`, it costs at most about 44 cents a round, and it is spent only after
 your yes on a cap. Then it gives you `./ugckit key`, which asks for the key and hides
 what you type. No search starts before that. While the first search runs, the agent asks
 which competitor apps you already know; it adds them to the search.
@@ -239,7 +239,7 @@ files exist, nothing is recorded. Ask the agent for the skill by name.
 |---|---|---|---|---|
 | 1 | setup | `setup` | environment, keys, the brain in place | — |
 | 2 | the app | `product` | `APP.md`, `product.json` and the icon from the App Store, a repo or a website | — |
-| 3 | competitor apps | `apps` → `teardown`, then `apps-learnings` | the R1–R5 research above, then its lessons written into the findings | ~$0.75 for five apps |
+| 3 | competitor apps | `apps` → `teardown`, then `apps-learnings` | the R1–R5 research above, then its lessons written into the findings | ~$1.50 at the most for five apps |
 | 4 | the niche | `niche-search`, `niche-hunt`, `niche-fetch`, `niche-read` | search the niche's slideshows, scroll for the best by hand, pull one batch, read it | ~$0.03 search (~$0.09 with Instagram), ~$0.03 a batch |
 | 5 | account architecture | `account-architecture` | how many handles, which role each plays, approved on the strategy page | — |
 | 6 | handle identities | `handles`, `persona-identity` | one handle at a time: the identity, the reference pictures, the account on TikTok (and on Instagram, when it reposts there) | — |
