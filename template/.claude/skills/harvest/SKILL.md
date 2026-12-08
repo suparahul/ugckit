@@ -13,6 +13,13 @@ description: Stage R3 — the shallow pass. Metrics, cover frames and the verbat
 `maxItems` (the last argument) defaults to 50 posts. One account at a time, one app
 after another.
 
+## Only the creators the user checked
+
+The harvest takes only the handles the user confirmed in the `network` skill's check
+(`scripts/state.py checked`). An unchecked handle is skipped with a note, and the passes
+print how many wait: run `scripts/state.py to-check <project>` and do the check first. A
+creator already harvested under another app is copied from that app's folder, at no cost.
+
 ## Breadth first
 
 The user's first real look at the research is the Atlas with one cluster per app, side by

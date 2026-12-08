@@ -5,6 +5,7 @@
 # folder. See AGENTS.md rules 10-14. Do not route around them.
 #
 #   monid_run <provider> <endpoint> <input-json> <outfile>
+#   monid_try <provider> <endpoint> <query-json> <outfile>   one attempt, for a profile's bio
 #   fetch_cdn <url> <outfile>
 #   verify_video <file>
 #   to_jpg <src> <dst> [max-width]
@@ -13,6 +14,19 @@
 
 # The apify TikTok endpoints bill per result, both of them, measured Sep 2026.
 PER_RESULT=0.00045
+# R1 and R2 (apps.sh, network.sh), measured Dec 2026:
+#   the post search runs per keyword over two windows, the last six months and the last
+#   month (apidojo dateRange). There is no all-time search.
+#   the slideshow search is TikHub fetch_search_photo (the Photo tab, 20 slideshows a page,
+#   no date filter: the window is applied when the rows are read, research_rows.py). It is
+#   listed at $0.001 a call; the kit counts $0.0015, as the niche search does.
+#   the account search is everyinfra /tiktok/user_search ($0.000556 a call, up to 20
+#   accounts). It matches handles and display names, not bios: a bio is read with
+#   litescrape /tiktok/profile ($0.00015 a call; a missing account is free).
+POST_WINDOWS="LAST_SIX_MONTHS THIS_MONTH"
+PER_PHOTO_PAGE=0.0015
+PER_ACCOUNT_SEARCH=0.000556
+PER_PROFILE=0.00015
 HOOK_MODEL="${HOOK_MODEL:-claude-haiku-4-5-20251001}"
 
 PROJ_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -128,6 +142,25 @@ monid_run() {
   monid_unlock
   mv "$tmp" "$out"
   return 0
+}
+
+# One call, one attempt, query parameters (not a body), for the cheap lookups (a profile's
+# bio). A 404 is written down as {"missing": true} so the account is not asked for again.
+# Returns 0 with valid JSON at <outfile>; 1 on any other failure (nothing written).
+monid_try() {
+  local provider="$1" endpoint="$2" query="$3" out="$4"
+  if [ -s "$out" ] && json_rows "$out" >/dev/null; then return 0; fi
+  monid_ready || return 1
+  monid_lock || return 1
+  local tmp="$out.part" err="$out.err"
+  rm -f "$tmp"
+  if NO_COLOR=1 monid run -p "$provider" -e "$endpoint" --query "$query" -w 90 -o "$tmp" >/dev/null 2>"$err" \
+     && [ -s "$tmp" ] && json_rows "$tmp" >/dev/null; then
+    mv "$tmp" "$out"; rm -f "$err"; monid_unlock; return 0
+  fi
+  rm -f "$tmp"; monid_unlock
+  if grep -q 'HTTP 404' "$err" 2>/dev/null; then printf '{"missing": true}\n' > "$out"; rm -f "$err"; return 0; fi
+  return 1
 }
 
 # RULE 11: the CDN link Monid already returned, fetched directly. Never yt-dlp.

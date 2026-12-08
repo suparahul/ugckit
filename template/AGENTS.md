@@ -175,8 +175,8 @@ others), just read that file and follow it. Same instructions either way.
 |---|---|---|---|
 | R0 | `product` | `product` | `apps/<slug>/APP.md`, `product.json`, `icon.jpg` — what the user's own app is, its market, its niche, the callout facts. (`PRODUCT-SCREENS.md`, the screens a callout can show, waits for the first `deck`.) Optional for a video project; phase 2 of the slideshow path. No cost. |
 | R1 | `apps` | `apps` | up to five apps in the niche, found by keyword search in rounds → the app ledger, `scan.tsv`, `handles.tsv` |
-| R2 | `network` | `network` | per app: the handles that really promote it, with evidence → the handle ledger, `<app>/candidates.tsv`, `NETWORK.md` |
-| R3 | `harvest` | `harvest` | per handle: `posts.json`, `index.tsv`, `covers/`, `HOOKS.md`. Breadth first: pass 1 is the top three handles of every app (`harvest.sh <project> --first`), then the Atlas shows the first app comparison; pass 2 (`--rest`) runs in the background |
+| R2 | `network` | `network` | per app: the handles that really promote it, with evidence, starting from the creators R1 found → the handle ledger, `<app>/candidates.tsv`, `NETWORK.md`; then the user checks the kept creators' profile links in chat (`state.py to-check`, `state.py checked`) |
+| R3 | `harvest` | `harvest` | per handle the user checked: `posts.json`, `index.tsv`, `covers/`, `HOOKS.md`. Breadth first: pass 1 is the top three handles of every app (`harvest.sh <project> --first`), then the Atlas shows the first app comparison; pass 2 (`--rest`) runs in the background |
 | R4 | `deepen` | `deepen` | per app, top 5 accounts by views: their best posts as `video.mp4` or `slide-NN.jpg`, plus `notes.md` |
 | R5 | `teardown` | `teardown` | one `<app>/TEARDOWN.md` per app — thirteen fixed headings — and the pick of the best video post worth recreating |
 

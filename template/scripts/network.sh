@@ -1,12 +1,23 @@
 #!/usr/bin/env bash
 # Stage R2: for one app, find the handles that really promote it.
 #
-#   scripts/network.sh <project> <app> <keyword|url> [...]     search; write candidates.tsv
+#   scripts/network.sh <project> <app> [<keyword|url> ...]     search; write candidates.tsv
 #   scripts/network.sh <project> <app> --comments <post-url> [...]   read the comments of posts
 #
-# Keywords are the app's name in its variants. An argument that starts with https:// is
-# a TikTok page -- a hashtag page, or the app's sound page, which lists every post that
-# used it, named or not. Both cost about $0.00045 a result.
+# It starts from the creators R1 already found: every post in R1's searches that names
+# the app is read first, for free. The searches only find more:
+#   - the post search, per keyword, over the last six months and the last month
+#     ($0.00045 a result, MAXITEMS 40 a window); a keyword R1 already searched is copied
+#   - the slideshow search, per keyword (the Photo tab, $0.0015 a page of 20; PHOTO=0 skips it)
+#   - the account search on the app's name (the first keyword; ACCOUNT_QUERY to change
+#     it), $0.000556 for up to 20 accounts: the handle and display name are the proof
+#   - the bio of each account found, and of the biggest handles with no other evidence
+#     (BIOS, 30), $0.00015 each, cached for every app so no bio is read twice
+# With no keyword, only R1's creators, the account search and the bios run.
+#
+# Keywords are the app's name in its variants, the name first. An argument that starts
+# with https:// is a TikTok page -- a hashtag page, or the app's sound page, which lists
+# every post that used it, named or not. $0.00045 a result.
 #
 # --comments is for the hidden promoters: the app is on the screen but not in the
 # caption, and the comments ask "what app is this". It reads the top comments of the
@@ -14,7 +25,7 @@
 # endpoint, billed per call: $0.00375 a post, whatever the count.
 set -euo pipefail
 
-[ $# -ge 3 ] || { echo "usage: $0 <project> <app> <keyword|url> [...]  |  --comments <post-url> [...]" >&2; exit 2; }
+[ $# -ge 2 ] || { echo "usage: $0 <project> <app> [<keyword|url> ...]  |  --comments <post-url> [...]" >&2; exit 2; }
 NAME=$1; APP=$2; shift 2
 
 . "$(cd "$(dirname "$0")" && pwd)/monid.sh"
@@ -26,7 +37,7 @@ MAXITEMS="${MAXITEMS:-40}"
 CALLS=0
 
 # ---------------------------------------------------------------- comments
-if [ "$1" = "--comments" ]; then
+if [ "${1:-}" = "--comments" ]; then
   shift
   mkdir -p "$DIR/comments"
   MAXC="${MAXC:-40}"
@@ -78,83 +89,185 @@ PY
 fi
 
 # ---------------------------------------------------------------- searches
-mkdir -p "$DIR/searches"
+# Step 1 is free: the creators R1 already found. candidates.tsv starts from every post in
+# research/<project>/searches/ (R1) that names this app (caption, hashtag, handle, display
+# name, sound or bio), with the source "r1". The searches below only find more.
+#
+# A keyword R1 already searched is not searched again: its file is copied from R1 (free).
+# Every post search runs over $POST_WINDOWS (no all-time search); the slideshow search
+# (the Photo tab) runs beside it, once per keyword.
+R1="$(research_dir "$NAME")/searches"
+mkdir -p "$DIR/searches/accounts" "$R1/profiles"
+PHOTO="${PHOTO:-1}"
+PHOTO_CALLS=0; ACCOUNT_CALLS=0; BIO_CALLS=0
+from_r1() {  # <file name>: copy R1's file of the same search, if it has one
+  if [ ! -s "$DIR/searches/$1" ] && [ -s "$R1/$1" ] && json_rows "$R1/$1" >/dev/null; then
+    cp "$R1/$1" "$DIR/searches/$1"; echo "  R1 already searched this: copied, free"
+  fi
+}
+FIRST_KW=""
 for KW in "$@"; do
   case "$KW" in
     https://*) SLUG=$(printf '%s' "$KW" | sed -E 's#https?://[^/]+/##' | tr '[:upper:]/?=&' '[:lower:]----' | tr -cd 'a-z0-9-' | cut -c1-60)
                INPUT="{\"startUrls\":[\"$KW\"],\"maxItems\":$MAXITEMS}"
                RANGES="PAGE" ;;
     *)         SLUG=$(printf '%s' "$KW" | tr '[:upper:] ' '[:lower:]-' | tr -cd 'a-z0-9-')
-               RANGES="ALL_TIME LAST_THREE_MONTHS" ;;
+               RANGES="$POST_WINDOWS"
+               [ -n "$FIRST_KW" ] || FIRST_KW=$KW ;;
   esac
   for RANGE in $RANGES; do
     OUT="$DIR/searches/$SLUG.$RANGE.json"
     echo "== $KW ($RANGE) =="
-    [ "$RANGE" = PAGE ] || INPUT="{\"keywords\":[\"$KW\"],\"sortType\":\"MOST_LIKED\",\"dateRange\":\"$RANGE\",\"maxItems\":$MAXITEMS}"
+    [ "$RANGE" = PAGE ] || { INPUT="{\"keywords\":[\"$KW\"],\"sortType\":\"MOST_LIKED\",\"dateRange\":\"$RANGE\",\"maxItems\":$MAXITEMS}"; from_r1 "$SLUG.$RANGE.json"; }
     BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
     monid_run apify /apidojo/tiktok-scraper "$INPUT" "$OUT"
     [ "$BEFORE" = 0 ] && CALLS=$((CALLS + 1))
   done
+  if [ "$RANGES" != PAGE ] && [ "$PHOTO" != 0 ]; then
+    OUT="$DIR/searches/photo.$SLUG.p0.json"
+    echo "== $KW (slideshows) =="
+    from_r1 "photo.$SLUG.p0.json"
+    BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
+    monid_run tikhub /api/v1/tiktok/web/fetch_search_photo \
+      "{\"keyword\":\"$KW\",\"count\":\"20\",\"offset\":\"0\"}" "$OUT" || true
+    [ "$BEFORE" = 0 ] && [ -s "$OUT" ] && PHOTO_CALLS=$((PHOTO_CALLS + 1))
+  fi
 done
+
+# The account search: the app's name (the first keyword; the app's ledger name with no
+# keyword), up to 20 accounts as TikTok search ranks them. It matches the handle and the
+# display name, not the bio (tested Dec 2026): the bio is read below.
+QUERY=${ACCOUNT_QUERY:-${FIRST_KW:-$(printf '%s' "$APP" | tr '-' ' ')}}
+QSLUG=$(printf '%s' "$QUERY" | tr '[:upper:] ' '[:lower:]-' | tr -cd 'a-z0-9-')
+OUT="$DIR/searches/accounts/$QSLUG.json"
+echo "== accounts named \"$QUERY\" =="
+BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
+monid_run everyinfra /tiktok/user_search "{\"keyword\":\"$QUERY\"}" "$OUT" || true
+[ "$BEFORE" = 0 ] && [ -s "$OUT" ] && ACCOUNT_CALLS=1
 
 # candidates.tsv: one row per handle, with the evidence columns the decision needs.
 #   names_app   the caption or a hashtag contains the app's name, in how many posts
 #   in_handle   the handle or the display name contains it
 #   in_sound    the post's sound is the app's own original sound
-# A row with zeros in all three is a candidate for `reject`, or for --comments if the
+#   in_bio      the bio names the app (from a slideshow post, or a profile read below)
+#   slideshows  how many of its posts found are slideshows
+#   source      where the handle came from: r1 (R1's searches), r2 (these searches),
+#               account (the account search); several when several found it
+# A row with no evidence anywhere is a candidate for `reject`, or for --comments if the
 # post is big enough to matter.
-echo
-echo "== candidates =="
-python3 - "$DIR" "$APP" <<'PY'
+build() {  # <mode>: tsv writes candidates.tsv; need prints the handles whose bio is unread
+  python3 - "$DIR" "$APP" "$R1" "$SCRIPTS_DIR" "$1" "${BIOS:-30}" <<'PY'
 import glob, json, os, re, sys
-d, app = sys.argv[1], sys.argv[2]
+d, app, r1, scripts, mode, bios = sys.argv[1:7]
+sys.path.insert(0, scripts)
+from research_rows import rows as read_rows
 tok = re.sub(r"[^a-z0-9]", "", app.lower())
 def has(s):
     if isinstance(s, dict): s = s.get("name")
-    return tok in re.sub(r"[^a-z0-9]", "", (s or "").lower())
+    return bool(tok) and tok in re.sub(r"[^a-z0-9]", "", (s or "").lower())
+def bio_of(h):
+    f = os.path.join(r1, "profiles", f"{h}.json")
+    if not os.path.exists(f): return None
+    try: t = open(f, encoding="utf-8").read(); j = json.loads(t, strict=False)
+    except Exception: return None
+    if j.get("missing"): return ""
+    m = re.search(r'"signature"\s*:\s*("(?:[^"\\]|\\.)*")', t)
+    return json.loads(m.group(1)) if m else ""
 H = {}
-for f in sorted(glob.glob(os.path.join(d, "searches", "*.json"))):
-    try:
-        rows = json.load(open(f))
-    except Exception:
-        continue
-    for r in rows if isinstance(rows, list) else []:
-        if not isinstance(r, dict):
-            continue
+def entry(u, name, followers, src):
+    e = H.setdefault(u, {"name": name or "", "followers": followers or "", "posts": 0, "names": 0,
+                         "sound": 0, "slides": 0, "bio": None, "best": None, "ids": set(), "src": set(), "videos": None})
+    e["src"].add(src)
+    if not e["name"] and name: e["name"] = name
+    if not e["followers"] and followers: e["followers"] = followers
+    return e
+def add(r, src):
+    ch = r.get("channel") or {}
+    u = ch.get("username") or ""
+    if not u: return
+    e = entry(u, ch.get("name"), ch.get("followers"), src)
+    if ch.get("bio"): e["bio"] = ch["bio"]
+    if r.get("id") in e["ids"]: return
+    e["ids"].add(r.get("id")); e["posts"] += 1
+    if r.get("slideshow"): e["slides"] += 1
+    if has(r.get("title")) or any(has(h) for h in r.get("hashtags") or []): e["names"] += 1
+    song = r.get("song") or {}
+    if has(song.get("title")) or has(song.get("artist")): e["sound"] += 1
+    if e["best"] is None or (r.get("views") or 0) > (e["best"].get("views") or 0): e["best"] = r
+# R1: only the posts that name the app, and every post of a creator whose handle, name or bio does
+for f in sorted(glob.glob(os.path.join(r1, "*.json"))):
+    for r in read_rows(f):
         ch = r.get("channel") or {}
-        u = ch.get("username") or ""
-        if not u:
-            continue
-        e = H.setdefault(u, {"name": ch.get("name") or "", "followers": ch.get("followers") or "",
-                             "posts": 0, "names": 0, "sound": 0, "best": None, "ids": set()})
-        if r.get("id") in e["ids"]:
-            continue
-        e["ids"].add(r.get("id")); e["posts"] += 1
-        if has(r.get("title")) or any(has(h) for h in r.get("hashtags") or []):
-            e["names"] += 1
-        song = r.get("song") or {}
-        if has(song.get("title")) or has(song.get("artist")):
-            e["sound"] += 1
-        if e["best"] is None or (r.get("views") or 0) > (e["best"].get("views") or 0):
-            e["best"] = r
+        if (has(r.get("title")) or any(has(h) for h in r.get("hashtags") or []) or has(ch.get("username"))
+                or has(ch.get("name")) or has(ch.get("bio")) or has((r.get("song") or {}).get("title"))):
+            add(r, "r1")
+for f in sorted(glob.glob(os.path.join(d, "searches", "*.json"))):
+    for r in read_rows(f):
+        add(r, "r2")
+for f in sorted(glob.glob(os.path.join(d, "searches", "accounts", "*.json"))):
+    try: res = json.load(open(f)).get("results") or []
+    except Exception: res = []
+    for a in res:
+        u = a.get("username") or ""
+        if not u: continue
+        e = entry(u, a.get("display_name"), a.get("follower_count"), "account")
+        e["videos"] = a.get("video_count")
+for u, e in H.items():
+    if e["bio"] is None: e["bio"] = bio_of(u)
+def evidence(u, e):
+    return e["names"] or e["sound"] or has(u) or has(e["name"]) or has(e["bio"])
+if mode == "need":
+    # the bios worth one cheap read: accounts the search found (with posts), then the
+    # biggest handles with no evidence yet -- a creator whose posts hide the app often says it in the bio
+    need = [u for u, e in H.items() if e["bio"] is None and "account" in e["src"] and e["videos"] != 0 and not evidence(u, e)]
+    rest = sorted((u for u, e in H.items() if e["bio"] is None and u not in need and not evidence(u, e)),
+                  key=lambda u: -((H[u]["best"] or {}).get("views") or 0))
+    print("\n".join((need + rest)[:int(bios)]))
+    sys.exit(0)
 out = os.path.join(d, "candidates.tsv")
+def views(e): return (e["best"] or {}).get("views") or 0
 with open(out, "w") as fh:
-    fh.write("handle\tname\tfollowers\tposts\tnames_app\tin_handle\tin_sound\tbest_views\tbest_url\tcaption\n")
-    for u, e in sorted(H.items(), key=lambda kv: (-(kv[1]["names"] + kv[1]["sound"] > 0), -(kv[1]["best"].get("views") or 0))):
-        b = e["best"]
+    fh.write("handle\tname\tfollowers\tposts\tnames_app\tin_handle\tin_sound\tin_bio\tslideshows\tsource\tbest_views\tbest_url\tprofile\tbio\tcaption\n")
+    for u, e in sorted(H.items(), key=lambda kv: (-bool(evidence(*kv)), -views(kv[1]))):
+        b = e["best"] or {}
         cap = (b.get("title") or "").replace("\n", " ").replace("\t", " ")[:160]
+        bio = (e["bio"] or "").replace("\n", " ").replace("\t", " ")[:160]
         fh.write("\t".join(str(x) for x in [
-            u, e["name"].replace("\t", " "), e["followers"], e["posts"], e["names"],
+            u, (e["name"] or "").replace("\t", " "), e["followers"], e["posts"], e["names"],
             "yes" if has(u) or has(e["name"]) else "no", e["sound"],
-            b.get("views") or 0, b.get("postPage") or "", cap]) + "\n")
-yes = sum(1 for e in H.values() if e["names"] or e["sound"] or has(e["name"]))
-print(f"{len(H)} handles -> {out}")
-print(f"{yes} carry the app's name in a caption, hashtag, handle or sound; {len(H) - yes} do not")
+            "?" if e["bio"] is None else ("yes" if has(e["bio"]) else "no"), e["slides"],
+            ",".join(sorted(e["src"])), views(e), b.get("postPage") or "",
+            f"https://www.tiktok.com/@{u}", bio, cap]) + "\n")
+yes = sum(1 for u, e in H.items() if evidence(u, e))
+r1n = sum(1 for e in H.values() if "r1" in e["src"])
+print(f"{len(H)} handles -> {out}  ({r1n} carried over from R1)")
+print(f"{yes} carry the app's name in a caption, hashtag, handle, display name, sound or bio; {len(H) - yes} do not")
 PY
+}
+SCRIPTS_DIR="$(cd "$(dirname "$0")" && pwd)"
 
-if [ "$CALLS" -gt 0 ]; then
-  USD=$(python3 -c "print(f'{$CALLS * $MAXITEMS * $PER_RESULT:.4f}')")
-  spend "$NAME" "$USD" "R2 network/$APP: $CALLS searches x $MAXITEMS results"
+# The bios: one cheap profile read each (litescrape, $0.00015; a missing account is
+# free), cached in research/<project>/searches/profiles/ for every app, so no bio is paid
+# for twice. BIOS caps the reads per run (30).
+NEED=$(build need)
+if [ -n "$NEED" ]; then
+  echo
+  echo "== bios: $(printf '%s\n' "$NEED" | grep -c .) to read =="
+  for H in $NEED; do
+    P="$R1/profiles/$H.json"
+    BEFORE=$([ -s "$P" ] && echo 1 || echo 0)
+    monid_try litescrape /tiktok/profile "{\"handle\":\"$H\"}" "$P" || { echo "  @$H: no answer, skipped"; continue; }
+    [ "$BEFORE" = 0 ] && ! grep -q '"missing"' "$P" && BIO_CALLS=$((BIO_CALLS + 1))
+  done
+fi
+
+echo
+echo "== candidates =="
+build tsv
+
+if [ "$CALLS" -gt 0 ] || [ "$PHOTO_CALLS" -gt 0 ] || [ "$ACCOUNT_CALLS" -gt 0 ] || [ "$BIO_CALLS" -gt 0 ]; then
+  USD=$(python3 -c "print(f'{$CALLS * $MAXITEMS * $PER_RESULT + $PHOTO_CALLS * $PER_PHOTO_PAGE + $ACCOUNT_CALLS * $PER_ACCOUNT_SEARCH + $BIO_CALLS * $PER_PROFILE:.4f}')")
+  spend "$NAME" "$USD" "R2 network/$APP: $CALLS post searches x $MAXITEMS results, $PHOTO_CALLS slideshow searches, $ACCOUNT_CALLS account search, $BIO_CALLS bios"
 fi
 
 echo
@@ -162,3 +275,4 @@ echo "next: read $DIR/candidates.tsv. Evidence in, no evidence out:"
 echo "      scripts/state.py handle $NAME $APP <handle> \"<the evidence>\""
 echo "      scripts/state.py reject $NAME <handle> \"<why>\""
 echo "      a big post with no name anywhere: scripts/network.sh $NAME $APP --comments <best_url>"
+echo "      then the user's check, before any harvest: scripts/state.py to-check $NAME"

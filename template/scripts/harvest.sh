@@ -12,6 +12,10 @@
 # passes use the same maxItems, so no account is ever scraped twice. The top handles are
 # the app's own account first, then the best post in candidates.tsv (R2).
 #
+# Only the creators the user checked are harvested (the network skill, § The user's check:
+# state.py checked). An unchecked handle is skipped with a note, whichever way it is named.
+# A creator already harvested under another app is copied from there, not paid for again.
+#
 # Serial by design (RULE 13) and resumable at every step: an account with posts.json
 # is not re-scraped, a cover that is on disk is not re-downloaded, and a batch with a
 # hooks-NN.md is not re-read. Interrupt it whenever; re-run it to continue.
@@ -36,8 +40,11 @@ def num(v):
         return int(float(v or 0))
     except ValueError:
         return 0
+unchecked = 0
 for app, row in (p.get("research") or {}).get("apps", {}).items():
-    hs = row.get("handles") or {}
+    allh = row.get("handles") or {}
+    hs = {h: r for h, r in allh.items() if r.get("checked") == "yes" or r.get("harvested") == "yes"}
+    unchecked += len(allh) - len(hs)
     cand = {}
     f = os.path.join(rdir, app, "candidates.tsv")
     if os.path.exists(f):
@@ -47,6 +54,8 @@ for app, row in (p.get("research") or {}).get("apps", {}).items():
     pick = ranked[:top] if mode == "--first" else [h for h in ranked if hs[h].get("harvested") != "yes"]
     if pick:
         print(f"{app}\t{','.join(pick)}")
+if unchecked:
+    print(f"{unchecked} handles are not checked by the user yet and wait: scripts/state.py to-check {name}", file=sys.stderr)
 PY
 )
   [ -n "$PLAN" ] || { echo "nothing to harvest: no handles in the ledger$([ "$MODE" = --rest ] && echo ' that are not harvested yet')" >&2; exit 0; }
@@ -85,13 +94,33 @@ else
   HANDLES=$(printf '%s' "$WHO" | tr ',' ' ' | sed 's/@//g')
 fi
 
+# The user's check: only the handles the user confirmed (or harvested before the check existed).
+CHECKED=$(python3 - "$PROJ_ROOT/pipeline/state/pipeline.json" "$NAME" "$APP" <<'PY'
+import json, sys
+p = (json.load(open(sys.argv[1])).get("projects") or {}).get(sys.argv[2]) or {}
+hs = (((p.get("research") or {}).get("apps") or {}).get(sys.argv[3]) or {}).get("handles") or {}
+print(" ".join(h for h, r in hs.items() if r.get("checked") == "yes" or r.get("harvested") == "yes"))
+PY
+)
+
 COUNT=0
 for HANDLE in $HANDLES; do
+  case " $CHECKED " in *" $HANDLE "*) ;; *)
+    echo "  $HANDLE: not checked by the user -- skipped (scripts/state.py to-check $NAME)"; continue ;; esac
   H="$DIR/$HANDLE"
   JSON="$H/posts.json"
   mkdir -p "$H/covers"
   echo
   echo "===== $HANDLE ====="
+  # No creator is paid for twice: the same handle harvested under another app is copied.
+  if [ ! -s "$JSON" ]; then
+    for OTHER in "$(research_dir "$NAME")"/*/"$HANDLE"/posts.json; do
+      [ -s "$OTHER" ] && [ "$OTHER" != "$JSON" ] || continue
+      cp -R "$(dirname "$OTHER")/." "$H/"
+      echo "  harvested already under $(basename "$(dirname "$(dirname "$OTHER")")"): copied, free"
+      break
+    done
+  fi
 
   BEFORE=$([ -s "$JSON" ] && echo 1 || echo 0)
   monid_run apify /apidojo/tiktok-profile-scraper \

@@ -8,6 +8,12 @@ description: Stage R1 — find up to five apps in the niche that are promoting o
     scripts/apps.sh <project> "<keyword>" ["<keyword>" ...]
     scripts/apps.sh <project> --expand              # keywords for the next round
 
+Each keyword runs three searches: the post search over the last six months and over
+the last month (`<kw>.LAST_SIX_MONTHS.json`, `<kw>.THIS_MONTH.json`; there is no
+all-time search) and the slideshow search beside it (`photo.<kw>.p0.json`, TikTok's
+Photo tab, one page of 20; it has no date filter, so the scan keeps only its posts of
+the last six months). `PHOTO=0` leaves the slideshow search out.
+
 Writes `research/<project>/searches/*.json`, then rebuilds three tables from every
 search ever run: `scan.tsv` (recurring terms), `handles.tsv` (one row per handle with
 its best post) and `searches.tsv` (the search log).
@@ -67,10 +73,11 @@ Do it in this order, in one message, once the round-1 keyword list is ready:
      keywords like `<niche> app`; it returns the top posts for each, with the account,
      the caption, the hashtags and the views. From those I find the apps in your niche
      that are promoted on TikTok."
-   - **What it costs.** It bills per result, $0.00045. Each keyword is two searches at
-     40 results (all time and the last three months): about $0.036 a keyword. Say the
-     figure of round 1 (six keywords: about $0.22) and of all of R1 (a cap of about
-     $0.60 covers three rounds of six new keywords). A keyword already searched is free.
+   - **What it costs.** The post search bills per result, $0.00045. Each keyword is two
+     post searches at 40 results (the last six months and the last month; there is no
+     all-time search) and one slideshow search ($0.0015 a page of 20): about $0.038 a
+     keyword. Say the figure of round 1 (six keywords: about $0.23) and of all of R1 (a
+     cap of about $0.70 covers three rounds of six new keywords). A keyword already searched is free.
      Label the figures computed (rule 8).
    - **When it is spent.** Only with the user's yes on a cap. "Nothing is spent until you
      say yes to a cap for this stage. I cannot go over it: the script refuses a round
@@ -103,7 +110,7 @@ own yes on its figure.
 
 ## While round 1 runs: the rivals the user already knows
 
-Round 1 takes a while: twelve searches or so, one at a time (rule 13). Start it in the
+Round 1 takes a while: eighteen searches or so, one at a time (rule 13). Start it in the
 background (in Claude Code, a background Bash command; in Codex, a background shell) so
 the conversation stays open. Then, in the same turn, ask the user one question:
 
@@ -188,4 +195,6 @@ Rejected terms matter: without them the next round re-examines them.
     scripts/state.py set <project> apps done
 
 Report: rounds run, keywords searched, computed spend against the cap, and the app ledger with one line
-of evidence per app. Then run the `network` skill on the first app.
+of evidence per app. Then run the `network` skill on the first app. Keep the search
+files: the posts and creators that name each app are where R2 starts, for free (the
+`network` skill, § Start from R1).

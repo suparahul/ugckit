@@ -2,6 +2,11 @@
 # Stage R1: find the apps in the niche. Keyword searches through Monid, then one scan of
 # everything that came back: which names, hashtags and handles keep recurring.
 #
+# Each keyword is three searches: the post search over the last six months and over the
+# last month (no all-time search), and the slideshow search (the Photo tab, its posts of
+# the last six months). The posts and creators that name each app stay in searches/:
+# R2 (network.sh) starts each app's promoters from them.
+#
 #   scripts/apps.sh <project> <keyword> [keyword ...]
 #   scripts/apps.sh <project> --expand [app ...]      # keywords for the next round
 #
@@ -13,7 +18,8 @@
 #
 # Run it in rounds. Each round the agent reads scan.tsv, decides which apps are real,
 # expands the keyword list from what it saw, and runs again. A keyword that was already
-# searched costs nothing the second time. MAXITEMS defaults to 40 -- larger than a
+# searched costs nothing the second time. PHOTO=0 leaves the slideshow search out.
+# MAXITEMS defaults to 40 -- larger than a
 # normal search on purpose: this is where the whole research is aimed, so a cent more
 # here is cheaper than a wrong account at R3.
 set -euo pipefail
@@ -26,7 +32,9 @@ DIR="$(research_dir "$NAME")"
 mkdir -p "$DIR/searches"
 
 MAXITEMS="${MAXITEMS:-40}"
-CALLS=0
+PHOTO="${PHOTO:-1}"
+CALLS=0; PHOTO_CALLS=0
+SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 
 if [ "${1:-}" = "--expand" ]; then
   shift
@@ -35,23 +43,22 @@ if [ "${1:-}" = "--expand" ]; then
     set -- $(python3 "$(dirname "$0")/state.py" apps "$NAME" 2>/dev/null | cut -f1)
     [ $# -gt 0 ] || { echo "no apps in the ledger yet -- scripts/state.py app $NAME <app>" >&2; exit 1; }
   fi
-  python3 - "$DIR" "$@" <<'PY2'
+  python3 - "$DIR" "$SCRIPTS" "$@" <<'PY2'
 import collections, glob, json, os, re, sys
-d, apps = sys.argv[1], sys.argv[2:]
+d, apps = sys.argv[1], sys.argv[3:]
+sys.path.insert(0, sys.argv[2])
+from research_rows import rows as read_rows, stem_of
 STOP = {"fyp", "foryou", "foryoupage", "viral", "tiktok", "trending", "fy", "xyzbca",
         "parati", "fypage", "foryourpage", "viralvideo", "capcut", "app", "apps", "the",
         "this", "that", "best", "new", "free", "my", "an", "a", "your", "our", "one"}
 rows = []
 for f in glob.glob(os.path.join(d, "searches", "*.json")):
-    try:
-        rows += [r for r in json.load(open(f)) if isinstance(r, dict)]
-    except Exception:
-        pass
+    rows += read_rows(f)
 seen = set()
 rows = [r for r in rows if not (r.get("id") in seen or seen.add(r.get("id")))]
 already = set()
 for f in glob.glob(os.path.join(d, "searches", "*.json")):
-    already.add(os.path.basename(f).split(".")[0])
+    already.add(stem_of(f)[0])
 def tags(r):
     return [h if isinstance(h, str) else str((h or {}).get("name") or "") for h in (r.get("hashtags") or [])]
 suggest = []
@@ -63,7 +70,7 @@ for app in apps:
     for r in rows:
         ch = r.get("channel") or {}
         blob = re.sub(r"[^a-z0-9]", "", " ".join([r.get("title") or "", ch.get("name") or "",
-                                                  ch.get("username") or ""] + tags(r)).lower())
+                                                  ch.get("username") or "", ch.get("bio") or ""] + tags(r)).lower())
         if key in blob:
             hits.append(r)
     print(f"== {app}: {len(hits)} posts name it, {len({(r.get('channel') or {}).get('username') for r in hits})} handles ==")
@@ -125,30 +132,31 @@ monid_ready || exit 1
 # The R1 cap: the user approves the whole stage once, with a ceiling (state.py cap <p> r1
 # <usd>), and the rounds run without a yes each. A round that would take the R1 spend over
 # the ceiling stops here, before any call. Only searches not on disk cost anything.
-NEW=0
+NEW=0; NEWPH=0
 for KW in "$@"; do
   SLUG=$(printf '%s' "$KW" | tr '[:upper:] ' '[:lower:]-' | tr -cd 'a-z0-9-')
-  for RANGE in ALL_TIME LAST_THREE_MONTHS; do
+  for RANGE in $POST_WINDOWS; do
     [ -s "$DIR/searches/$SLUG.$RANGE.json" ] || NEW=$((NEW + 1))
   done
+  [ "$PHOTO" = 0 ] || [ -s "$DIR/searches/photo.$SLUG.p0.json" ] || NEWPH=$((NEWPH + 1))
 done
 IFS=$'\t' read -r CAP SPENT < <(python3 "$(dirname "$0")/state.py" cap "$NAME" r1 2>/dev/null || printf 'none\t0\n')
-EST=$(python3 -c "print(f'{$NEW * $MAXITEMS * $PER_RESULT:.4f}')")
+EST=$(python3 -c "print(f'{$NEW * $MAXITEMS * $PER_RESULT + $NEWPH * $PER_PHOTO_PAGE:.4f}')")
 if [ "${CAP:-none}" != none ]; then
   if python3 -c "import sys; sys.exit(0 if ${SPENT:-0} + $EST > $CAP + 1e-9 else 1)"; then
-    echo "this round is $NEW new searches, about \$$EST; R1 has spent \$$SPENT of the \$$CAP the user" >&2
+    echo "this round is $NEW new post searches and $NEWPH slideshow searches, about \$$EST; R1 has spent \$$SPENT of the \$$CAP the user" >&2
     echo "approved. It would go over the cap, so nothing ran. Drop keywords, or ask the user for a" >&2
     echo "new cap and record it: scripts/state.py cap $NAME r1 <usd>" >&2
     exit 3
   fi
-  echo "R1 cap: \$$SPENT spent of \$$CAP; this round adds about \$$EST ($NEW new searches)"
+  echo "R1 cap: \$$SPENT spent of \$$CAP; this round adds about \$$EST ($NEW post searches, $NEWPH slideshow searches)"
 else
   echo "no R1 cap recorded (scripts/state.py cap $NAME r1 <usd>): this round is about \$$EST"
 fi
 
 for KW in "$@"; do
   SLUG=$(printf '%s' "$KW" | tr '[:upper:] ' '[:lower:]-' | tr -cd 'a-z0-9-')
-  for RANGE in ALL_TIME LAST_THREE_MONTHS; do
+  for RANGE in $POST_WINDOWS; do
     OUT="$DIR/searches/$SLUG.$RANGE.json"
     echo "== $KW ($RANGE) =="
     BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
@@ -157,6 +165,16 @@ for KW in "$@"; do
       "$OUT"
     [ "$BEFORE" = 0 ] && CALLS=$((CALLS + 1))
   done
+  # The slideshow search: the Photo tab, one page of 20. No date filter on the server; the
+  # scan keeps the posts of the last six months (research_rows.py).
+  if [ "$PHOTO" != 0 ]; then
+    OUT="$DIR/searches/photo.$SLUG.p0.json"
+    echo "== $KW (slideshows) =="
+    BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
+    monid_run tikhub /api/v1/tiktok/web/fetch_search_photo \
+      "{\"keyword\":\"$KW\",\"count\":\"20\",\"offset\":\"0\"}" "$OUT" || true
+    [ "$BEFORE" = 0 ] && [ -s "$OUT" ] && PHOTO_CALLS=$((PHOTO_CALLS + 1))
+  fi
 done
 
 # The scan. Every search file ever run for this project, read together. Three tables:
@@ -167,9 +185,11 @@ done
 #                a word instead of a network is visible and not repeated.
 echo
 echo "== scan =="
-python3 - "$DIR" <<'PY'
+python3 - "$DIR" "$SCRIPTS" <<'PY'
 import collections, glob, json, os, re, sys
 d = sys.argv[1]
+sys.path.insert(0, sys.argv[2])
+from research_rows import rows as read_rows, stem_of
 STOP = {"fyp", "foryou", "foryoupage", "viral", "tiktok", "trending", "fy", "xyzbca",
         "parati", "fypage", "foryourpage", "viralvideo", "capcut", "app", "apps", "the",
         "this", "that", "best", "new", "free", "my", "an", "a"}
@@ -186,13 +206,8 @@ def add(term, kind, r, u):
         e["kind"] = kind
 
 for f in sorted(glob.glob(os.path.join(d, "searches", "*.json"))):
-    try:
-        rows = json.load(open(f))
-    except Exception:
-        continue
-    rows = [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
-    stem = os.path.basename(f)[:-5]
-    kw, _, rng = stem.rpartition(".")
+    rows = read_rows(f)
+    kw, rng = stem_of(f)
     hs = set()
     for r in rows:
         ch = r.get("channel") or {}
@@ -252,13 +267,14 @@ for t, e in sorted(terms.items(), key=lambda kv: (-kv[1]["posts"], -kv[1]["views
         print(f"  {t:<28} {e['kind']:<8} {e['posts']:>3} posts {e['views']:>12,} views  {len(e['handles'])} handles")
 PY
 
-if [ "$CALLS" -gt 0 ]; then
-  USD=$(python3 -c "print(f'{$CALLS * $MAXITEMS * $PER_RESULT:.4f}')")
-  spend "$NAME" "$USD" "R1 apps: $CALLS searches x $MAXITEMS results"
+if [ "$CALLS" -gt 0 ] || [ "$PHOTO_CALLS" -gt 0 ]; then
+  USD=$(python3 -c "print(f'{$CALLS * $MAXITEMS * $PER_RESULT + $PHOTO_CALLS * $PER_PHOTO_PAGE:.4f}')")
+  spend "$NAME" "$USD" "R1 apps: $CALLS post searches x $MAXITEMS results, $PHOTO_CALLS slideshow searches"
 fi
 
 echo
 echo "next: read scan.tsv. A term that is an app, with several handles behind it, goes in"
 echo "      the ledger: scripts/state.py app $NAME <app>. Then get the next round's keywords"
 echo "      from the apps you confirmed: scripts/apps.sh $NAME --expand"
-echo "      or move on: scripts/network.sh $NAME <app> \"<app name>\" ..."
+echo "      or move on: scripts/network.sh $NAME <app> \"<app name>\" ...  (it starts"
+echo "      from the creators these searches already found for that app)"

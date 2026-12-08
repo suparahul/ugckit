@@ -48,6 +48,11 @@ Three facts about the general search door: `publish_time` and `sort_type` are ap
 the server; pages overlap a little (de-duplicate by id), and the next page's `offset` is
 the previous page's `cursor`, not `offset + count`.
 
+The Photo tab door is also the slideshow search of R1 and R2 (`apps.sh`, `network.sh`).
+It was compared with `anyapi /tiktok.search_photos` in Dec 2026 on three cat care
+keywords: the same Photo tab (18 to 19 of TikHub's 20 posts also in anyapi's 30), the
+same share of recent posts, and TikHub cheaper per post. TikHub stays.
+
 Three facts about the Photo tab door, so you do not look for parameters it does not
 have: there is no sort and no date filter (both are local; extra params are ignored);
 most of the tab is older than 90 days (about 10 recent posts per 100); TikTok

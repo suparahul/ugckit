@@ -30,6 +30,10 @@ feedback notes of a state file written before are shown read-only by `show`.
     state.py handles <project> [app]                # the handle ledger, as tsv
     state.py reject <project> <handle> <reason>     # a false positive, so it is never re-examined
     state.py rejected <project>
+    state.py to-check <project> [app]               # the kept handles the user has not checked yet,
+                                                    # as profile links: the list sent in chat
+    state.py checked <project> <handle> [...]       # the user opened the profile and confirmed a
+                                                    # dedicated promoter; only these are harvested
 """
 import json, os, sys, time
 
@@ -55,7 +59,7 @@ NUM = {s: f"R{i}" for i, s in enumerate(RESEARCH, 0)}
 NUM.update({s: f"S{i}" for i, s in enumerate(SLIDESHOW, 1)})
 NUM["setup"] = "0"
 
-HANDLE_KEYS = ("harvested", "deep", "views", "posts", "winner", "evidence", "note", "own")
+HANDLE_KEYS = ("harvested", "deep", "views", "posts", "winner", "evidence", "note", "own", "checked")
 APP_KEYS = ("round", "posts", "views", "evidence", "note", "sound")
 
 EMPTY_RESEARCH = {"niche": "", "product": "", "apps": {}, "rejected": {}}
@@ -315,6 +319,36 @@ def main():
         p["research"]["rejected"][handle] = {"reason": " ".join(a[2:]), "ts": now()}
         save(d)
         print(f"{handle}  rejected: {' '.join(a[2:])}")
+        return
+
+    if cmd == "to-check":
+        if not a:
+            sys.exit("usage: state.py to-check <project> [app]")
+        p = project(load(), a[0])
+        want = a[1] if len(a) > 1 else None
+        rows = [(app, h, r) for app, h, r in all_handles(p, want)
+                if r.get("checked") != "yes" and r.get("harvested") != "yes"]
+        if not rows:
+            print("nothing to check: every kept handle is checked")
+            return
+        for app, h, r in rows:
+            print(f"https://www.tiktok.com/@{h}  ({app})")
+        return
+
+    if cmd == "checked":
+        if len(a) < 2:
+            sys.exit("usage: state.py checked <project> <handle> [handle ...]")
+        d = load()
+        p = project(d, a[0])
+        for handle in (x.lstrip("@") for x in a[1:]):
+            hit = [row for _, h, row in all_handles(p) if h == handle]
+            if not hit:
+                print(f"{handle}  is not in the handle ledger -- add it first: state.py handle {a[0]} <app> {handle}")
+                continue
+            for row in hit:
+                row["checked"] = "yes"
+            print(f"{handle}  checked by the user")
+        save(d)
         return
 
     if cmd == "rejected":
