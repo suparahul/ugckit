@@ -1,21 +1,32 @@
 ---
 name: setup
-description: One-time setup — verify the tools, the brain and the Monid key, then go straight to the user's app and the research. Short on purpose; Supagen (video generation) is not part of it. Run this before any other stage.
+description: One-time setup — the app comes first. The first thing you ask is the user's app (the repo, the App Store link or the website); in the same turn you check the tools and the brain and start the Atlas on its home page, the tracker, so the user sees every phase fill in. The Monid key is not part of setup — it is asked for just in time, before the research first spends (§ 4). Short on purpose; Supagen (video generation) is not part of it. Run this before any other stage.
 ---
 
 # Stage 0 — setup
 
-Runs once per machine + workspace, not once per project. Work through it in order and
-stop at the first thing that fails. Do not proceed to any other stage until
-`scripts/state.py` reports setup done.
+Runs once per machine + workspace, not once per project. Do not proceed to any other
+stage until `scripts/state.py` reports setup done.
 
-**Setup is short, and it offers one path.** ugckit sets up a recurring system of content
-that promotes the user's app: the research of the niche, then a strategy, then the
-handles, then the content plan. Setup checks only what that path needs (the tools, the
-brain, Node, Monid) and then goes straight on to the user's app. **Do not ask the user
+**Setup is short, it offers one path, and the app comes first.** ugckit sets up a
+recurring system of content that promotes the user's app: the research of the niche,
+then a strategy, then the handles, then the content plan. So the first question is
+about the app, not about a key: the one whose repo they can share and connect, or its
+App Store link, or its website. Setup checks only what the first steps need (the tools,
+the brain, Node for the Atlas) and goes straight on to that app. **Do not ask the user
 what they want to do**: there is no fork here. A reference video the user brings is not
 a separate path either: it waits for the plan, where it becomes a video row that
 recreates it (`Recreate`, the `plan` skill).
+
+**The Atlas opens during setup, not after the research.** As soon as the install is
+in place (this folder, with `atlas/`, `scripts/` and the skills), start the Organic
+Factory UI and open its home page: the tracker, "Where the work is", with the eight
+phases of the canvas (1 Setup, 2 The app, 3 Competitor apps, and on to production). The
+user keeps it open and watches each phase fill in as the work goes on.
+
+**The Monid key comes later.** Nothing in setup or in phase 2 (the app) spends money.
+The key is asked for only when the research first needs to spend through it (§ 4),
+and the tracker shows phase 3 waiting on it until then. Do not ask for it in setup.
 
 **Supagen is not part of setup.** It is needed only to generate video. The
 `supagen-setup` skill brings it in just in time: when the reference of a recreation idea
@@ -29,9 +40,9 @@ straight to `supagen-setup`, which takes them to generation:
 
     scripts/supagen.py intent quick-test
 
-Then only step 1 below applies (Monid is not needed for the test), then
-`scripts/state.py set - setup done`, then the `supagen-setup` skill. Never infer this
-from a video file or a vague wish; only the user's explicit words count.
+Then run step 1's checks (the app question does not apply; Node is not required for the
+test), then `scripts/state.py set - setup done`, then the `supagen-setup` skill. Never
+infer this from a video file or a vague wish; only the user's explicit words count.
 
 ## 0. After an update: migrate, once
 
@@ -118,25 +129,57 @@ model is recorded). Its `.mcp.json` and `.cursor/mcp.json` are kept, and so are 
 templates: `ugc-recreation` is now the text route of the character pipeline. Nothing to
 ask; say in one line that video generation keeps working, from planned videos.
 
-## 1. Preflight
+## 1. The first turn: the app question, the checks, the Atlas
+
+**Your first message asks about the app, before any command.** In one or two lines:
+
+> Which app are we growing? Give me the one you can share: the path to its repository
+> on this machine, or its App Store link, or its website. Any of the three works; more
+> is better.
+
+Then, **in the same turn, without waiting for the answer**, do the three things below,
+and end the turn with the question again in one line. The question is the first thing
+the user is asked; nothing else is asked before it.
+
+**a. The checks.**
 
     scripts/doctor.py
 
-Fix everything it marks with a red ✗ before continuing. Common cases:
+Fix everything it marks with a red ✗. Common cases:
 
+- **Node missing or older than 22.18** → red, because the Atlas opens now:
+  https://nodejs.org, or `brew install node`. One command, then wait.
 - **ffmpeg missing** → `brew install ffmpeg` (macOS) or `apt install ffmpeg`.
 - **python deps missing** → `.venv/bin/pip install -r requirements.txt`. (The video packages,
   `requirements-video.txt`, are not part of setup: `supagen-setup` installs them.)
-- **monid missing** → `npm install -g @monid-ai/cli`. The research runs on it: red.
-- **.env missing** or **MONID_API_KEY not set** → step 2.
 
-Node is yellow `!` when missing or older than 22.18, but **install it anyway, now**
-(https://nodejs.org, or `brew install node`): the Atlas, where the user sees the research,
-needs it, and so does `npm` for the line above.
+A red item does not hold back the app question: ask it first, then give the one fix.
+The Monid key and the `monid` CLI are information lines here ("asked for before the
+research first spends, not now"). Leave them: § 4.
 
 The brain (`brain/learnings-slideshows.md`, `SLIDESHOW-ANATOMY.md`,
 `ACCOUNT-ARCHITECTURE.md` and the video files) is red when missing: an older kit
 installed this workspace, so re-run `install.sh`.
+
+**b. The Atlas, on the tracker.** Start it in the background (it keeps running):
+
+    scripts/atlas.sh
+
+Wait for the "serving" line (the first start builds for about 20 seconds; with no
+`atlas/node_modules`, it installs first, a minute or two: say so). Then open the home
+page for the user — `open http://localhost:3210/` on macOS, `xdg-open` on Linux, or
+the agent's own browser pane when it has one — and give the URL as well. With no app
+yet it shows the blank home base: the tracker with phase 1, Setup, in progress, and the
+ask of phase 2. Say in one sentence why: "This is where you watch the work: each phase
+fills in as we go." If Node is missing, the Atlas waits for it; start it right after
+the fix.
+
+**c. Record setup as done.**
+
+    scripts/state.py set - setup done
+
+Phase 1 turns done on the tracker at the next reload, and phase 2, The app, is in
+progress with its ask: the website, the repository path or the App Store link.
 
 **Which agent is reading this.** Claude Code found this file in `.claude/skills/`;
 Codex found it through `.agents/skills`, the link `install.sh` makes to the same folder
@@ -146,23 +189,51 @@ through setup"` picked this skill by name, read `AGENTS.md` for the rules, ran t
 preflight and stopped where told. If the link is missing, the one command is
 `mkdir -p .agents && ln -s ../.claude/skills .agents/skills`, then restart Codex.
 
-**Three things are not checked here, on purpose.** The Codex login (the pictures), the
-posting service (Post Bridge or another scheduler) and Supagen (video generation) are
-connected the first time they are needed, by the `images`, `posting-provider` and
-`supagen-setup` skills. `doctor.py` prints their state as information only. Do not ask
-for any of them now; say once that "logins for pictures and posting come later, when we
-first need them".
+**Four things are not checked here, on purpose.** The Monid key (the research), the
+Codex login (the pictures), the posting service (Post Bridge or another scheduler) and
+Supagen (video generation) are connected the first time they are needed: § 4 of this
+skill, and the `images`, `posting-provider` and `supagen-setup` skills. `doctor.py`
+prints their state as information only. Do not ask for any of them now; say once that
+"the keys and logins come later, each when we first need it, and I say so first".
 
-## 2. The Monid key
+## 2. The app
 
-One secret has to end up in `.env`: `MONID_API_KEY`. The research spends against it,
-so setup does not finish without it. The command also registers the key with the monid
-CLI, which keeps its own store and ignores `.env`; `doctor.py` checks both places. Monid
-publishes its own agent instructions at https://monid.ai/SKILL.md — `./ugckit key` is
-their "keys add" step done safely; the optional `monid setup --client <your-agent-name>
---email <their email>` signal you may run if they agree.
+When the user answers, run the `product` skill (phase 2 of the slideshow path,
+`AGENTS.md` § The slideshow path). It is free: an App Store lookup, a website fetch or
+a read of the repo. If they have only a niche or an app name, `product` records the
+phrase; the app itself is read when they have one. Point them at the tracker when
+`APP.md` and `product.json` are written: phase 2 fills, and the home base moves to
+`http://localhost:3210/app/<slug>`.
 
-There is one command, and it takes no arguments:
+## 3. Then the research
+
+After the user confirms the niche phrase and the search words, phase 3 (Competitor
+apps) starts with the `apps` skill. Its first keyword round is the first spend, so the
+Monid key comes first: § 4. Say that nothing costs money until then, and that you will
+say the figure first.
+
+## 4. The Monid key — just in time, before the first spend
+
+**When.** Before the first command that spends through Monid, and not earlier: in the
+slideshow path that is phase 3, the first `apps.sh` round. If another Monid script runs
+first (`network.sh`, `harvest.sh`, `niche-search.sh`, `niche-import.sh`,
+`niche-fetch.sh`, `hashtag-pool.sh`, the sync's Monid fallback), the step comes before
+it. A script run without the key stops before any call and points here. Check first:
+
+    scripts/doctor.py --monid
+
+No red ✗ means the key and the CLI are in place: go on. Otherwise ask in the same
+message as the figure of the first round: "The search spends through Monid, a few
+cents a round. It needs your Monid key, once."
+
+**The CLI.** `monid` missing → `npm install -g @monid-ai/cli` (Node is in place since
+step 1). Monid publishes its own agent instructions at https://monid.ai/SKILL.md —
+`./ugckit key` is their "keys add" step done safely; the optional `monid setup --client
+<your-agent-name> --email <their email>` signal you may run if they agree.
+
+**The key.** One secret ends up in `.env`: `MONID_API_KEY`. The command also registers
+the key with the monid CLI, which keeps its own store and ignores `.env`; `doctor.py`
+checks both places. There is one command, and it takes no arguments:
 
     ./ugckit key
 
@@ -183,8 +254,10 @@ first — which is the thing being avoided. So:
 2. Give them `./ugckit key`. In Claude Code they can put `!` in front of it to run it
    inside the session.
 3. **Wait.** Do not move on until they say they are done.
-4. Verify with `scripts/doctor.py` — never by reading `.env`. The Monid key is accepted
-   and the balance is above zero.
+4. Verify with `scripts/doctor.py --monid` — never by reading `.env`. The Monid key is
+   accepted and the balance is above zero.
+
+Then the round runs, after the user's yes on its figure (rule 9).
 
 Besides hiding the value, the command fixes the three things that silently break a
 hand-edited `.env`: a missing trailing newline welding two variables into one, and the
@@ -195,21 +268,3 @@ quotes or trailing space people copy along with the key. All three show up later
 inspect `.env`, redact:
 
     sed -E 's/((sk_|monid_)[A-Za-z0-9]{6})[A-Za-z0-9_-]*/\1***REDACTED***/g' .env
-
-## 3. Record setup as done
-
-    scripts/state.py set - setup done
-
-Then re-run `scripts/doctor.py` and confirm it has no red ✗.
-
-## 4. Go straight on to the app
-
-Say in two lines what is in place (the tools, the brain, Monid and its balance), then
-start the `product` skill (phase 2 of the slideshow path, `AGENTS.md` § The slideshow
-path) in the same turn. Ask for what it needs: the App Store link, the website or the
-repo of their app. If they have only a niche or an app name, `product` records the
-phrase and `apps` runs; the app itself is read when they have one.
-
-Say that nothing costs money until phase 3 and that you will say the figure first, and
-that after the first harvest the Atlas opens in their browser (`ugckit atlas`): that is
-where they will see the competitor apps side by side.

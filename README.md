@@ -67,7 +67,7 @@ Or from a clone:
 
 The installer checks for ffmpeg, python 3.9+, curl and git, scaffolds the project,
 creates a `.venv` with the light dependencies and installs the Atlas packages, so the
-first look at the research does not wait for them. The large video packages
+Atlas, which setup opens in its first turn, does not wait for them. The large video packages
 (`requirements-video.txt`: faster-whisper, opencv) come later, when a video needs them. It is
 idempotent — re-running upgrades the scripts and skills and never touches your `.env`,
 your prompts, or anything you have generated. Used it before? Do not start a new folder:
@@ -136,13 +136,18 @@ writes the new ones, and leaves the old ones in place.
 ## Then
 
     cd ~/organic-factory
-    ./ugckit key                        # asks for your Monid key, the one secret setup needs
-    ./ugckit doctor                     # tools, deps, the Monid key and balance
     claude                              # or: codex — both read AGENTS.md and the same skills
 
-Ask the agent to run the **setup** skill first. It checks the tools and the Monid key,
-then goes straight to your app: the competitor apps, how each is promoted, the Atlas,
-then the strategy, the handles and the content plan. There is no choice of path to make.
+Ask the agent to run the **setup** skill first. The app comes first: its first question
+is about your app (the repository you can share, the App Store link or the website). In
+the same turn it checks the tools and opens the Organic Factory UI in your browser on the
+tracker, the eight phases from Setup to Production, so you watch each one fill in. Then
+it reads your app, finds the competitor apps and how each is promoted, then the strategy,
+the handles and the content plan. There is no choice of path to make.
+
+No key is asked for in setup. The Monid key comes just before the research first spends
+(the first competitor search, a few cents): the agent says the figure and gives you
+`./ugckit key`, which asks for the key and hides what you type.
 
 ### Video (optional)
 
@@ -192,7 +197,7 @@ The research is the path setup starts. Its stages:
 | R0 product | read your website, doc or repo; write what the product is and which niche it is in | — |
 | R1 apps | `<niche> app` searches in rounds, expanding the keywords from each confirmed app, until five apps are found; one yes for all rounds, with a cost cap | ~$0.04 a keyword |
 | R2 network | per app, the handles that really promote it — with evidence, or rejected | ~$0.02 a search |
-| R3 harvest | metrics, cover frames, and the on-screen hook off every cover; breadth first: the top three handles of every app, then the Atlas opens, then the rest | ~$0.02 an account |
+| R3 harvest | metrics, cover frames, and the on-screen hook off every cover; breadth first: the top three handles of every app, then the first app comparison in the Atlas, then the rest | ~$0.02 an account |
 | R4 deepen | per app, top 5 accounts by views, their best posts as video or slides | free — reuses R3 |
 | R5 teardown | one thirteen-heading analysis per app, and the best video post worth recreating | — |
 
@@ -265,9 +270,10 @@ such a row, with the post as its `Source` and `Recreate` filled.
 ## The screen
 
 **The Organic Factory UI** (`./ugckit atlas`, http://localhost:3210): the home base of each
-app, the studio, the post and handle pages, and the Atlas, its research part. The Atlas
-opens after the first harvest pass (one cluster per app: the first app comparison) and
-after each teardown. A video post's page shows every step of the video, from a
+app, the studio, the post and handle pages, and the Atlas, its research part. It opens in
+setup, on the home page's tracker, and stays open: each phase fills in there as the work
+goes on. The Atlas shows the first app comparison after the first harvest pass (one
+cluster per app) and fills in after each teardown. A video post's page shows every step of the video, from a
 recreation's reference to the delivered file, and every approval is your click there. The
 agent starts it at the right moment and hands you the link.
 
@@ -361,7 +367,7 @@ Length forces the choice. MiniMax unless you need more than 15 seconds.
 ## Requirements
 
 ffmpeg · python 3.9+ · curl · git · [monid](https://monid.ai) (`npm install -g @monid-ai/cli`) ·
-Node 22.18+ for the Atlas · a Monid key with a few dollars of credit · Claude Code or Codex
+Node 22.18+ for the Atlas (it opens in setup) · a Monid key with a few dollars of credit (asked for before the first research spend, not in setup) · Claude Code or Codex
 (Codex logged in for the pictures) · a Post Bridge key for the posting · for video
 generation only, a Supagen account and workspace
 

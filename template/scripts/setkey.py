@@ -3,7 +3,7 @@
 
     ./ugckit key
 
-with nothing after it. It asks for the Monid key, the one secret setup needs, hides
+with nothing after it. It asks for the Monid key, the secret the research needs before its first spend, hides
 what you type, and writes the file. Taking no arguments is deliberate: a name after `key` reads like
 a blank to fill in, and the value people fill it in with is their secret, which
 then sits in their shell history forever.

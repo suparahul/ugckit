@@ -1,7 +1,8 @@
 /**
  * / — the workspace. One row per app with where its work is; with one app the
- * door opens straight onto its home base. With none, the page says what the
- * first phase brings.
+ * door opens straight onto its home base. With none, it opens the blank home
+ * base (/app/new): the tracker, which setup opens before any app exists, so
+ * the user watches each phase fill in from the first step.
  */
 
 import type { Metadata } from "next";
@@ -18,6 +19,7 @@ export default function Workspace({ searchParams }: { searchParams: Promise<Reco
   void searchParams;
   const apps = listApps();
   if (apps.length === 1) redirect(`/app/${encodeURIComponent(apps[0].slug)}`);
+  if (!apps.length) redirect("/app/new");
   return (
     <div className="page stack column">
       <header className="prod__head">

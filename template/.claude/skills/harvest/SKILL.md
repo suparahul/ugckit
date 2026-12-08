@@ -1,6 +1,6 @@
 ---
 name: harvest
-description: Stage R3 — the shallow pass. Metrics, cover frames and the verbatim on-screen hook off every cover, for every handle of every app. Breadth first — the top three handles of every app, then the Atlas opens, then the rest in the background. About two cents an account.
+description: Stage R3 — the shallow pass. Metrics, cover frames and the verbatim on-screen hook off every cover, for every handle of every app. Breadth first — the top three handles of every app, then the Atlas shows the first app comparison, then the rest in the background. About two cents an account.
 ---
 
 # Stage R3 — harvest
@@ -16,13 +16,14 @@ after another.
 ## Breadth first
 
 The user's first real look at the research is the Atlas with one cluster per app, side by
-side. Harvesting every handle of every app before it opens makes them wait for the whole
-stage. So R3 runs in two passes:
+side. Harvesting every handle of every app before it shows them makes them wait for the
+whole stage. (The Atlas itself has run since setup, on the tracker.) So R3 runs in two passes:
 
 1. **Pass 1, `--first`**: the top three handles of each app (the app's own account first,
    then the best post in `candidates.tsv`), at the full 50 posts. When it ends, every app
-   has a cluster: **open the Atlas** (the `atlas` skill) and give the user the links. This
-   is the first app comparison.
+   has a cluster: **re-index the Atlas** (`scripts/atlas.sh --index`; start it with the
+   `atlas` skill if it is not running) and give the user the links. This is the first
+   app comparison.
 2. **Pass 2, `--rest`**: every handle pass 1 did not take, at the same 50 posts. Start it
    in the background right after the Atlas is up, and tell the user it runs. When it
    ends, `scripts/atlas.sh --index` refreshes the open Atlas; say what was added.

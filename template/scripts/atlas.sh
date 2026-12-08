@@ -13,7 +13,7 @@
 # Node 22.18+ is optional for ugckit as a whole -- only this needs it (the studio build,
 # scripts/build-production.mjs, imports the .ts files of lib/, which Node runs from
 # 22.18). node_modules lives in atlas/ and is ignored by git; install.sh installs it, so
-# the first look at the research does not wait for it. Missing or older than package.json, it is installed here.
+# the Atlas setup opens in its first turn does not wait for it. Missing or older than package.json, it is installed here.
 set -euo pipefail
 
 SCRIPTS="$(cd "$(dirname "$0")" && pwd)"

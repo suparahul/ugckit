@@ -17,7 +17,7 @@ import { day7Rows } from "./findings";
 import { listHandles } from "./handles";
 import { allStates, getProduction, readLog, today } from "./production";
 import { readPlanText } from "./plan";
-import { appDir, exists, listDirs, listFiles, mtimeOf, newestIn, readJson, readText, RESEARCH_DIR, STATE_FILE } from "./root";
+import { appDir, ENV_FILE, exists, listDirs, listFiles, monidKeyIn, mtimeOf, newestIn, readJson, readText, RESEARCH_DIR, STATE_FILE } from "./root";
 
 export type PhaseKey = "setup" | "app" | "apps" | "niche" | "accounts" | "handles" | "fit" | "production";
 export type PhaseState = "done" | "now" | "todo";
@@ -47,9 +47,9 @@ export type Phase = {
 export type Canvas = { slug: string; app: App | null; phases: Phase[]; done: number; now: Phase | null; ask: string | null; nowSentence: string };
 
 export const PHASES: { key: PhaseKey; title: string; line: string }[] = [
-  { key: "setup", title: "Setup", line: "The kit checks the machine and asks which way in: a reference video, an app, or a niche." },
+  { key: "setup", title: "Setup", line: "The kit checks the machine and opens this page. The first question is your app; no key is asked here." },
   { key: "app", title: "The app", line: "The store listing, the website or the repository read: the niche phrase, the hero features, the store facts." },
-  { key: "apps", title: "Competitor apps", line: "Apps in the niche found, their networks harvested, one teardown each, then one read across all of them." },
+  { key: "apps", title: "Competitor apps", line: "Your Monid key, asked for just before the first search. Then apps in the niche found, their networks harvested, one teardown each, and one read across all of them." },
   { key: "niche", title: "The niche", line: "The TikTok searches (and Instagram's, if you say yes), then the posts you bring from your own scroll, read slide by slide. The findings written." },
   { key: "accounts", title: "Account architecture", line: "How many handles, the role of each, the name pattern, the cadence." },
   { key: "handles", title: "Handle identities", line: "One handle at a time: persona, references, picture and bio, defaults." },
@@ -58,9 +58,9 @@ export const PHASES: { key: PhaseKey; title: string; line: string }[] = [
 ];
 
 const what = (slug: string): Record<PhaseKey, Phase["what"]> => ({
-  setup: { you: "nothing: the kit runs its own check", agent: ".env, pipeline.json, the folders", shows: "nothing yet" },
+  setup: { you: "nothing: the kit runs its own check, then asks about your app", agent: "pipeline.json, the folders, this page", shows: "this tracker" },
   app: { you: "the website, the repository path or the App Store link", agent: `apps/${slug}/APP.md, product.json, icon.jpg`, shows: "the head of the home base, the callout card" },
-  apps: { you: "a yes on each round’s cost", agent: `the ledger, research/${slug}/…, one TEARDOWN.md per app, the cross-app findings`, shows: "the Atlas tab: the apps, the handles, the orb" },
+  apps: { you: "your Monid key, once, before the first search (./ugckit key); then a yes on each round’s cost", agent: `the ledger, research/${slug}/…, one TEARDOWN.md per app, the cross-app findings`, shows: "the Atlas tab: the apps, the handles, the orb" },
   niche: { you: "up to ten post links, handles or screenshots from your own scroll", agent: "niche/searches/, niche/batches/<date>/, the findings learnings.md · anatomy.md · architecture.md", shows: "the niche page" },
   accounts: { you: "a yes, or a change, on the handle count and the roles", agent: "strategy/ACCOUNTS.md", shows: "the strategy page, part 1" },
   handles: { you: "the TikTok accounts; a look at the persona, the references, the picture and the bio", agent: "handles/<handle>/HANDLE.md and references/", shows: "the handles list, the handle page" },
@@ -100,12 +100,13 @@ export function canvasOf(slug: string): Canvas {
   const project = ledger?.projects?.[slug] ?? null;
 
   /* ---- setup */
-  const setupDone = exists(STATE_FILE);
+  /* Setup is done when the ledger says so; a ledger from before the setup record counts by its presence. */
+  const setupDone = ledger?.setup?.status ? ledger.setup.status === "done" : exists(STATE_FILE);
   const setup: Omit<Phase, "state" | "changedUpstream"> = {
     key: "setup", n: 1, title: PHASES[0].title, line: PHASES[0].line,
-    sentence: setupDone ? `The kit is installed and its state file is in place.${project?.entry ? ` The way in: ${project.entry === "research" ? "the app" : project.entry}.` : ""}` : "The kit is checking the machine: Node, the folders, the keys. Nothing else exists yet.",
+    sentence: setupDone ? `The kit is installed, checked, and this page is open.${project?.entry ? ` The way in: ${project.entry === "research" ? "the app" : project.entry}.` : ""}` : "The kit is checking the machine: the tools, the brain, Node. Then it asks about your app.",
     facts: setupDone ? [`state file present`, ...(project?.entry ? [`way in: ${project.entry === "research" ? "the app" : project.entry}`] : [])] : [],
-    ask: setupDone ? null : "which way in: a reference video, an app, or a niche or app name",
+    ask: setupDone ? null : "which app we grow: the repository path, the App Store link or the website",
     page: null, what: W.setup, at: mtimeOf(STATE_FILE),
   };
 
@@ -133,6 +134,9 @@ export function canvasOf(slug: string): Canvas {
   const searches = listFiles(join(RESEARCH_DIR, slug, "searches")).length;
   const appsDone = apps.length > 0 && teardowns === apps.length;
   const appsStarted = apps.length > 0 || searches > 0;
+  /* The Monid key is asked for just in time, before the first search: until it is set, phase 3 waits on it. */
+  const monidKey = monidKeyIn(readText(ENV_FILE));
+  const waitsOnKey = !monidKey && !appsStarted;
   const appsPhase: Omit<Phase, "state" | "changedUpstream"> = {
     key: "apps", n: 3, title: PHASES[2].title, line: PHASES[2].line,
     sentence: appsDone
@@ -141,9 +145,11 @@ export function canvasOf(slug: string): Canvas {
         ? `${plural(apps.length, "app")} in the ledger, ${teardowns} of ${apps.length} teardowns written.`
         : searches
           ? `${plural(searches, "keyword search", "keyword searches")} run; no app confirmed yet.`
-          : "Apps in the niche are found from the niche phrase, their networks harvested, each torn down.",
-    facts: apps.length ? [`${n(apps.length)} apps`, `${n(handlesInLedger)} handles`, `${n(teardowns)} of ${n(apps.length)} teardowns`] : searches ? [`${n(searches)} searches`] : [],
-    ask: appsStarted && !appsDone ? "a yes on each round’s cost" : null,
+          : waitsOnKey
+            ? "Waits on your Monid key. The searches spend a few cents a round through it; the agent asks for it just before the first one, with the figure."
+            : "Apps in the niche are found from the niche phrase, their networks harvested, each torn down.",
+    facts: apps.length ? [`${n(apps.length)} apps`, `${n(handlesInLedger)} handles`, `${n(teardowns)} of ${n(apps.length)} teardowns`] : searches ? [`${n(searches)} searches`] : [waitsOnKey ? "Monid key: not set yet" : "Monid key: set"],
+    ask: waitsOnKey ? "your Monid key, once: run ./ugckit key when the agent asks (it hides what you type)" : appsStarted && !appsDone ? "a yes on each round’s cost" : null,
     page: { label: "Atlas", href: `/atlas?app=${s}` }, what: W.apps, at: newestIn(join(RESEARCH_DIR, slug)),
   };
 

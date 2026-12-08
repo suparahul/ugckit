@@ -52,6 +52,13 @@ Problem phrases have one job, later: a **hidden-promoter round**, after the ledg
 apps, to catch posts where the app is only on the screen. Say that is what the round is
 for when you propose it.
 
+## Before round 1: the Monid key
+
+Round 1 is the first spend of the research, and the Monid key is asked for here, not in
+setup. Run `scripts/doctor.py --monid`. With a red ✗, do the `setup` skill's § 4 (the
+CLI, then `./ugckit key`, which the user runs, then `doctor.py --monid` again) in the
+same message as the figure below. `apps.sh` without a key stops before any call.
+
 ## One yes for the whole stage, with a cap
 
 Before round 1, ask once. Show the round-1 keyword list and its cost, and propose a cap

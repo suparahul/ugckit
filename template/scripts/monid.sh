@@ -67,8 +67,16 @@ monid_run() {
     return 0
   fi
 
+  # The Monid key is not part of setup: it is asked for just in time, before the first
+  # spend (the setup skill, § 4, The Monid key). A script run before that stops here.
   command -v monid >/dev/null 2>&1 || {
-    echo "monid not found — npm install -g @monid-ai/cli" >&2; return 1; }
+    echo "monid not found -- the Monid step comes first (the setup skill, § 4, The Monid key):" >&2
+    echo "  npm install -g @monid-ai/cli, then ./ugckit key, then scripts/doctor.py --monid" >&2; return 1; }
+  if [ -z "${MONID_API_KEY:-}" ] && ! grep -qE '^[[:space:]]*MONID_API_KEY=[^[:space:]]' "$PROJ_ROOT/.env" 2>/dev/null; then
+    echo "no Monid key yet -- the research spends through it. The Monid step comes first" >&2
+    echo "  (the setup skill, § 4, The Monid key): the user runs ./ugckit key, then scripts/doctor.py --monid" >&2
+    return 1
+  fi
 
   monid_lock || return 1
   echo "  monid run -p $provider -e $endpoint"

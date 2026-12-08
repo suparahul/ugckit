@@ -1,12 +1,17 @@
 ---
 name: product
-description: Phase 2 of the slideshow path (stage R0 of the research) — understand the user's own app before any research. Reads a store listing, a website, a document or a repo and writes apps/<slug>/APP.md with the facts, the market, the niche and the hero features, plus product.json and icon.jpg, the callout facts. The product screens (PRODUCT-SCREENS.md) wait for the first deck. One free script, no cost.
+description: Phase 2 of the slideshow path (stage R0 of the research), and the first question setup asks — understand the user's own app before any research. Reads a store listing, a website, a document or a repo and writes apps/<slug>/APP.md with the facts, the market, the niche and the hero features, plus product.json and icon.jpg, the callout facts. The product screens (PRODUCT-SCREENS.md) wait for the first deck. One free script, no cost.
 ---
 
 # Phase 2 — the app (R0)
 
 You read what the user gives you and write `apps/<slug>/APP.md`. One script,
 `scripts/product-facts.sh`, fetches the callout facts (`product.json`, `icon.jpg`).
+
+This is the first thing a new user is asked: setup opens with the question about the
+app (the repo they can share, the App Store link or the website) and runs this skill on
+the answer, with the Atlas already open on the tracker. No key is needed here: nothing
+in this phase spends. The Monid key is asked for at the first spend, in phase 3.
 
 Run it when the user has an app of their own. A user who only has a niche or an app
 name runs it too, in the short form at the end: the niche phrase is recorded and the
@@ -124,5 +129,7 @@ canvas shows stage 1 as waiting for the user. When the app exists, come back her
 
 Report the niche phrase, the search-word list and the callout facts as written (name,
 subtitle, source), and ask the user to confirm the phrase and the words before phase 3
-spends on them. Stage 1 is filled when `APP.md` exists and `product.json` has a source:
-open http://localhost:3210/app/<slug> if the Organic Factory UI runs.
+spends on them. Phase 2 is filled when `APP.md` exists and `product.json` has a source:
+give the user http://localhost:3210/app/<slug> (the Organic Factory UI runs since setup;
+start it with the `atlas` skill if it does not). The tracker then shows phase 3 waiting
+on the Monid key, which the `apps` skill asks for before its first round.

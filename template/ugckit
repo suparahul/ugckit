@@ -64,7 +64,7 @@ case "${1:-help}" in
 ugckit — an app in, organic content out: slideshows, and videos planned and made in the Atlas.
 
   ugckit doctor              preflight: tools, deps, credentials, live auth
-  ugckit key                 fill in .env — it asks you for the Monid key
+  ugckit key                 the Monid key, before the research first spends (it hides what you type)
   ugckit key postbridge      the posting service's key, at the first send
   ugckit workspace <id>      the Supagen workspace; the agent sets it from list_workspaces (MCP)
   ugckit update [--branch B] get the latest kit; apps/, research/ and .env stay,

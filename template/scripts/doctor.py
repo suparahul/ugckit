@@ -1,25 +1,32 @@
 #!/usr/bin/env python3
 """Preflight. Run this before anything else, and any time something behaves oddly.
 
-Checks tools, python deps, .env shape and live API auth. Setup needs only what the
-research needs (Monid and Node). Supagen is checked only once video intent is recorded
-(scripts/supagen.py, the `supagen-setup` skill); before that it is one information line.
+Checks tools, python deps, .env shape and live API auth. Setup needs the tools, the
+brain and Node (the Atlas opens during setup). The Monid key and the monid CLI are not
+part of setup: they are asked for just in time, before the research first spends, and
+are information lines until then. `--monid` is that moment's check: it makes both
+required. Supagen is checked only once video intent is recorded (scripts/supagen.py,
+the `supagen-setup` skill); before that it is one information line.
 Never prints secret values --
 only their length and prefix, so a mangled key is diagnosable without leaking it.
 
     scripts/doctor.py            # check everything
     scripts/doctor.py --quiet    # exit code only
+    scripts/doctor.py --monid    # before the first spend: the Monid key and CLI are required
 """
 import json, os, shutil, subprocess, sys, tempfile, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 QUIET = "--quiet" in sys.argv
+# Before the research first spends (the `apps` skill, or any Monid script run first):
+# the Monid key and CLI are required. Without the flag they are "comes later" lines.
+MONID = "--monid" in sys.argv
 FAIL, WARN = [], []
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import supagen                                   # the just-in-time Supagen record
 
-# The one exception to "Monid is required": a user who asked only for a quick test of
-# generating a video (the setup skill records it as the Supagen intent quick-test).
+# A user who asked only for a quick test of generating a video (the setup skill records
+# it as the Supagen intent quick-test) needs neither Monid nor the Atlas's Node.
 QUICK_TEST = (supagen.load_state().get("supagen") or {}).get("intent") == "quick-test"
 
 
@@ -61,7 +68,8 @@ for tool, fix in [
                 v = subprocess.run([p, "--version"], capture_output=True, text=True, timeout=10).stdout.strip()
                 major, minor = (int(x) for x in v.lstrip("v").split(".")[:2])
                 if (major, minor) < (22, 18):
-                    warn(f"node {v} is too old for the Atlas", "need Node 22.18+ -- https://nodejs.org")
+                    (warn if QUICK_TEST else bad)(f"node {v} is too old for the Atlas",
+                                                  "need Node 22.18+ -- https://nodejs.org (or: brew install node)")
                     continue
             except Exception:
                 pass
@@ -72,10 +80,15 @@ for tool, fix in [
             except Exception:
                 pass
         ok(tool, v)
-    elif tool == "monid" and not QUICK_TEST:
-        bad(f"{tool} not found", fix)          # the research runs on it
-    elif tool in ("monid", "node"):
-        warn(f"{tool} not found", fix)
+    elif tool == "monid":
+        # The research runs on it, but it comes with the Monid key, before the first spend.
+        if MONID:
+            bad(f"{tool} not found", fix)
+        else:
+            say(f"  - monid not installed yet (installed with the Monid key, before the research first spends: {fix.split('   ')[0]})")
+    elif tool == "node":
+        # The Atlas opens during setup, so setup needs Node; a quick test does not.
+        (warn if QUICK_TEST else bad)(f"{tool} not found", fix)
     else:
         bad(f"{tool} not found", fix)
 
@@ -118,7 +131,7 @@ say("\ncredentials")
 ENV = os.path.join(ROOT, ".env")
 env = {}
 if not os.path.exists(ENV):
-    bad(".env missing", "./ugckit key   -- it creates the file and asks you for the values")
+    (bad if MONID else warn)(".env missing", "./ugckit key   -- it creates the file and asks you for the values")
 else:
     raw = open(ENV).read()
     for i, line in enumerate(raw.splitlines(), 1):
@@ -137,12 +150,15 @@ else:
             bad(f"{k} looks like two variables welded together ({len(v)} chars)",
                 "./ugckit key  -- it rewrites the lines cleanly")
 
-    # Research is the path setup offers, and it runs on Monid: a missing key fails, except
-    # for a user who asked only for a quick generation test.
+    # The research runs on Monid, but the key is asked for just in time, before the first
+    # spend (the setup skill, § The Monid key). Until then a missing key is information;
+    # with --monid it fails.
     mk = env.get("MONID_API_KEY", "")
-    if not mk:
-        (warn if QUICK_TEST else bad)("MONID_API_KEY not set", "the research needs it -- key at "
-                                      "https://app.monid.ai/access/api-keys, then ./ugckit key")
+    if not mk and MONID:
+        bad("MONID_API_KEY not set", "the research spends through it -- key at "
+            "https://app.monid.ai/access/api-keys, then ./ugckit key")
+    elif not mk:
+        say("  - MONID_API_KEY not set (asked for before the research first spends, not now)")
     elif not mk.startswith("monid_"):
         warn(f"MONID_API_KEY does not start with 'monid_' ({len(mk)} chars)",
              "expected monid_<stage>_<secret> -- re-copy it")

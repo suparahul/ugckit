@@ -18,9 +18,12 @@ install), the first run installs them and takes a minute or two; say so before y
 
 ## When to run it
 
+- **In setup, right after the install checks** (the `setup` skill, step 1): open the
+  home page, http://localhost:3210/, on the tracker. With no app yet it is the blank
+  home base; the user watches each phase fill in from there. It stays running.
 - After the first `harvest` pass (`--first`): every app has a cluster, so this is the
-  first app comparison and the first moment there is something to see. Re-index when the
-  second pass ends.
+  first app comparison. Re-index (`--index`) and give the orb's link; start it again
+  only if it is not running. Re-index when the second pass ends.
 - After `deepen` and `teardown` — the videos, slides and the thirteen headings appear.
 - Whenever the user asks what the research found. The Atlas is the answer; a list in
   the chat is not.

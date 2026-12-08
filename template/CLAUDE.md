@@ -36,9 +36,13 @@ screen, rendered locally), `character-review` (gate B),
 `character-composite` with `screens` (only with app insertion), `character-assemble` and
 `character-deliver` (gate C, the finished file).
 
-`atlas` is not a stage: it shows the user what the research found, in a browser. Run it
-after the first harvest pass (one cluster per app), after a teardown, and whenever they ask
-what was found.
+`atlas` is not a stage: it shows the user the work, in a browser. Start it in setup,
+right after the install checks, on the home page (the tracker of the eight phases), and
+keep it running; re-index it after the first harvest pass (one cluster per app), after a
+teardown, and whenever they ask what was found.
 
-If this is a fresh checkout, start with the `setup` skill. It is short (tools, brain,
-Monid key) and goes straight on to the user's app; do not ask them which path they want.
+If this is a fresh checkout, start with the `setup` skill. The app comes first: your
+first message asks about the user's app (the repo, the App Store link or the website);
+in the same turn you check the tools and the brain and open the Atlas on the tracker.
+The Monid key is asked for later, before the research first spends. Do not ask them
+which path they want.

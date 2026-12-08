@@ -17,6 +17,16 @@ export const STATE_FILE = join(ROOT, "pipeline", "state", "pipeline.json");
 /* The character pipeline's folders: pipeline/character/<video>/ (the locked plan, the segments, the final file). */
 export const CHARACTER_DIR = join(ROOT, "pipeline", "character");
 
+/* The workspace's .env. The Atlas reads one fact from it, whether MONID_API_KEY has a
+   value (the tracker's phase 3 waits on it), and never a value itself. */
+export const ENV_FILE = join(ROOT, ".env");
+
+/** Whether a .env text gives MONID_API_KEY a value. Comments and blank values do not count. */
+export function monidKeyIn(envText: string | null): boolean {
+  if (!envText) return false;
+  return envText.split(/\r?\n/).some((l) => /^\s*MONID_API_KEY\s*=\s*["']?[^\s"'#]/.test(l));
+}
+
 /** The app's folder and the folders inside it, by name. */
 export const appDir = (slug: string) => join(APPS_DIR, slug);
 

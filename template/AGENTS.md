@@ -176,7 +176,7 @@ others), just read that file and follow it. Same instructions either way.
 | R0 | `product` | `product` | `apps/<slug>/APP.md`, `product.json`, `icon.jpg` — what the user's own app is, its market, its niche, the callout facts. (`PRODUCT-SCREENS.md`, the screens a callout can show, waits for the first `deck`.) Optional for a video project; phase 2 of the slideshow path. No cost. |
 | R1 | `apps` | `apps` | up to five apps in the niche, found by keyword search in rounds → the app ledger, `scan.tsv`, `handles.tsv` |
 | R2 | `network` | `network` | per app: the handles that really promote it, with evidence → the handle ledger, `<app>/candidates.tsv`, `NETWORK.md` |
-| R3 | `harvest` | `harvest` | per handle: `posts.json`, `index.tsv`, `covers/`, `HOOKS.md`. Breadth first: pass 1 is the top three handles of every app (`harvest.sh <project> --first`), then the Atlas opens; pass 2 (`--rest`) runs in the background |
+| R3 | `harvest` | `harvest` | per handle: `posts.json`, `index.tsv`, `covers/`, `HOOKS.md`. Breadth first: pass 1 is the top three handles of every app (`harvest.sh <project> --first`), then the Atlas shows the first app comparison; pass 2 (`--rest`) runs in the background |
 | R4 | `deepen` | `deepen` | per app, top 5 accounts by views: their best posts as `video.mp4` or `slide-NN.jpg`, plus `notes.md` |
 | R5 | `teardown` | `teardown` | one `<app>/TEARDOWN.md` per app — thirteen fixed headings — and the pick of the best video post worth recreating |
 
@@ -187,9 +187,12 @@ of it is read in place when a video row recreates it (§ A recreation).
 serves the Organic Factory UI at http://localhost:3210. Its research part, the Atlas, is
 everything scraped — an orb with one cluster per app, a page per app, account and post,
 read in place from `research/`. The rest of the same UI serves the slideshow path: the home base, the canvas, the niche page, the
-strategy page, the handle pages and the studio, read in place from `apps/<slug>/`. Run it after the
-first harvest pass (every app then has a cluster, so this is the first app comparison), again
-(`atlas.sh --index`) when the second pass ends, and after a teardown, and whenever the user asks what was found. Give them URLs, not lists.
+strategy page, the handle pages and the studio, read in place from `apps/<slug>/`. **Start it
+in setup**, right after the install checks, and open the home page (http://localhost:3210/): the
+tracker of the eight phases, so the user sees each one fill in from the first step. It keeps
+running. Re-index it (`atlas.sh --index`) after the first harvest pass (every app then has a
+cluster, so this is the first app comparison), when the second pass ends, after a teardown,
+and whenever the user asks what was found. Give them URLs, not lists.
 
 A **niche** is a short phrase — `mental wellness`, `cat care`, `looksmaxxing`. Two or
 three words. It is the starting point for R1, not a definition to be refined.
@@ -225,9 +228,9 @@ the Organic Factory UI reads them in place, and "filled" is derived from the fil
 
 | # | Phase | Skill(s) | Produces | Filled when |
 |---|---|---|---|---|
-| 1 | Setup | `setup` | the state file, the Monid key, the brain in place (no Supagen) | `setup` done |
+| 1 | Setup | `setup` | the question about the app asked, the state file, the brain in place, the Atlas open on the tracker (no Monid key, no Supagen) | `setup` done |
 | 2 | The app | `product` (`product-facts.sh`) | `apps/<slug>/APP.md`, `product.json`, `icon.jpg` | both exist and `product.json` has a source |
-| 3 | Competitor apps | `apps` → `teardown` as above, then `apps-learnings` | the ledger, the teardowns; the first sections of `niche/{learnings,anatomy,architecture}.md`, marked `competitor apps` | every ledger app has a teardown |
+| 3 | Competitor apps | the Monid key first, just in time (`setup` § 4, `doctor.py --monid`), then `apps` → `teardown` as above, then `apps-learnings` | the ledger, the teardowns; the first sections of `niche/{learnings,anatomy,architecture}.md`, marked `competitor apps` | every ledger app has a teardown |
 | 4 | The niche | `niche-search` (`niche-search.sh`, `niche-import.sh`), `niche-hunt`, `niche-fetch` (`niche-fetch.sh`, `niche-raw.py`), `niche-read` (`niche-stats.py`), `niche-curate` (`niche-marks.py`) | `niche/NICHE.md`, `searches/` (TikTok: the Photo tab for slideshows, the general search for recent videos), `covers/`, `instagram/{searches,covers}/` after a yes, `batches/<date>/{LINKS.md, posts.raw.json, …, BATCH.md}`; the `niche` sections and rows of the findings trio | one batch read and the trio exists |
 | 5 | Account architecture | `account-architecture` | `strategy/ACCOUNTS.md` | it exists; the user approves on the strategy page |
 | 6 | Handle identities | `handles`, `persona-identity` | `handles/<handle>/HANDLE.md`, `references/` | one handle complete at five steps; two recommended |
@@ -319,7 +322,11 @@ the same files. The one place they differ is the pictures: Codex makes them inli
 its image tool; Claude starts Codex in the background (`scripts/codex-images.sh`). The
 `images` and `persona-identity` skills branch on this inside their text.
 
-**Just-in-time connections.** Setup checks only what the research needs. The Codex login
+**Just-in-time connections.** Setup checks only what the first steps need: the tools,
+the brain, Node for the Atlas. The Monid key is asked for before the first spend
+(phase 3's first `apps` round, or whichever Monid script runs first: the `setup` skill
+§ 4; `scripts/doctor.py --monid` checks it, and a Monid script without it stops before
+any call). The Codex login
 is checked at the first image run (`images`), the posting service is connected at the
 first send (`posting-provider`), and Supagen, for video generation, after a video plan
 is locked (`supagen-setup`, from `video-lock`); each prints the one command or the one
@@ -618,9 +625,11 @@ One local web app, the Organic Factory UI (`scripts/atlas.sh`, http://localhost:
 start it; the user looks. Give URLs, not lists. The Atlas is its research part; the studio,
 the post pages and the handle pages are the rest. A video post's page shows every step of
 the video: the Reference (a recreation's reading), the plan, the keyframes (gate A), the
-takes (gate B), the composites, the cut (gate C) and the delivered file. Start it after
-the first `harvest` pass (`--first`), after each `teardown`, at every video gate, and
-whenever the user asks what was found. `scripts/atlas.sh --index` after a new scrape. It
+takes (gate B), the composites, the cut (gate C) and the delivered file. Start it in
+setup, right after the install checks, on the home page (http://localhost:3210/, the
+tracker), and keep it running. Point the user to it after the first `harvest` pass
+(`--first`), after each `teardown`, at every video gate, and whenever the user asks what
+was found. `scripts/atlas.sh --index` after a new scrape. It
 runs in the background and keeps running. Say why you open it in one sentence.
 
 ## FEEDBACK
@@ -663,7 +672,11 @@ there: a change to it is a note, and you rewrite the prompt.
 
 If `pipeline/state/pipeline.json` does not exist, or stage `setup` is not `done`, read
 `.claude/skills/setup/SKILL.md` and walk the user through it before anything else.
-Setup is short: the tools, the brain, Node and the Monid key. Supagen is not part of it.
+Setup is short, and **the app comes first**: your first message asks which app you are
+growing (the repo they can share, the App Store link or the website). In the same turn
+you run the checks (the tools, the brain, Node), start the Atlas and open it on the
+tracker, and record setup done. The Monid key is not part of setup: it is asked for
+just in time, before the research first spends. Supagen is not part of it either.
 
 Assume the user has never used a terminal, unless they show you otherwise:
 
@@ -676,8 +689,8 @@ Assume the user has never used a terminal, unless they show you otherwise:
   where to click, and wait.
 - **Say what something costs before running it**, and wait for a yes.
 
-Setup installs what the research needs — Monid, Node — for every user, and nothing that
-only video needs (Supagen comes at a recreation's read or after a video plan is locked,
+Setup installs what the first steps need — the tools, Node for the Atlas — for every
+user; Monid comes with its key, before the first spend. Nothing that only video needs (Supagen comes at a recreation's read or after a video plan is locked,
 `supagen-setup`) or only
 production needs (the Codex login and the posting service, when first needed). **Then
 do not ask what they want to do.** ugckit sets up a recurring system of content that
@@ -688,7 +701,7 @@ Tell them what the research will cost before you spend it.
 
 The one exception: a user who says explicitly that they only want a quick test of
 generating a video skips the research. Record it (`scripts/supagen.py intent
-quick-test`), finish setup without Monid, and run `supagen-setup` (`need --quick-test`:
+quick-test`), finish setup (no app question, no Monid), and run `supagen-setup` (`need --quick-test`:
 the text route's `ugc-recreation`). **A quick test** is one short video in the scratch app
 `apps/quick-test/`: a one-beat plan written by `video-plan` and `video-script` from what
 the user describes (`quick_test: true`, `characters` empty, `cast_kind` none, a text-to-

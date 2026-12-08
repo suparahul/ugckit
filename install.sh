@@ -55,9 +55,9 @@ need ffmpeg  "brew install ffmpeg   (macOS)  |  sudo apt install ffmpeg   (Debia
 need ffprobe "ships with ffmpeg"
 need curl    "preinstalled on macOS and most Linux"
 need git     "https://git-scm.com/downloads"
-# The research needs both; setup installs them if they are missing, so they do not stop the install.
-want monid   "the research needs it; setup installs it — npm install -g @monid-ai/cli"
-want node    "the Atlas and the research need Node 22.18+ — https://nodejs.org"
+# Neither stops the install: setup installs Node (the Atlas opens then), and monid comes with the Monid key.
+want monid   "the research needs it; the agent installs it with the Monid key, before the first spend — npm install -g @monid-ai/cli"
+want node    "the Atlas opens during setup and needs Node 22.18+ — https://nodejs.org"
 
 if command -v python3 >/dev/null 2>&1; then
   PYV=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
@@ -346,7 +346,7 @@ else
 fi
 
 # ---------------------------------------------------------------- atlas packages
-# Now, not at the first `ugckit atlas`: that moment is the first look at the research,
+# Now, not at the first `ugckit atlas`: setup opens the Atlas in its first turn,
 # and nobody should wait for a few hundred MB of packages then. Again on an upgrade
 # whose package.json changed. A failure here is not fatal: atlas.sh installs on first run.
 echo
@@ -389,15 +389,17 @@ $(b "installed.")
   Next:
 
     1.  cd $TARGET
-    2.  ./ugckit key                      it asks for your Monid key (the research runs
-                                          on it) and hides what you type
-    3.  ./ugckit doctor                   confirm everything is wired up
-    4.  claude                            the agent reads AGENTS.md and takes over
+    2.  claude                            the agent reads AGENTS.md and takes over
                                           — ask it to run the setup skill first
 
-  Setup checks the tools and the Monid key, then goes straight to your app: it reads
-  your listing, website or repo, finds the competitor apps and how each one is promoted,
-  and opens the Atlas in your browser. Then the strategy, the handles and the content plan.
+  Setup starts with your app: the first question is which app we grow (the repository
+  you can share, the App Store link or the website). In the same turn the agent checks
+  the machine and opens the Organic Factory UI in your browser, on the tracker: you watch
+  each phase fill in from there. Then it reads your app, finds the competitor apps and
+  how each one is promoted, then the strategy, the handles and the content plan.
+
+  No key now. The Monid key (the research spends through it, a few cents a round) is
+  asked for just before the first search: the agent gives you ./ugckit key then.
 
   The agent drives it. You mostly watch, review and give feedback:
 
