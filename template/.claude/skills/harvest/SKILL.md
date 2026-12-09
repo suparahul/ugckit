@@ -1,6 +1,6 @@
 ---
 name: harvest
-description: Stage R3 — every creator the user confirmed, in one run. Per creator, the 10 most popular posts first; a creator under the bar (10k views or 1k likes on none of them) stops there and shows in the Atlas as "below the bar". Above it, the 10 latest posts too, every cover, the promotional posts found from the caption and the cover, and the real video or slides of each. About a cent a creator. The read of the top posts and their hooks is the teardown step (R4).
+description: Stage R3 — every creator the user confirmed, in one run. Per creator, the 10 most popular posts first; a creator under the bar (10k views or 100 likes on none of them) stops there and shows in the Atlas as "below the bar". Above it, the 10 latest posts too, every cover, the promotional posts found from the caption and the cover, and the real video or slides of each. About a cent a creator. The read of the top posts and their hooks is the teardown step (R4).
 ---
 
 # Stage R3 — harvest
@@ -21,7 +21,7 @@ creator already harvested under another app is copied from that app's folder, at
 ## What it does, per creator
 
 1. **The 10 most popular posts** (the profile scraper's `profileSorting: "popular"`, the
-   most liked first). **The bar:** at least one of them has 10k views or 1k likes
+   most liked first). **The bar:** at least one of them has 10k views or 100 likes
    (`BAR_VIEWS`, `BAR_LIKES` to change it). A creator below the bar stops here: its
    `posts.json` is those 10 posts, the ledger says `bar below`, and nothing else is
    downloaded, no cover and no media. The Atlas still shows it, with those posts and

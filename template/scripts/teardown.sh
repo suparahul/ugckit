@@ -12,7 +12,7 @@
 #   --with   creators the user named (optional): their top 3 posts join the read too
 #
 # A post is read when it is in promo.tsv of a creator above the bar and clears the bar
-# itself: at least 10k views or 100 likes (READ_VIEWS, READ_LIKES; lower than the creator bar of the harvest). Resumable: a notes.md on
+# itself: at least 10k views or 100 likes (READ_VIEWS, READ_LIKES; the same as the creator bar of the harvest). Resumable: a notes.md on
 # disk is not read again. Without a claude CLI, <post-id>/notes.todo holds the read for the
 # agent to do itself; re-run the script after it writes notes.md.
 set -euo pipefail

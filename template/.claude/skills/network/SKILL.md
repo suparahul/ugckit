@@ -192,6 +192,6 @@ has a network and the user's check is done:
     scripts/state.py set <project> network done
 
 Report the ledger per app and the R3 bill for the checked handles only: handles × 20
-posts × $0.00045, about one cent a creator (half that for a creator below the bar, which
+posts × $0.00045, about one cent a creator (half that for a creator below the bar of 10k views or 100 likes, which
 stops after its 10 popular posts). The harvest runs every checked creator in one run.
 Get one yes on the number before running `harvest`.

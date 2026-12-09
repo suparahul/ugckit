@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stage R3: the harvest. Per creator the user confirmed (state.py checked):
 #   1. the 10 most popular posts (apidojo profileSorting "popular": the most liked first).
-#      The bar: at least one of them has 10k views or 1k likes (BAR_VIEWS, BAR_LIKES).
+#      The bar: at least one of them has 10k views or 100 likes (BAR_VIEWS, BAR_LIKES).
 #      Below the bar the creator stops here: posts.json is those 10 posts, the Atlas shows
 #      them marked "below the bar", and nothing else is downloaded.
 #   2. above the bar, the 10 latest posts too (pinned posts left out). posts.json is the
@@ -31,7 +31,7 @@ SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 . "$SCRIPTS/lib/post-media.sh"
 STATE="$SCRIPTS/state.py"
 BAR_VIEWS=${BAR_VIEWS:-10000}
-BAR_LIKES=${BAR_LIKES:-1000}
+BAR_LIKES=${BAR_LIKES:-100}
 POSTS=10
 
 # ---------------------------------------------------------------- the whole project

@@ -47,7 +47,7 @@ export default async function AccountPage({ params }: { params: Promise<{ handle
           <div className="ahead__links">
             <TikTokLink href={a.url} />
             {a.belowBar && (
-              <span className="chip" title="Its best posts have under 10k views and under 1k likes. Only its 10 most popular posts were pulled.">
+              <span className="chip" title="Its best posts have under 10k views and under 100 likes. Only its 10 most popular posts were pulled.">
                 Below the bar
               </span>
             )}
