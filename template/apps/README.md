@@ -17,8 +17,6 @@ is a pending slot on the canvas, never an error.
         searches/                photo.<kw>.p<N>.json (the Photo tab door: slideshows), general.<kw>.p<N>.json
                                  (the general search door: recent videos); <kw>.<WINDOW>.json (the apidojo video search)
         covers/<postId>.jpg      the first slide of every slideshow found, the cover of every video
-        instagram/               only when you said yes to Instagram niche research: searches/hashtag.<tag>.<feed>.p<N>.json,
-                                 covers/<id>.jpg
         batches/<date>/          one batch (a hand-in or the weekly refresh): LINKS.md (what you brought,
                                  verbatim), posts.raw.json (every post read), <handle>/<postId>/ (slides, or
                                  video + cover + contact sheets + transcript, comments, post.json),

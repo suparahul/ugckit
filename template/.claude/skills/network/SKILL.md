@@ -43,8 +43,8 @@ flat view stays; `&brand=<app>` narrows it to that app if the user wants it.
 ## The niche search starts too, and runs beside this stage
 
 The niche search (phase 4: `niche-search`, then `niche-hunt`, `niche-fetch`,
-`niche-read`, `niche-curate`) starts at the same time as this stage, on the keywords and
-the Instagram answer the user gave with the app list. Its keywords come from R1 and the
+`niche-read`, `niche-curate`) starts at the same time as this stage, on the keywords the
+user agreed with the app list (TikTok only). Its keywords come from R1 and the
 app file; it does not wait for the teardowns. **Both scripts run at once.** The Monid
 lock passes their calls one at a time and gives each script a turn (rule 13), so neither
 waits for the other to finish and two calls never run together:

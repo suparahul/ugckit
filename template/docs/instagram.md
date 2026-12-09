@@ -2,8 +2,8 @@
 
 Since 0.4.0 an identity can repost its slideshows on Instagram. The research, the
 formats and the plan stay TikTok's; Instagram gets the same deck, sent in the same call
-and at the same time as TikTok, through the same posting service (Post Bridge). Since
-0.4.1 the niche search can read Instagram too (below).
+and at the same time as TikTok, through the same posting service (Post Bridge). The
+niche search is TikTok only for now: the agent does not offer an Instagram niche search.
 
 ## Add Instagram to an identity
 
@@ -60,32 +60,6 @@ it; the TikTok leg is not touched. The retry, after a yes:
 
 An account that needs a reconnect: reconnect it in Post Bridge, then run
 `posting-accounts.mjs` again.
-
-## Instagram in the niche
-
-An optional step of the niche search: before the run, the `niche-search` skill asks
-whether you also want Instagram niche research along with TikTok, and says the cost. A
-yes runs `DOORS=photo,general,instagram scripts/niche-search.sh <slug> cattips catmom`,
-which adds a third door: TikHub `fetch_hashtag_posts`, `top` and `recent`, $0.003 a page
-($0.006 a keyword at the small first search, one page of two feeds; $0.03 at full depth, five pages, once `niche/CLEANUP.md` exists), into
-`apps/<slug>/niche/instagram/searches/hashtag.<tag>.<feed>.p<N>.json`. The covers go to
-`instagram/covers/<id>.jpg`, fetched at once: `thumbnail_url` is signed and expires within
-days. A no runs TikTok alone. `scripts/niche-import.sh <slug>` fetches any cover still missing and rebuilds the
-page, at no cost.
-
-On the niche page a platform switch shows both, TikTok or Instagram, and a handle links
-to its own platform. Every tile opens a detail page, `/app/<slug>/niche/post/<platform>/<id>`:
-the Atlas post page with the niche post in it, a dash for a count Instagram does not report,
-and a link out to instagram.com. A post carries `platform: "instagram"` and its shortcode (`code`;
-the post is `instagram.com/p/<code>/`, a reel `/reel/<code>/`). Instagram reports no
-saves and no shares (null, not 0), no views on a photo or a carousel, and no likes when
-the author hides them. So its winners are its own: a reel at 50,000 views or more and
-likes per view at the median of the Instagram reels over 50,000 views; a photo or a
-carousel at 50,000 × that median in likes; hidden likes
-never win on likes. A post also wins on shares, by the same two rules with shares in place
-of likes, whenever the pages report shares (`share_count` or `reshare_count`). When no post
-reports shares, the share bar is empty and only likes win. The views floor holds a photo or a carousel to the same
-likes-for-views rate.
 
 ## Sources
 

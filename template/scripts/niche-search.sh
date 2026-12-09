@@ -1,20 +1,17 @@
 #!/usr/bin/env bash
-# Phase 4, the niche search (the `niche-search` skill): two TikTok doors per keyword, and
-# the Instagram door when the user said yes to it, through Monid one call at a time, into
-# apps/<slug>/niche/.
+# Phase 4, the niche search (the `niche-search` skill): two TikTok doors per keyword,
+# through Monid one call at a time, into apps/<slug>/niche/. TikTok only: the niche search
+# has no Instagram door for now.
 #
 #   scripts/niche-search.sh <slug> "<keyword>" ["<keyword>" ...]
 #       DOORS=photo,general   the default: the Photo tab door and the general search door.
-#                        Add instagram (DOORS=photo,general,instagram, or DOORS=instagram
-#                        alone) for the Instagram hashtag door, only after the user said yes.
 #                        video (the apidojo keyword search) runs only when named.
-#       PAGES            pages per keyword for every paged door (Photo tab, general), and
-#                        per keyword and feed for Instagram. The default follows the user's
-#                        cleanup: 1 page before apps/<slug>/niche/CLEANUP.md exists (a small
-#                        first look, for the user's first marks), 5 pages once it exists (the
-#                        niche-curate skill then cleans the results by those rules)
+#       PAGES            pages per keyword for every paged door (Photo tab, general). The
+#                        default follows the user's cleanup: 1 page before
+#                        apps/<slug>/niche/CLEANUP.md exists (a small first look, for the
+#                        user's first marks), 5 pages once it exists (the niche-curate skill
+#                        then cleans the results by those rules)
 #       GENERAL_TIME=30  the general door's publish_time: 30 is the last month (0: no filter)
-#       IG_FEEDS="top recent"   the Instagram door's feeds ($0.003 a page)
 #       WINDOWS="THIS_MONTH LAST_THREE_MONTHS" MAXITEMS=100   the video door, when named
 #
 # The Photo tab door is TikHub fetch_search_photo ($0.0015 a page): slideshows only, full
@@ -26,20 +23,16 @@
 # likes) and publish_time, both honoured on the server; count 20; the next page passes the
 # previous page's cursor as offset; has_more false ends it. Pages overlap a little, so ids
 # are de-duplicated. It returns mostly videos (a slideshow is aweme_type 150 with
-# image_post_info). The Instagram door is TikHub fetch_hashtag_posts on the keyword as a
-# hashtag (spaces out), feed_type top and recent, paged on pagination_token (a page can come
-# back empty and the next one full: only a missing token ends the feed). Instagram reports
-# no saves and no shares, and no views on a photo or a carousel.
+# image_post_info).
 #
 # Writes searches/photo.<kw>.p<N>.json, searches/general.<kw>.p<N>.json (and
-# searches/<kw>.<WINDOW>.json for the video door), instagram/searches/hashtag.<tag>.<feed>.p<N>.json,
-# the search log in NICHE.md, then runs scripts/niche-import.sh: the covers
-# (covers/<postId>.jpg, instagram/covers/<id>.jpg, fetched now because the urls expire)
+# searches/<kw>.<WINDOW>.json for the video door), the search log in NICHE.md, then runs
+# scripts/niche-import.sh: the covers (covers/<postId>.jpg, fetched now because the urls expire)
 # and the Atlas's niche index. Files that exist and parse are reused and cost nothing, so
 # a killed run resumes.
 set -euo pipefail
 
-[ $# -ge 2 ] || { sed -n 2,18p "$0"; exit 2; }
+[ $# -ge 2 ] || { sed -n 2,15p "$0"; exit 2; }
 SLUG=$1; shift
 SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 . "$SCRIPTS/monid.sh"
@@ -49,12 +42,10 @@ mkdir -p "$NICHE/searches" "$NICHE/covers"
 if [ -s "$NICHE/CLEANUP.md" ]; then DEPTH="full: CLEANUP.md exists"; PAGES="${PAGES:-5}"
 else DEPTH="small: no CLEANUP.md yet"; PAGES="${PAGES:-1}"; fi
 WINDOWS="${WINDOWS:-THIS_MONTH LAST_THREE_MONTHS}"; MAXITEMS="${MAXITEMS:-100}"; DOORS="${DOORS:-photo,general}"; GENERAL_TIME="${GENERAL_TIME:-30}"
-IG_FEEDS="${IG_FEEDS:-top recent}"
 PER_PAGE=0.0015
-IG_PER_PAGE=0.003
 TODAY=$(date +%Y-%m-%d)
 LOG="$NICHE/NICHE.md"
-PHOTO_CALLS=0; GENERAL_CALLS=0; VIDEO_CALLS=0; IG_CALLS=0
+PHOTO_CALLS=0; GENERAL_CALLS=0; VIDEO_CALLS=0
 
 # The search log: a row per call. NICHE.md is created with its head lines on the first run.
 if [ ! -s "$LOG" ]; then
@@ -62,7 +53,7 @@ if [ ! -s "$LOG" ]; then
 # The niche of $SLUG
 
 Keywords:
-Doors: Photo tab (TikHub fetch_search_photo), general (TikHub fetch_general_search_result), instagram (TikHub fetch_hashtag_posts, when the user said yes)
+Doors: Photo tab (TikHub fetch_search_photo), general (TikHub fetch_general_search_result)
 
 ## Search log
 
@@ -186,45 +177,11 @@ PY
     ;;
   esac
 
-  # ------------------------------------------------------------ the Instagram door
-  case ",$DOORS," in *,instagram,*)
-    TAG=$(printf '%s' "$KW" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_')
-    mkdir -p "$NICHE/instagram/searches"
-    for FEED in $IG_FEEDS; do
-      echo "== $KW: Instagram door (#$TAG, $FEED, up to $PAGES pages) =="
-      TOKEN=""; SEEN="$NICHE/instagram/searches/.hashtag.$TAG.$FEED.ids"; : > "$SEEN"
-      for ((P=0; P<PAGES; P++)); do
-        OUT="$NICHE/instagram/searches/hashtag.$TAG.$FEED.p$P.json"
-        BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
-        if [ "$P" -gt 0 ] && [ -z "$TOKEN" ]; then echo "  no pagination_token: the feed is done"; break; fi
-        INPUT="{\"keyword\":\"$TAG\",\"feed_type\":\"$FEED\"${TOKEN:+,\"pagination_token\":\"$TOKEN\"}}"
-        monid_run tikhub /api/v1/instagram/v2/fetch_hashtag_posts "$INPUT" "$OUT" || break
-        [ "$BEFORE" = 0 ] && IG_CALLS=$((IG_CALLS + 1))
-        read -r ITEMS NEW TOKEN < <(python3 - "$OUT" "$SEEN" <<'PY'
-import json, sys
-d = json.loads(open(sys.argv[1], encoding="utf-8").read(), strict=False); seen = set(open(sys.argv[2]).read().split())
-o = d.get("output") or d
-items = (o.get("data") or {}).get("items") or []
-ids = [str(i.get("pk") or i.get("id") or "").split("_")[0] for i in items]
-new = [i for i in ids if i and i not in seen]
-open(sys.argv[2], "a").write("".join(i + "\n" for i in new))
-print(len(items), len(new), o.get("pagination_token") or "-")
-PY
-)
-        [ "$TOKEN" = "-" ] && TOKEN=""
-        echo "  page $P: $ITEMS items, $NEW new"
-        [ "$BEFORE" = 0 ] && logrow "$TODAY" "instagram" "#$TAG" "$FEED p$P" "$ITEMS" "$NEW" "" "\$$IG_PER_PAGE"
-        true
-      done
-      rm -f "$SEEN"
-    done
-    ;;
-  esac
 done
 
 # ------------------------------------------------------------ spend
-USD=$(python3 -c "print(f'{($PHOTO_CALLS + $GENERAL_CALLS) * $PER_PAGE + $VIDEO_CALLS * $MAXITEMS * $PER_RESULT + $IG_CALLS * $IG_PER_PAGE:.4f}')")
-if [ "$PHOTO_CALLS" -gt 0 ] || [ "$GENERAL_CALLS" -gt 0 ] || [ "$VIDEO_CALLS" -gt 0 ] || [ "$IG_CALLS" -gt 0 ]; then spend "$SLUG" "$USD" "niche search: $PHOTO_CALLS Photo tab pages, $GENERAL_CALLS general search pages, $VIDEO_CALLS video searches (at maxItems), $IG_CALLS Instagram pages"; fi
+USD=$(python3 -c "print(f'{($PHOTO_CALLS + $GENERAL_CALLS) * $PER_PAGE + $VIDEO_CALLS * $MAXITEMS * $PER_RESULT:.4f}')")
+if [ "$PHOTO_CALLS" -gt 0 ] || [ "$GENERAL_CALLS" -gt 0 ] || [ "$VIDEO_CALLS" -gt 0 ]; then spend "$SLUG" "$USD" "niche search: $PHOTO_CALLS Photo tab pages, $GENERAL_CALLS general search pages, $VIDEO_CALLS video searches (at maxItems)"; fi
 
 # ------------------------------------------------------------ covers, now, before the urls die; the index
 "$SCRIPTS/niche-import.sh" "$SLUG" || echo "  covers or the index did not finish: run scripts/niche-import.sh $SLUG again, soon (the urls expire)" >&2

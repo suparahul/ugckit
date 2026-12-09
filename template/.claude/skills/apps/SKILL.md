@@ -220,9 +220,9 @@ Rejected terms matter: without them the next round re-examines them.
 Nothing is spent on an app the user has not confirmed. When the rounds stop, send the
 list in chat: one app a line, with one line of evidence each. Ask one question: "Are
 these the right apps? Remove any that is wrong, or name one I missed." In the same
-message, ask what the niche search needs (the `niche-search` skill, § The keywords and
-§ Ask about Instagram): its two or three keywords with their cost, and the Instagram
-question. The niche search starts with the promoter search, on the same answer.
+message, ask what the niche search needs (the `niche-search` skill, § The keywords): its
+two or three keywords with their cost. Do not ask about Instagram: the niche search is
+TikTok only for now. The niche search starts with the promoter search, on the same answer.
 
 Wait for the answer. Then record it:
 
