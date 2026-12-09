@@ -143,6 +143,9 @@ monid_ready() {
 # (`monid run -w`) ends with "Polling timed out" and no run id, and a retry then pays for a
 # second run. So the run id is kept in <outfile>.run until the run ends: a script that
 # stops, or is killed, collects that run on its next start (`monid runs get -r <id>`).
+# The start itself can fail with no run id (an HTML 504 after about 120 s, seen 3 times on
+# 9 Dec 2026) while Monid has made the run: _monid_find looks for it before a retry starts
+# a new one.
 # MONID_WAIT is how long one call waits for its run, in seconds (15 minutes by default).
 MONID_WAIT="${MONID_WAIT:-900}"
 _MONID_ENDED=" COMPLETED FAILED BLOCKED STOPPED TIME_OUT "
@@ -174,13 +177,64 @@ print(st, rid, "-")
 PY
 }
 
+# Finds the run a failed start made: the account's recent runs (`monid runs list`) of the
+# same provider and endpoint, made since <since> (epoch seconds, less a minute), whose input
+# is the same (`monid runs get`). Prints its id, or nothing. Looks twice, 15 s apart: a run
+# can be listed late. Free: listing and reading runs costs nothing.
+#   _monid_find <provider> <endpoint> <input-json> <since>
+_monid_find() {
+  python3 - "$@" <<'PY'
+import json, os, subprocess, sys, time
+from datetime import datetime
+prov, ep, inp, since = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]) - 60
+env = dict(os.environ, NO_COLOR="1")
+def mj(*a):
+    try:
+        r = subprocess.run(["monid", *a, "-j"], capture_output=True, text=True, env=env, timeout=150)
+        return json.loads(r.stdout, strict=False)
+    except Exception:
+        return {}
+try:
+    want = json.loads(inp, strict=False)
+except Exception:
+    sys.exit(0)
+for look in range(2):
+    if look:
+        time.sleep(15)
+    for r in mj("runs", "list", "-l", "30").get("items") or []:
+        if r.get("provider") != prov or r.get("endpoint") != ep:
+            continue
+        try:
+            made = datetime.fromisoformat(r["createdAt"].replace("Z", "+00:00")).timestamp()
+        except Exception:
+            continue
+        if made < since:
+            continue
+        got = mj("runs", "get", "-r", r["runId"]).get("input") or {}
+        if want in (got.get("body"), got.get("queryParams")):
+            print(r["runId"]); sys.exit(0)
+PY
+}
+
 # Starts one run. Prints its run id when it is still going (and keeps it in <out>.run);
 # prints nothing when it ended at once (its result is in <tmp>) or did not start (<err>).
 _monid_start() {
-  local provider="$1" endpoint="$2" input="$3" out="$4" tmp="$5" err="$6" st rid why
+  local provider="$1" endpoint="$2" input="$3" out="$4" tmp="$5" err="$6" st rid why since
+  since=$(date +%s)
   NO_COLOR=1 monid run -p "$provider" -e "$endpoint" -i "$input" -j >"$out.resp" 2>"$err" || true
   read -r st rid why <<< "$(_monid_read "$out.resp" "$tmp")"
   rm -f "$out.resp"
+  # A start can fail at the gateway (an HTML 504 page after about 120 s, measured Dec 2026)
+  # after Monid has made the run. That run is paid for. Look for it before anything new.
+  case "$st" in
+    ERROR|BAD)
+      rid=$(_monid_find "$provider" "$endpoint" "$input" "$since")
+      if [ -n "$rid" ]; then
+        echo "$rid" > "$out.run"
+        echo "  the start failed ($why), but Monid made the run $rid: collecting it. No new run, no new cost." >&2
+        printf '%s' "$rid"; return 0
+      fi ;;
+  esac
   case "$st" in
     ERROR|BAD) echo "$why" >> "$err" ;;
     *) case "$_MONID_ENDED" in
