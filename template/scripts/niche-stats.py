@@ -109,6 +109,13 @@ def iso_t(v):
         return 0
 
 
+def photo_too_old(ts):
+    """A Photo tab post older than twelve months is dropped, as in R1 and R2 (research_rows.py)."""
+    from research_rows import PHOTO_MAX_AGE_DAYS
+    ts = int(ts or 0)
+    return bool(ts) and time.time() - ts > PHOTO_MAX_AGE_DAYS * 86400
+
+
 def searches(slug):
     d = os.path.join(ROOT, "apps", slug, "niche", "searches")
     posts = {}
@@ -129,6 +136,8 @@ def searches(slug):
                     "saves": int(s.get("collect_count") or 0), "t": a.get("create_time") or 0})
         elif os.path.basename(f).startswith("photo."):
             for it in j.get("item_list") or []:
+                if photo_too_old(it.get("createTime")):
+                    continue
                 s = it.get("statsV2") or {}
                 posts.setdefault(str(it.get("id")), {"kind": "slideshow", "handle": (it.get("author") or {}).get("uniqueId", ""),
                     "views": int(s.get("playCount") or 0), "saves": int(s.get("collectCount") or 0), "t": it.get("createTime") or 0})

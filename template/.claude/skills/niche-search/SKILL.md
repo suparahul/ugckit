@@ -75,7 +75,9 @@ keywords: the same Photo tab (18 to 19 of TikHub's 20 posts also in anyapi's 30)
 same share of recent posts, and TikHub cheaper per post. TikHub stays.
 
 Three facts about the Photo tab door, so you do not look for parameters it does not
-have: there is no sort and no date filter (both are local; extra params are ignored);
+have: there is no sort and no date filter (both are local; extra params are ignored;
+a slideshow older than twelve months is dropped when the search is read, on the niche
+page, in `niche-stats.py` and in the cover import, as in R1 and R2);
 most of the tab is older than 90 days (about 10 recent posts per 100); TikTok
 spell-corrects the keyword and the script records the corrected phrase in the log.
 

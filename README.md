@@ -208,7 +208,7 @@ The research is the path setup starts. Its stages:
 | Stage | What happens | Cost |
 |---|---|---|
 | R0 product | read your website, doc or repo; write what the product is and which niche it is in | — |
-| R1 apps | the Monid step first (how it is used, the cost, your yes on a cap, the key); then `<niche> app` searches in rounds, expanding the keywords from each confirmed app and from the rivals you name while round 1 runs, until five apps are found | ~$0.04 a keyword |
+| R1 apps | the Monid step first (how it is used, the cost, your yes on a cap, the key); then `<niche> app` searches in rounds (each keyword: posts of the last six months and of the last month, and slideshows of the last twelve months; R2 and the niche search keep slideshows of the same twelve months), expanding the keywords from each confirmed app and from the rivals you name while round 1 runs, until five apps are found | ~$0.04 a keyword |
 | R2 network | per app, the handles that really promote it — with evidence, or rejected | ~$0.02 a search |
 | R3 harvest | every confirmed creator in one run: the 10 most popular posts, and below the bar (10k views or 1k likes) it stops there; above it the 10 latest too, the covers, the promotional posts and their video or slides. The hooks of the good performers are a separate action | ~$0.01 a creator |
 | R4 deepen | the creators you pick after the harvest: their top promotional posts read frame by frame | free — reuses R3 |

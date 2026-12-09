@@ -13,7 +13,7 @@ the last month (`<kw>.LAST_SIX_MONTHS.json`, `<kw>.THIS_MONTH.json`; there is no
 all-time search) and the slideshow search beside it (`photo.<kw>.p<N>.json`, TikTok's
 Photo tab, paged on to 25 pages of 20, 500 posts, or until the tab has no more;
 `PHOTO_PAGES` changes the depth; it has no date filter, so the scan keeps only its posts
-of the last six months). The tab is often shallow: in Dec 2026 "cat care app" ended
+of the last twelve months). The tab is often shallow: in Dec 2026 "cat care app" ended
 after 3 pages (44 posts, 17 of the last six months) and "cat care" after 6 (113, 37). `PHOTO=0` leaves the slideshow search out.
 
 Writes `research/<project>/searches/*.json`, then rebuilds three tables from every

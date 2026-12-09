@@ -210,7 +210,10 @@ keywords from the apps just confirmed (`apps.sh --expand`: their names, the hash
 their posts, the handle patterns of their promoters), search again. **Every keyword
 carries the word "app"** — `youth sports app`, not `how to film youth sports`; problem
 phrases return tutorials, and are for a later hidden-promoter round only. A keyword
-already searched is free. Stop at five apps or when a round adds none.
+already searched is free. Stop at five apps or when a round adds none. Each keyword is
+three searches: posts of the last six months, posts of the last month, and the slideshow
+search (the Photo tab), which keeps only the slideshows of the last twelve months. R2 and
+the niche search's Photo tab door keep the same twelve months.
 
 **The Monid step comes right before round 1.** In one message: say in plain words how
 Monid is used (it searches TikTok for the keywords and returns the top posts; what a

@@ -24,6 +24,7 @@ PER_RESULT=0.00045
 #   keyword. It stops early when has_more is 0. Measured Dec 2026, the tab is shallow:
 #   "cat care app" ended after 3 pages (44 posts, 17 of the last six months), "cat care"
 #   after 6 (113 posts, 37 of the last six months). So a keyword is usually 1-2 cents.
+#   Slideshows older than twelve months are dropped (research_rows.PHOTO_MAX_AGE_DAYS).
 #   the account search is everyinfra /tiktok/user_search ($0.000556 a call, up to 20
 #   accounts). It matches handles and display names, not bios: a bio is read with
 #   litescrape /tiktok/profile ($0.00015 a call; a missing account is free).

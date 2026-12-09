@@ -47,6 +47,9 @@ const verbose = process.argv.includes("--verbose");
 const readJson = (p) => { try { return lenientJson(readFileSync(p, "utf8")); } catch { return null; } };
 const listJson = (dir) => (existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".json")).sort().map((f) => join(dir, f)) : []);
 /* When a file was read: the date of its dated folder (searches/<YYYY-MM-DD>/, batches/<date>/), else the file's mtime. */
+/** The age cut of the Photo tab: twelve months, as scripts/research_rows.py PHOTO_MAX_AGE_DAYS. */
+const PHOTO_MAX_AGE_DAYS = 365;
+const photoTooOld = (t) => { const ts = Number(t ?? 0); return ts > 0 && Date.now() / 1000 - ts > PHOTO_MAX_AGE_DAYS * 86400; };
 const readAtOf = (file) => { const d = basename(dirname(file)).match(/^\d{4}-\d{2}-\d{2}/); return d ? d[0] : statSync(file).mtime.toISOString(); };
 
 function build(slug) {
@@ -66,7 +69,8 @@ function build(slug) {
   const posts = [];
   const notes = [];
 
-  /* The Photo tab pages, grouped by keyword and de-duplicated across pages. */
+  /* The Photo tab pages, grouped by keyword and de-duplicated across pages. The tab has no date filter on the
+     server: a slideshow older than twelve months is dropped here, as in R1 and R2 (scripts/research_rows.py). */
   const photoByKw = new Map();
   for (const file of files.filter((f) => /\/photo\./.test(f))) {
     const kw = file.split("/").pop().split(".")[1];
@@ -74,7 +78,7 @@ function build(slug) {
     if (!res) { notes.push(`${file.split("/").pop()}: not JSON`); continue; }
     const list = photoByKw.get(kw) ?? new Map();
     const readAt = readAtOf(file);
-    for (const it of res.item_list ?? []) if (it?.id && (!list.has(it.id) || readAt > list.get(it.id)._readAt)) list.set(it.id, { ...it, _readAt: readAt });
+    for (const it of res.item_list ?? []) if (it?.id && !photoTooOld(it.createTime) && (!list.has(it.id) || readAt > list.get(it.id)._readAt)) list.set(it.id, { ...it, _readAt: readAt });
     photoByKw.set(kw, list);
   }
   for (const [keyword, list] of photoByKw) {

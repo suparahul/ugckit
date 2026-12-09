@@ -27,9 +27,11 @@ echo "== covers =="
 LIST="$(mktemp)"; trap 'rm -f "$LIST"' EXIT
 # One line per cover still to fetch: <folder under niche/>\t<id>\t<url>. The Instagram pages
 # hold raw control characters inside strings, so every file is read with strict=False.
-python3 - "$NICHE" <<'PY' > "$LIST"
+python3 - "$NICHE" "$(cd "$(dirname "$0")" && pwd)" <<'PY' > "$LIST"
 import glob, json, os, re, sys, time
 d = sys.argv[1]; now = time.time(); out = {}; stale = 0
+sys.path.insert(0, sys.argv[2])
+from research_rows import PHOTO_MAX_AGE_DAYS  # a Photo tab post older than twelve months is not shown: no cover
 
 def load(f):
     try: return json.loads(open(f, encoding="utf-8").read(), strict=False)
@@ -54,6 +56,7 @@ for f in sorted(glob.glob(os.path.join(d, "searches", "*.json"))):
     if r is None: continue
     if name.startswith("photo."):
         for it in r.get("item_list") or []:
+            if int(it.get("createTime") or 0) and now - int(it.get("createTime") or 0) > PHOTO_MAX_AGE_DAYS * 86400: continue
             imgs = (it.get("imagePost") or {}).get("images") or []
             add("covers", it.get("id"), (((imgs[0] if imgs else {}).get("imageURL") or {}).get("urlList") or [None])[0])
     elif name.startswith("general."):

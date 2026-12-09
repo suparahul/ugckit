@@ -5,7 +5,7 @@
 # Each keyword is three searches: the post search over the last six months and over the
 # last month (no all-time search), and the slideshow search (the Photo tab, paged deep: up
 # to PHOTO_PAGES pages of 20, 500 posts, until the tab has no more; its posts of the last
-# six months are kept). The posts and creators that name each app stay in searches/:
+# twelve months are kept). The posts and creators that name each app stay in searches/:
 # R2 (network.sh) starts each app's promoters from them.
 #
 #   scripts/apps.sh <project> <keyword> [keyword ...]
@@ -182,7 +182,7 @@ for KW in "$@"; do
   done
   # The slideshow search: the Photo tab, paged on to PHOTO_PAGES pages of 20 (500 posts)
   # or until it has no more (monid.sh photo_search). No date filter on the server; the
-  # scan keeps the posts of the last six months (research_rows.py).
+  # scan keeps the posts of the last twelve months (research_rows.py).
   if [ "$PHOTO" != 0 ]; then
     echo "== $KW (slideshows, up to $PHOTO_PAGES pages) =="
     photo_search "$KW" "$DIR/searches" "$SLUG" || true

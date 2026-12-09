@@ -103,7 +103,7 @@ page:
 | Search | Monid call | Cost |
 |---|---|---|
 | Posts, the last six months and the last month (no all-time search) | `apify /apidojo/tiktok-scraper`, `dateRange` `LAST_SIX_MONTHS` and `THIS_MONTH`, 40 results each | $0.036 a keyword |
-| Slideshows, beside the posts | `tikhub /api/v1/tiktok/web/fetch_search_photo`, the Photo tab, paged on to 25 pages of 20 (500 posts) or until the tab has no more (`PHOTO_PAGES` changes the depth); R1's pages of the same keyword are copied free. No date filter on the server: posts older than six months are dropped when read. `PHOTO=0` skips it | $0.0015 a page, at most $0.0375 a keyword |
+| Slideshows, beside the posts | `tikhub /api/v1/tiktok/web/fetch_search_photo`, the Photo tab, paged on to 25 pages of 20 (500 posts) or until the tab has no more (`PHOTO_PAGES` changes the depth); R1's pages of the same keyword are copied free. No date filter on the server: posts older than twelve months are dropped when read. `PHOTO=0` skips it | $0.0015 a page, at most $0.0375 a keyword |
 | Accounts named after the app, once per run | `everyinfra /tiktok/user_search` on the first keyword (`ACCOUNT_QUERY` to change it), up to 20 accounts | $0.000556 |
 | Bios | `litescrape /tiktok/profile`, for each account found and for the biggest handles with no other evidence, at most `BIOS` (30) a run. A slideshow post carries its creator's bio already, at no cost | $0.00015 each |
 

@@ -12,13 +12,17 @@ Two kinds of file sit in research/<project>/searches/ and research/<project>/<ap
 rows(path) returns apidojo-shaped dicts for both: id, title, hashtags, views, likes,
 comments, shares, bookmarks, uploadedAtFormatted, postPage, channel (username, name,
 followers, bio), song (title, artist), slideshow. The Photo tab has no date filter on
-the server, so its posts older than the six-month window are dropped here.
+the server, so its posts older than twelve months are dropped here (PHOTO_MAX_AGE_DAYS).
+The post search keeps its own windows, the last six months and the last month. The
+niche search reads the same cut for its Photo tab door (niche-stats.py, niche-import.sh,
+atlas/scripts/build-niche.mjs).
 
     from research_rows import rows, stem_of
 """
 import datetime, json, os, time
 
-SIX_MONTHS_DAYS = 183
+# The age cut of the slideshow search (the Photo tab), in R1, R2 and the niche search.
+PHOTO_MAX_AGE_DAYS = 365
 
 
 def _load(path):
@@ -42,7 +46,7 @@ def _photo_row(it, now):
     st = it.get("statsV2") or it.get("stats") or {}
     n = lambda k: int(float(st.get(k) or (it.get("stats") or {}).get(k) or 0))
     ts = int(it.get("createTime") or 0)
-    if ts and now - ts > SIX_MONTHS_DAYS * 86400:
+    if ts and now - ts > PHOTO_MAX_AGE_DAYS * 86400:
         return None
     u = a.get("uniqueId") or ""
     music = it.get("music") or {}
