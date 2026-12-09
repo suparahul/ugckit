@@ -35,6 +35,7 @@ import { matches, quoted as quote, terms, tileFields } from "@/lib/search";
 import { clip } from "@/lib/text";
 import { dmy, n, pct, Room, Section } from "@/components/factory/Bits";
 import { Anat } from "@/components/factory/Anat";
+import { LiveList } from "@/components/LiveList";
 import { MarksProvider, MarkTile, MarkToggle } from "@/components/factory/NicheMarks";
 import { NicheFilters, type Pick } from "@/components/factory/NicheFilters";
 import { NicheVideo } from "@/components/factory/NicheVideo";
@@ -349,7 +350,7 @@ export default async function NichePage({ params, searchParams }: { params: Prom
             {onIg ? <PlatformSwitch href={hrefWith({ ...q, platform: "" })} view={view} counts={{ both: found.length, tiktok: found.filter((t) => t.platform === "tiktok").length, instagram: found.filter((t) => t.platform === "instagram").length }} /> : null}
             <NicheFilters picks={picks} checks={[{ key: "winners", label: "winners only" }, { key: "held", label: "downloaded only" }]} values={q} sort={sortPick} range="date" search={searchBox(true)} tail={<MarkToggle key="marks" />} />
             <p className="state hx__count" aria-live="polite"><b>{n(match.length)}</b> match{searchCount ? <> ({searchCount})</> : null} · <b>{n(winsIn)}</b> win · showing <b>{n(shown)}</b>{match.length > shown ? <> · then {PAGE} more each time</> : null}{q.marks === "" && marked("out") ? <> · <b>{n(marked("out"))}</b> ruled out, hidden (<Link href={hrefWith({ ...q, marks: "out" })} scroll={false}>show them</Link>)</> : null}</p>
-            {match.length ? <ul className="niche-grid">{match.slice(0, shown).map((t) => <TileCard key={`${t.platform}:${t.id}`} t={t} mixed={onIg} slug={slug} />)}</ul> : words.length ? <p className="niche-empty">No post matches {quoted} with these filters. <Link href={hrefWith({ ...q, search: "" })} scroll={false}>Clear the search</Link>, lower the views floor or widen the dates.</p> : <p className="niche-empty">No post matches these filters. Lower the views floor or widen the dates.</p>}
+            {match.length ? <LiveList className="niche-grid" view={`${hrefWith(q)}|${shown}`} items={match.slice(0, shown).map((t) => ({ key: `${t.platform}:${t.id}`, node: <TileCard t={t} mixed={onIg} slug={slug} /> }))} /> : words.length ? <p className="niche-empty">No post matches {quoted} with these filters. <Link href={hrefWith({ ...q, search: "" })} scroll={false}>Clear the search</Link>, lower the views floor or widen the dates.</p> : <p className="niche-empty">No post matches these filters. Lower the views floor or widen the dates.</p>}
             {match.length > shown ? <p style={{ marginTop: 14 }}><Link className="read__again" href={moreHref()} scroll={false}>Show {Math.min(PAGE, match.length - shown)} more</Link></p> : null}
           </MarksProvider>
         ) : (

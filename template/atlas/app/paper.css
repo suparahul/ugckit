@@ -346,3 +346,12 @@ html[data-orb="1"] .topbar:focus-within {
   white-space: normal;
   pointer-events: auto;
 }
+
+/* The live Atlas (components/LiveList.tsx): a new post or creator fades in where it joins; nothing else moves. */
+@keyframes live-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+[data-live-new] {
+  animation: live-in 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}

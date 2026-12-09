@@ -6,7 +6,9 @@
  * filterable and sortable; every pick is a URL. Every number is from
  * data/index.json, except the creators the user confirmed in the promoter step
  * (R2) that no harvest holds yet: those come from the ledger, read live, and
- * sit in the handles list with no figures until their posts land. Before the
+ * sit in the handles list with no figures until their posts land; then the
+ * row fills in place. A new creator joins the list's end with a short fade
+ * (components/LiveList.tsx). Before the
  * phase starts, the state band and the rooms.
  */
 
@@ -18,6 +20,7 @@ import { canvasOf } from "@/lib/canvas";
 import { brandsOf, commas, views, type Account, type Brand } from "@/lib/data";
 import { ledgerApps } from "@/lib/ledger";
 import { Face, Room, Section } from "@/components/factory/Bits";
+import { LiveList } from "@/components/LiveList";
 import { NicheFilters, type Pick } from "@/components/factory/NicheFilters";
 import { StateBand } from "@/components/factory/StateBand";
 
@@ -166,11 +169,11 @@ export default async function AtlasPage({ searchParams }: { searchParams: Promis
             <div className="plist__wrap" style={{ marginTop: 8 }}>
               <table className="plist plist--wide hx">
                 <thead><tr><th>Handle</th><th style={{ textAlign: "right" }}>Followers</th><th style={{ textAlign: "right" }}>Posts</th><th style={{ textAlign: "right" }}>Median</th><th style={{ textAlign: "right" }}>Top post</th><th style={{ textAlign: "right" }}>×median</th><th style={{ textAlign: "right" }}>/ week</th><th style={{ textAlign: "right" }}>Engage.</th><th>State</th><th>Convention · disclosure</th></tr></thead>
-                <tbody>
-                  {rows.map((a) => {
+                <LiveList as="tbody" view={base({})} items={[
+                  ...rows.map((a) => {
                     const thumb = thumbOf(a);
-                    return (
-                      <tr key={a.handle}>
+                    return { key: a.handle, node: (
+                      <tr>
                         <td className="hx__who">{thumb ? <img className="hx__thumb" src={thumb} alt="" loading="lazy" /> : <span className="hx__thumb" />}<Link href={`/account/${encodeURIComponent(a.handle)}`}><b>@{a.handle}</b><small>{brandName(a.brand)}{a.name && a.name !== a.handle ? ` · ${a.name}` : ""}</small></Link></td>
                         <td className="plist__num">{a.followers != null ? views(a.followers) : "—"}</td>
                         <td className="plist__num">{commas(a.stats.postCount)}</td>
@@ -182,17 +185,18 @@ export default async function AtlasPage({ searchParams }: { searchParams: Promis
                         <td className="plist__muted"><span className="state">{a.belowBar ? "below the bar" : a.stats.active ? "active" : "dormant"}</span></td>
                         <td className="plist__muted">{a.handleConvention.label}<small>{a.bioDisclosure.length ? a.bioDisclosure.map((t) => t.label).join(", ") : "None"}</small></td>
                       </tr>
-                    );
-                  })}
-                  {waitRows.map((c) => (
-                    <tr key={`wait-${c.handle}`}>
+                    ) };
+                  }),
+                  /* The same key as the harvested row: when the creator's posts land, the row fills in place. */
+                  ...waitRows.map((c) => ({ key: c.handle, node: (
+                    <tr>
                       <td className="hx__who"><span className="hx__thumb" /><a href={`https://www.tiktok.com/@${encodeURIComponent(c.handle)}`} target="_blank" rel="noreferrer"><b>@{c.handle}</b><small>{brandName(c.app)} · confirmed by you</small></a></td>
                       <td className="plist__num">—</td><td className="plist__num">—</td><td className="plist__num">—</td><td className="plist__num">—</td><td className="plist__num">—</td><td className="plist__num">—</td><td className="plist__num">—</td>
                       <td className="plist__muted"><span className="state">to harvest</span></td>
                       <td className="plist__muted">—</td>
                     </tr>
-                  ))}
-                </tbody>
+                  ) })),
+                ]} />
               </table>
             </div>
           </Section>

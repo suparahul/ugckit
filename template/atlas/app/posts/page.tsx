@@ -11,7 +11,8 @@
  * before any harvest (data/index.json's `searched`) sit in "not held" beside
  * the harvested ones; "media downloaded" keeps the held posts whose video or
  * slides are on disk. The page follows the live Atlas (components/Live.tsx):
- * a post appears as its search or pull lands.
+ * a post appears as its search or pull lands, at the end of the grid with a
+ * short fade, and the tiles on screen stay where they are (components/LiveList.tsx).
  */
 
 import type { Metadata } from "next";
@@ -29,6 +30,7 @@ import { Room, Section } from "@/components/factory/Bits";
 import { PostedShow } from "@/components/factory/Cards";
 import { NicheFilters, type Pick } from "@/components/factory/NicheFilters";
 import { PostSearch } from "@/components/factory/PostSearch";
+import { LiveList } from "@/components/LiveList";
 import PostTile from "@/components/PostTile";
 import "./posts.css";
 
@@ -194,12 +196,11 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
               {commas(slice.length)} of {commas(match.length)}{tab === "held" ? " · a tile plays in place; + opens the text" : " · the cover is not on disk; the text and the link are"}
             </p>
             {slice.length ? (
-              <ul className="xgrid" style={{ marginTop: 12 }}>
-                {slice.map((r, i) => {
+              <LiveList className="xgrid" style={{ marginTop: 12 }} view={pageHref(page)} items={slice.map((r, i) => {
                   const p = r.p;
                   const anchor = `card-${(page - 1) * PER_PAGE + i}`;
-                  return (
-                    <PostTile key={anchor} handle={p.handle} views={shortViews(p.views)} accent={r.b.accent || "var(--ember)"} media={{ video: p.video, slides: p.slides, cover: p.cover }} mediaType={r.kind} detailHref={p.rank ? `/post/${p.id}` : p.url /* a searched post has no page of its own yet: rank 0 */} tikTokUrl={p.url} recovered={false}>
+                  return { key: p.id, node: (
+                    <PostTile handle={p.handle} views={shortViews(p.views)} accent={r.b.accent || "var(--ember)"} media={{ video: p.video, slides: p.slides, cover: p.cover }} mediaType={r.kind} detailHref={p.rank ? `/post/${p.id}` : p.url /* a searched post has no page of its own yet: rank 0 */} tikTokUrl={p.url} recovered={false}>
                       <div id={anchor} className="xcard__body">
                         <div className="xcard__id">
                           <span className="xcard__brand">{r.b.fullName || r.b.name}</span>
@@ -214,9 +215,8 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
                         {p.sound ? <p className="xcard__field"><span className="xcard__label">Sound</span> {p.sound}{p.soundArtist ? ` — ${p.soundArtist}` : ""}</p> : null}
                       </div>
                     </PostTile>
-                  );
-                })}
-              </ul>
+                  ) };
+                })} />
             ) : (
               <p className="xempty">No post in this tab matches{search ? <> {quoted}. <Link href={pageHref(1, { search: "" })}>Clear the search</Link>, try</> : ". Try"} the other tab, or clear a filter.</p>
             )}

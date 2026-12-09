@@ -4,9 +4,12 @@
  * The live Atlas, in the page: one EventSource on /api/live (lib/live.ts), from
  * the root layout, so it lives across every page.
  *
- *   data  ask the server for the page again (router.refresh): the new posts and
- *         creators appear in place; the scroll, an open tile and a typed search stay.
- *         A hidden tab refreshes when it is shown again.
+ *   data  ask the server for the page again (router.refresh). React changes only
+ *         what differs: a count, a row whose figures came in. The post grids and
+ *         the creator list are LiveLists (components/LiveList.tsx): the items on
+ *         screen keep their places and new ones fade in at the end. The scroll,
+ *         an open tile and a typed search stay. A hidden tab refreshes when it
+ *         is shown again.
  *   go    the agent sent the Atlas to a page: go there.
  *
  * Nothing is drawn. A page framed inside another (`embed=1`, the orb in the
