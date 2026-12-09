@@ -179,8 +179,9 @@ PY
 
 # Finds the run a failed start made: the account's recent runs (`monid runs list`) of the
 # same provider and endpoint, made since <since> (epoch seconds, less a minute), whose input
-# is the same (`monid runs get`). Prints its id, or nothing. Looks twice, 15 s apart: a run
-# can be listed late. Free: listing and reading runs costs nothing.
+# is the same (`monid runs get`). Prints its id, or nothing. Monid can make the run up to
+# about 45 s after the CLI gets the 504 (seen 9 Dec 2026), so it looks for 2 minutes: at
+# once, then every 15 s. Free: listing and reading runs costs nothing.
 #   _monid_find <provider> <endpoint> <input-json> <since>
 _monid_find() {
   python3 - "$@" <<'PY'
@@ -198,10 +199,13 @@ try:
     want = json.loads(inp, strict=False)
 except Exception:
     sys.exit(0)
-for look in range(2):
+checked = set()
+for look in range(9):
     if look:
         time.sleep(15)
-    for r in mj("runs", "list", "-l", "30").get("items") or []:
+    for r in mj("runs", "list", "-l", "50").get("items") or []:
+        if r.get("runId") in checked:
+            continue
         if r.get("provider") != prov or r.get("endpoint") != ep:
             continue
         try:
@@ -210,6 +214,7 @@ for look in range(2):
             continue
         if made < since:
             continue
+        checked.add(r.get("runId"))
         got = mj("runs", "get", "-r", r["runId"]).get("input") or {}
         if want in (got.get("body"), got.get("queryParams")):
             print(r["runId"]); sys.exit(0)
