@@ -14,7 +14,6 @@
  *                                                     pages; its posts stay, a post read again keeps the
  *                                                     newest numbers, a general read is window GENERAL_<date>
  *   apps/<slug>/niche/searches/<kw>.<RANGE>.json      the apidojo keyword search array
- *   research/<slug>/searches/<slug>.<RANGE>.json      the R1 keyword searches apps.sh writes
  *   apps/<slug>/niche/instagram/searches/hashtag.<kw>.<top|recent>.p<N>.json
  *                                                     TikHub Instagram fetch_hashtag_posts pages
  *                                                     (output.data.items[]), windows IG_TOP, IG_RECENT
@@ -25,7 +24,9 @@
  * Covers under apps/<slug>/niche/covers/<id>.jpg (TikTok) and
  * niche/instagram/covers/<id>.jpg (Instagram) are served by /media;
  * scripts/niche-import.sh fetches them. A post found by two searches is one post
- * with both names on it (the page merges). The Instagram pages hold raw control
+ * with both names on it (the page merges). The R1 and R2 searches of the competitor
+ * apps (research/<slug>/searches/) are not read: their posts are shown nowhere, only
+ * their creators, on the Atlas page. The Instagram pages hold raw control
  * characters inside strings, so every file is read leniently (lib/niche-posts.ts).
  *
  *   node scripts/build-niche.mjs [--verbose]
@@ -41,7 +42,6 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ATLAS = resolve(HERE, "..");
 const ROOT = process.env.ATLAS_ROOT ? resolve(process.env.ATLAS_ROOT) : resolve(ATLAS, "..");
 const APPS = join(ROOT, "apps");
-const RESEARCH = join(ROOT, "research");
 const verbose = process.argv.includes("--verbose");
 
 const readJson = (p) => { try { return lenientJson(readFileSync(p, "utf8")); } catch { return null; } };
@@ -61,7 +61,7 @@ function build(slug) {
      pages, still counts: its posts stay in the catalog, and a post found again takes the newer numbers. */
   const sdir = join(nicheDir, "searches");
   const archived = existsSync(sdir) ? readdirSync(sdir).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().flatMap((d) => listJson(join(sdir, d)).filter((f) => /\/(general|photo)\./.test(f))) : [];
-  const files = [...archived, ...listJson(sdir), ...listJson(join(RESEARCH, slug, "searches"))];
+  const files = [...archived, ...listJson(sdir)];
   if (!files.length && !igFiles.length) return null;
   const posts = [];
   const notes = [];
@@ -225,14 +225,11 @@ function build(slug) {
   return out;
 }
 
-const slugs = new Set([
-  ...(existsSync(APPS) ? readdirSync(APPS).filter((d) => !d.startsWith(".") && d !== "EXAMPLE") : []),
-  ...(existsSync(RESEARCH) ? readdirSync(RESEARCH).filter((d) => !d.startsWith(".") && existsSync(join(RESEARCH, d, "searches"))) : []),
-]);
+const slugs = new Set(existsSync(APPS) ? readdirSync(APPS).filter((d) => !d.startsWith(".") && d !== "EXAMPLE") : []);
 let built = 0;
 const kept = new Set();
 for (const slug of [...slugs].sort()) if (build(slug)) { built++; kept.add(slug); }
-if (!built) console.log("niche: no searches yet under apps/<slug>/niche/searches/ or research/<slug>/searches/ — the niche page opens at the niche phase");
+if (!built) console.log("niche: no searches yet under apps/<slug>/niche/searches/ — the niche page opens at the niche phase");
 
 /* A built file whose searches are gone is stale: the niche page must not count posts that no longer exist. */
 const DATA = join(ATLAS, "data");

@@ -9,7 +9,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { getApp, listApps } from "@/lib/apps";
+import { getApp } from "@/lib/apps";
 import { canvasOf } from "@/lib/canvas";
 import { listHandles } from "@/lib/handles";
 import { allStates } from "@/lib/production";
@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function HandlesPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const app = getApp(slug);
-  if (!app && !(slug === "new" && !listApps().length)) notFound();
+  if (!app) notFound();
   const s = encodeURIComponent(slug);
   const handles = listHandles(slug);
   const states = allStates(slug);

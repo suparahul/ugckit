@@ -21,7 +21,7 @@ import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 
-import { getApp, listApps } from "@/lib/apps";
+import { getApp } from "@/lib/apps";
 import { canvasOf } from "@/lib/canvas";
 import { day7Rows, readAccountTable, readFindings, readPostTable, readValues, type FindingBlock } from "@/lib/findings";
 import { listHandles } from "@/lib/handles";
@@ -183,7 +183,7 @@ export default async function NichePage({ params, searchParams }: { params: Prom
   const { slug } = await params;
   const sp = await searchParams;
   const app = getApp(slug);
-  if (!app && !(slug === "new" && !listApps().length)) notFound();
+  if (!app) notFound();
   const one = (k: string, def = "") => { const v = sp[k]; return ((Array.isArray(v) ? v[0] : v) ?? def) || def; };
   const s = encodeURIComponent(slug);
   const phase = canvasOf(slug).phases.find((p) => p.key === "niche")!;

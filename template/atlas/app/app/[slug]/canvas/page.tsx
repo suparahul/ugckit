@@ -9,7 +9,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { getApp, listApps } from "@/lib/apps";
+import { getApp } from "@/lib/apps";
 import { canvasOf, type Phase } from "@/lib/canvas";
 import { brandsOf } from "@/lib/data";
 import { listHandles } from "@/lib/handles";
@@ -47,7 +47,7 @@ function pictures(slug: string): Partial<Record<Phase["key"], string>> {
 export default async function CanvasPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const app = getApp(slug);
-  if (!app && !(slug === "new" && !listApps().length)) notFound();
+  if (!app) notFound();
   const canvas = canvasOf(slug);
   const pics = pictures(slug);
   const s = encodeURIComponent(slug);

@@ -10,8 +10,7 @@
  * their places and their nodes; an item whose data changed (a creator whose
  * figures came in, a tile whose video landed) changes in place; a new item
  * joins at the end and fades in. An item the server no longer lists leaves (a
- * searched post that the harvest now holds, a post the user ruled out, a tile
- * that a new top post pushed off the page), so a page keeps its size: the new
+ * post the user ruled out, a tile that a new top post pushed off the page), so a page keeps its size: the new
  * post takes the place at the end. A new view (a filter, a sort, a page, a
  * tab) takes the server's order as it is, with no animation.
  *

@@ -140,9 +140,9 @@ writes the new ones, and leaves the old ones in place.
 
 Ask the agent to run the **setup** skill first. The app comes first: its first question
 is about your app (the repository you can share, the App Store link or the website). In
-the same turn it checks the tools and opens the Organic Factory UI in your browser on the
-tracker, the eight phases from Setup to Production, so you watch each one fill in. Then
-it reads your app, finds the competitor apps and how each is promoted, then the strategy,
+the same turn it checks the tools. As soon as you name your app, it opens the Organic
+Factory UI in your browser on that app's tracker, the eight phases from Setup to
+Production, so you watch each one fill in. Then it reads your app, finds the competitor apps and how each is promoted, then the strategy,
 the handles and the content plan. There is no choice of path to make.
 
 No key is asked for in setup. The Monid key comes right before the first competitor
@@ -273,10 +273,12 @@ such a row, with the post as its `Source` and `Recreate` filled.
 ## The screen
 
 **The Organic Factory UI** (`./ugckit atlas`, http://localhost:3210): the home base of each
-app, the studio, the post and handle pages, and the Atlas, its research part. It opens in
-setup, on the home page's tracker, and stays open: each phase fills in there as the work
-goes on. The Atlas is live: each creator appears as the harvest pulls it, and each app
-fills in after its teardown. A video post's page shows every step of the video, from a
+app, the studio, the post and handle pages, and the Atlas, its research part. It opens as
+soon as you name your app, on that app's tracker, and stays open: each phase fills in
+there as the work goes on. It is live: while the competitor apps are found, a card on the
+tracker fills one slot per app; while their promoters are found, the Atlas page lists
+every creator found, with a link to each TikTok profile; posts show in All Posts from the
+harvest on, as each creator is pulled; and each app fills in after its teardown. A video post's page shows every step of the video, from a
 recreation's reference to the delivered file, and every approval is your click there. The
 agent starts it at the right moment and hands you the link.
 

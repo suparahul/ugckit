@@ -10,20 +10,30 @@ description: Phase 4, first step — the automated niche search. Two TikTok door
     DOORS=photo,general,instagram IG_FEEDS="top recent"        (TikTok and Instagram, after a yes)
     scripts/niche-import.sh <slug>     free: the covers not on disk yet, and the niche page again
 
-When the run starts, send the open Atlas to the niche page:
-`scripts/atlas.sh --open "/app/<slug>/niche"`. The posts appear there as each door's
-pages land.
+**When it runs.** It starts at the same time as the promoter search (R2), on the user's
+yes on the app list, and takes turns with it: one Monid script at a time (rule 13; the
+`network` skill, § The niche search starts too). Its keywords and the Instagram question
+are asked in the same message as the app list (the `apps` skill, § The user confirms the
+app list). It also runs again later, at the weekly refresh.
 
-Runs after the cross-app read (`apps-learnings`). It gives the spread of the niche:
-what exists, sorted by views, slideshows and videos. It does not say what wins now;
-the scroll does that (`niche-hunt`). Say that in one sentence when it finishes.
+**The Atlas.** The promoter search keeps the Atlas on its flat view. When you give the
+user an update about the niche (the run ended, the posts and winners in one or two
+lines), send the Atlas to the niche page so they can look:
+`scripts/atlas.sh --open "/app/<slug>/niche"`. During the harvest, use the short look
+instead (`--for 20`, the `harvest` skill, § The Atlas follows it).
+
+It gives the spread of the niche: what exists, sorted by views, slideshows and videos.
+It does not say what wins now; the scroll does that (`niche-hunt`). Say that in one
+sentence when it finishes.
 
 ## The keywords
 
-Two or three, proposed by you from `apps/<slug>/APP.md` (the niche phrase), the
-teardowns and the competitor-app findings (`niche/learnings.md`): the hashtags the
-niche's posts carry, in hashtag form without the `#` (`cattips`, `catmom`), not the
-"app" phrases of phase 3. Show the list and wait for a yes.
+Two or three, proposed by you from `apps/<slug>/APP.md` (the niche phrase) and the
+hashtags of R1's `research/<slug>/scan.tsv`, and at a later run also the teardowns and
+the competitor-app findings (`niche/learnings.md`): the hashtags the niche's posts carry,
+in hashtag form without the `#` (`cattips`, `catmom`), not the "app" phrases of phase 3.
+Show the list with its cost and wait for a yes; the first time, in the message with the
+app list.
 
 ## Ask about Instagram, before the run
 

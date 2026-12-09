@@ -36,16 +36,21 @@ screen, rendered locally), `character-review` (gate B),
 `character-composite` with `screens` (only with app insertion), `character-assemble` and
 `character-deliver` (gate C, the finished file).
 
-`atlas` is not a stage: it shows the user the work, in a browser. Start it in setup,
-right after the install checks, on the home page (the tracker of the eight phases), and
-keep it running. It is live: send it to the posts page when the harvest starts
-(`scripts/atlas.sh --open "/posts?app=<project>"`), to the app's page at a teardown, and
-to what they ask about.
+`atlas` is not a stage: it shows the user the work, in a browser. Start its server in
+setup, right after the install checks, and open no page yet. As soon as the app's name is
+known, make the app's workspace and open the Atlas on that app's tracker
+(`/app/<slug>`), in the same turn. It is live: it stays on the tracker for the competitor
+search, goes to the Atlas page's flat view for the promoter search
+(`scripts/atlas.sh --open "/atlas?app=<project>#handles"`), to the niche page at each
+niche update, to All Posts while the harvest runs (`/posts?app=<project>`), to the app's
+page at a teardown, and to what they ask about.
 
 If this is a fresh checkout, start with the `setup` skill. The app comes first: your
 first message asks about the user's app (the repo, the App Store link or the website);
-in the same turn you check the tools and the brain and open the Atlas on the tracker.
+in the same turn you check the tools and the brain and start the Atlas server. When the
+answer names the app, you open the Atlas on its tracker in that turn.
 The Monid key is asked for later, right before the first search (the `apps` skill:
 first how Monid is used, what it costs, and that it is spent only with their yes on a
 cap; then `./ugckit key`). While that first search runs, ask which competitor apps they
-already know. Do not ask them which path they want.
+already know. The user confirms the app list before the promoter search starts; the niche
+search starts with it. Do not ask them which path they want.

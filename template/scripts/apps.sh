@@ -159,6 +159,16 @@ else
   echo "no R1 cap recorded (scripts/state.py cap $NAME r1 <usd>): this round is at most \$$EST"
 fi
 
+# While the round runs, searching.json says so: the tracker's competitor card shows its
+# empty slots searching (atlas/lib/competitors.ts). It names this process, so a round that
+# was killed reads as finished; it is removed when the searches end.
+python3 - "$DIR/searching.json" "$$" "$@" <<'PY'
+import json, os, sys, time
+out, pid, kws = sys.argv[1], int(sys.argv[2]), sys.argv[3:]
+json.dump({"pid": pid, "keywords": kws, "started": int(time.time())}, open(out + ".tmp", "w"))
+os.replace(out + ".tmp", out)
+PY
+
 for KW in "$@"; do
   SLUG=$(printf '%s' "$KW" | tr '[:upper:] ' '[:lower:]-' | tr -cd 'a-z0-9-')
   for RANGE in $POST_WINDOWS; do
@@ -178,6 +188,8 @@ for KW in "$@"; do
     photo_search "$KW" "$DIR/searches" "$SLUG" || true
   fi
 done
+
+rm -f "$DIR/searching.json"
 
 # The scan. Every search file ever run for this project, read together. Three tables:
 #   scan.tsv     recurring terms -- hashtags, "<x> app" phrases, channel names. App

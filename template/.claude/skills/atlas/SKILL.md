@@ -19,9 +19,11 @@ install), the first run installs them and takes a minute or two; say so before y
 
 ## When to run it
 
-- **In setup, right after the install checks** (the `setup` skill, step 1): open the
-  home page, http://localhost:3210/, on the tracker. With no app yet it is the blank
-  home base; the user watches each phase fill in from there. It stays running.
+- **In setup, right after the install checks** (the `setup` skill, step 1): start the
+  server in the background, and open no page. There is no blank home base.
+- **As soon as the app's name is known** (the `setup` skill, § 2): make its workspace
+  (`state.py init <slug>`) and open `http://localhost:3210/app/<slug>`, its tracker, in
+  the same turn. The user watches each phase fill in from there. It stays running.
 - When the `harvest` starts: send it to `/posts?app=<project>`. Each creator lands as
   it is pulled, a creator below the bar with its 10 popular posts and the mark; start the
   Atlas again only if it is not running.
@@ -47,18 +49,22 @@ work there as it happens.
   files as it goes. You do not need `--index` while the Atlas runs.
 - **You send the Atlas to the right page** when a piece of work starts, with one command:
 
-        scripts/atlas.sh --open "/posts?app=<project>&tab=unheld"
+        scripts/atlas.sh --open "/atlas?app=<project>#handles"
 
   Every open page goes to the path. Give a path on this server, in quotes. If the Atlas
   is not running, the command says so: start it, then give the link instead.
+- **A short look:** `--open "<path>" --for <seconds>` goes to the path, then back to the
+  page it showed before, by itself, unless another page was sent in between.
 
 Which page, at which step:
 
 | Step | Page |
 |---|---|
-| R1 `apps`, right before round 1 | `/posts?app=<project>&tab=unheld` (the searched posts, nothing downloaded yet) |
-| R2 `network`, at the start of each app | `/atlas?app=<project>&brand=<app>#handles` (the creator list; each confirmed creator appears, "to harvest") |
-| R3 `harvest`, when it starts | `/posts?app=<project>` (the held posts; covers and the media of the promotional posts land as each creator is pulled) |
+| Setup, as soon as the app's name is known | `/app/<slug>` (the app's tracker) |
+| R1 `apps`, the whole stage | `/app/<project>`, the tracker: the competitor card's five slots, searching while a round runs, each filling with an app's icon and name. The searches' posts are shown nowhere |
+| R2 `network`, from the user's yes on the app list | `/atlas?app=<project>#handles` (the flat view: every creator found, for every app, from the free `--free` runs on; state found, kept, to harvest, rejected; a handle opens its TikTok profile) |
+| R2 with the niche search beside it, at each niche update | `/app/<project>/niche`; back to the flat view at the next promoter update |
+| R3 `harvest`, while it runs | `/posts?app=<project>` (posts show in All Posts only from the harvest on); the first niche results that land: `/app/<project>/niche --for 20`, then back by itself |
 | R4 `deepen`, before it runs | `/posts?app=<project>&brand=<app>&media=1` (only posts whose video or slides are on disk) |
 | R5 `teardown`, at each app | `/brand/<app>` |
 | `niche-search`, `niche-fetch` | `/app/<slug>/niche` |

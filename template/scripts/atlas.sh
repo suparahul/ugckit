@@ -4,7 +4,9 @@
 #   scripts/atlas.sh            install on first run, rebuild the index, serve on :3210
 #   scripts/atlas.sh --index    rebuild the index only, print what it found
 #   scripts/atlas.sh --dev      serve the development server instead, to change the Atlas itself
-#   scripts/atlas.sh --open <path>   send the open Atlas to a page, e.g. "/posts?app=catwise&tab=unheld"
+#   scripts/atlas.sh --open <path>   send the open Atlas to a page, e.g. "/app/catwise"
+#   scripts/atlas.sh --open <path> --for <seconds>   a short look: after the seconds, the
+#                                    open Atlas goes back to the page it showed before
 #
 # The Atlas is live while it runs: it watches research/, apps/ and the ledger, re-indexes
 # on a write, and the open page shows the new data with no reload (atlas/lib/live.ts).
@@ -37,13 +39,31 @@ if [ "${1:-}" = "--open" ]; then
   case "$P" in
     /*) ;;
     http://*/*) P="/${P#http://*/}" ;;   # a full localhost link: its path
-    *) echo "usage: scripts/atlas.sh --open </path?query>   e.g. /posts?app=<slug>&tab=unheld" >&2; exit 1 ;;
+    *) echo "usage: scripts/atlas.sh --open </path?query> [--for <seconds>]   e.g. /app/<slug>" >&2; exit 1 ;;
   esac
+  FOR=""
+  if [ "${3:-}" = "--for" ]; then
+    FOR="${4:-}"
+    [[ "$FOR" =~ ^[0-9]+$ ]] || { echo "usage: scripts/atlas.sh --open </path> --for <seconds>" >&2; exit 1; }
+  fi
   mkdir -p "$ATLAS/data"
-  OPEN_PATH="$P" OUT="$ATLAS/data/live-open.json" node -e '
-    const fs = require("fs"); const out = process.env.OUT; const tmp = out + ".tmp";
-    fs.writeFileSync(tmp, JSON.stringify({ path: process.env.OPEN_PATH, at: Date.now() }) + "\n");
-    fs.renameSync(tmp, out);'
+  OUT="$ATLAS/data/live-open.json"
+  send() {  # <path>: every open page goes there
+    OPEN_PATH="$1" OUT="$OUT" node -e '
+      const fs = require("fs"); const out = process.env.OUT; const tmp = out + ".tmp";
+      fs.writeFileSync(tmp, JSON.stringify({ path: process.env.OPEN_PATH, at: Date.now() }) + "\n");
+      fs.renameSync(tmp, out);'
+  }
+  BACK=$(OUT="$OUT" node -e 'try { process.stdout.write(JSON.parse(require("fs").readFileSync(process.env.OUT, "utf8")).path || "") } catch {}')
+  send "$P"
+  if [ -n "$FOR" ] && [ -n "$BACK" ] && [ "$BACK" != "$P" ]; then
+    # The way back runs on its own, so the agent's turn does not wait for it. A page sent
+    # in the meantime wins: the way back is dropped when the Atlas no longer shows $P.
+    ( sleep "$FOR"
+      NOW=$(OUT="$OUT" node -e 'try { process.stdout.write(JSON.parse(require("fs").readFileSync(process.env.OUT, "utf8")).path || "") } catch {}')
+      [ "$NOW" = "$P" ] && send "$BACK" ) >/dev/null 2>&1 &
+    echo "after ${FOR}s it goes back to $BACK"
+  fi
   if command -v curl >/dev/null 2>&1 && [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://localhost:$PORT/favicon.ico" 2>/dev/null)" = "000" ]; then
     echo "the Atlas is not running: start it (scripts/atlas.sh, in the background), then give the user http://localhost:$PORT$P" >&2
     exit 0

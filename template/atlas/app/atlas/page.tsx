@@ -4,12 +4,17 @@
  * app. The flat view: one card per torn-down app with its store facts and its
  * network in numbers, then an explorer of every handle the research holds,
  * filterable and sortable; every pick is a URL. Every number is from
- * data/index.json, except the creators the user confirmed in the promoter step
- * (R2) that no harvest holds yet: those come from the ledger, read live, and
- * sit in the handles list with no figures until their posts land; then the
- * row fills in place. A new creator joins the list's end with a short fade
- * (components/LiveList.tsx). Before the
- * phase starts, the state band and the rooms.
+ * data/index.json, except the creators the promoter search (R2) found that no
+ * harvest holds yet: every one of them, confirmed or not, from each app's
+ * candidates.tsv and the ledger, read live (lib/competitors.ts). They sit in
+ * the same handles table with the numbers the searches saw (followers, posts
+ * found, the top post) and their state (found, kept, confirmed: to harvest,
+ * rejected); the handle opens the TikTok profile. The agent opens this view
+ * when R2 starts, after a free run fills the table with the creators R1
+ * already found. When a creator's harvest lands, its row fills in place (the
+ * same key). A new creator joins the list's end with a short fade
+ * (components/LiveList.tsx). Before the phase starts, the state band and the
+ * rooms.
  */
 
 import type { Metadata } from "next";
@@ -17,6 +22,7 @@ import Link from "next/link";
 
 import { defaultApp, getApp } from "@/lib/apps";
 import { canvasOf } from "@/lib/canvas";
+import { evidenceOf, promotersFound } from "@/lib/competitors";
 import { brandsOf, commas, views, type Account, type Brand } from "@/lib/data";
 import { ledgerApps } from "@/lib/ledger";
 import { Face, Room, Section } from "@/components/factory/Bits";
@@ -92,8 +98,14 @@ export default async function AtlasPage({ searchParams }: { searchParams: Promis
   const confirmed = slug ? ledgerApps(slug).flatMap((a) => Object.entries(a.row.handles ?? {}).filter(([, h]) => h.checked === "yes" || h.harvested === "yes").map(([handle]) => ({ handle, app: brands.find((b) => b.app === a.name)?.id ?? a.name }))) : [];
   const scraped = new Set(brands.flatMap((b) => b.accounts.map((a) => a.handle)));
   const waiting = confirmed.filter((c) => !scraped.has(c.handle));
+  /* Every creator R2 found and no harvest holds: the confirmed ones above, then the rest, rejected included. */
+  const promoters = slug ? promotersFound(slug) : [];
+  const promoterOf = new Map(promoters.map((p) => [p.handle, p]));
+  const waitingSet = new Set(waiting.map((c) => c.handle));
+  const appIdOf = (app: string) => brands.find((b) => b.app === app)?.id ?? app;
+  const found = promoters.filter((p) => !scraped.has(p.handle) && !waitingSet.has(p.handle)).map((p) => ({ ...p, app: appIdOf(p.app) }));
 
-  if (!brands.length && !waiting.length) {
+  if (!brands.length && !waiting.length && !found.length) {
     return (
       <div className="page stack">
         <header className="prod__head"><div><h1 className="prod__title">Atlas</h1><p className="prod__counts">{app ? "No app torn down yet" : "No app yet"}</p></div></header>
@@ -124,10 +136,11 @@ export default async function AtlasPage({ searchParams }: { searchParams: Promis
   const brandName = (id: string) => brands.find((b) => b.id === id)?.fullName || brands.find((b) => b.id === id)?.name || id;
   /* Confirmed, not harvested yet: no figures, so a convention or "active only" pick leaves them out. */
   const waitRows = waiting.filter((c) => (!q.brand || c.app === q.brand) && !q.convention && q.active !== "1");
-  const appIds = [...new Set([...brands.map((b) => b.id), ...waiting.map((c) => c.app)])];
-  const perApp = (id: string) => accounts.filter((a) => a.brand === id).length + waiting.filter((c) => c.app === id).length;
+  const foundRows = found.filter((p) => (!q.brand || p.app === q.brand) && !q.convention && q.active !== "1");
+  const appIds = [...new Set([...brands.map((b) => b.id), ...waiting.map((c) => c.app), ...found.map((p) => p.app)])];
+  const perApp = (id: string) => accounts.filter((a) => a.brand === id).length + waiting.filter((c) => c.app === id).length + found.filter((p) => p.app === id).length;
   const picks: Pick[] = [
-    { key: "brand", label: "app", def: "", opts: [{ v: "", label: `all ${wordN(appIds.length)} apps`, n: accounts.length + waiting.length }, ...appIds.map((id) => ({ v: id, label: brandName(id), n: perApp(id) }))] },
+    { key: "brand", label: "app", def: "", opts: [{ v: "", label: `all ${wordN(appIds.length)} apps`, n: accounts.length + waiting.length + found.length }, ...appIds.map((id) => ({ v: id, label: brandName(id), n: perApp(id) }))] },
     { key: "convention", label: "convention", def: "", opts: [{ v: "", label: "any convention" }, ...conventions.map((c) => ({ v: c, label: c, n: accounts.filter((a) => a.handleConvention.label === c).length }))] },
   ];
   const sorts: [string, string][] = [["max", "top post"], ["median", "median"], ["x", "×median"], ["followers", "followers"], ["week", "posts / week"]];
@@ -138,7 +151,7 @@ export default async function AtlasPage({ searchParams }: { searchParams: Promis
       <header className="prod__head">
         <div>
           <h1 className="prod__title">Atlas</h1>
-          <p className="prod__counts">{!brands.length ? <>No app harvested yet · <b>{waiting.length}</b> {waiting.length === 1 ? "creator" : "creators"} confirmed</> : <>{torn === brands.length ? <><b>{brands.length}</b> {brands.length === 1 ? "app" : "apps"} torn down</> : <><b>{torn} of {brands.length}</b> apps torn down</>} · <b>{accounts.length}</b> handles scraped of <b>{known}</b> known · <b>{commas(posts)}</b> posts · <b>{views(tv)}</b> views{first ? <> · {ym(first)} → {ym(last)}</> : null}</>}</p>
+          <p className="prod__counts">{!accounts.length ? <>No creator harvested yet · <b>{waiting.length + found.length}</b> {waiting.length + found.length === 1 ? "creator" : "creators"} found · <b>{waiting.length}</b> confirmed</> : <>{torn === brands.length ? <><b>{brands.length}</b> {brands.length === 1 ? "app" : "apps"} torn down</> : <><b>{torn} of {brands.length}</b> apps torn down</>} · <b>{accounts.length}</b> handles scraped of <b>{known}</b> known · <b>{commas(posts)}</b> posts · <b>{views(tv)}</b> views{first ? <> · {ym(first)} → {ym(last)}</> : null}</>}</p>
         </div>
         <div className="settoggle" aria-label="View">
           <Link className={`settoggle__opt${view === "orb" ? " is-on" : ""}`} href={base({ view: "orb" })} aria-current={view === "orb" ? "true" : undefined}>orb</Link>
@@ -165,7 +178,7 @@ export default async function AtlasPage({ searchParams }: { searchParams: Promis
                 {sorts.map(([k, label]) => <Link key={k} className={`settoggle__opt${q.sort === k ? " is-on" : ""}`} href={`${base({ sort: k === "max" ? null : k })}#handles`} aria-current={q.sort === k ? "true" : undefined}>{label}</Link>)}
               </div>
             </div>
-            <p className="state hx__count" aria-live="polite"><b>{rows.length + waitRows.length}</b> handles · the brand’s own handles sit in the list unmarked</p>
+            <p className="state hx__count" aria-live="polite"><b>{rows.length + waitRows.length + foundRows.length}</b> handles{foundRows.length + waitRows.length ? <> · <b>{foundRows.length + waitRows.length}</b> found by the search, not harvested: a handle opens its TikTok profile</> : null} · the brand’s own handles sit in the list unmarked</p>
             <div className="plist__wrap" style={{ marginTop: 8 }}>
               <table className="plist plist--wide hx">
                 <thead><tr><th>Handle</th><th style={{ textAlign: "right" }}>Followers</th><th style={{ textAlign: "right" }}>Posts</th><th style={{ textAlign: "right" }}>Median</th><th style={{ textAlign: "right" }}>Top post</th><th style={{ textAlign: "right" }}>×median</th><th style={{ textAlign: "right" }}>/ week</th><th style={{ textAlign: "right" }}>Engage.</th><th>State</th><th>Convention · disclosure</th></tr></thead>
@@ -188,12 +201,32 @@ export default async function AtlasPage({ searchParams }: { searchParams: Promis
                     ) };
                   }),
                   /* The same key as the harvested row: when the creator's posts land, the row fills in place. */
-                  ...waitRows.map((c) => ({ key: c.handle, node: (
-                    <tr>
-                      <td className="hx__who"><span className="hx__thumb" /><a href={`https://www.tiktok.com/@${encodeURIComponent(c.handle)}`} target="_blank" rel="noreferrer"><b>@{c.handle}</b><small>{brandName(c.app)} · confirmed by you</small></a></td>
-                      <td className="plist__num">—</td><td className="plist__num">—</td><td className="plist__num">—</td><td className="plist__num">—</td><td className="plist__num">—</td><td className="plist__num">—</td><td className="plist__num">—</td>
-                      <td className="plist__muted"><span className="state">to harvest</span></td>
-                      <td className="plist__muted">—</td>
+                  ...waitRows.map((c) => {
+                    const f = promoterOf.get(c.handle);
+                    return { key: c.handle, node: (
+                      <tr>
+                        <td className="hx__who"><span className="hx__thumb" /><a href={`https://www.tiktok.com/@${encodeURIComponent(c.handle)}`} target="_blank" rel="noreferrer"><b>@{c.handle}</b><small>{brandName(c.app)} · confirmed by you</small></a></td>
+                        <td className="plist__num">{f?.followers != null ? views(f.followers) : "—"}</td>
+                        <td className="plist__num">{f ? <>{commas(f.posts)}<small> found</small></> : "—"}</td>
+                        <td className="plist__num">—</td>
+                        <td className="plist__num">{f?.bestViews ? (f.bestUrl ? <a href={f.bestUrl} target="_blank" rel="noreferrer"><b>{views(f.bestViews)}</b></a> : <b>{views(f.bestViews)}</b>) : "—"}</td>
+                        <td className="plist__num">—</td><td className="plist__num">—</td><td className="plist__num">—</td>
+                        <td className="plist__muted"><span className="state">to harvest</span></td>
+                        <td className="plist__muted">{f ? evidenceOf(f) : "—"}</td>
+                      </tr>
+                    ) };
+                  }),
+                  /* Found by the search, not confirmed: kept (evidence in the ledger), found (not decided yet) or rejected. */
+                  ...foundRows.map((f) => ({ key: f.handle, node: (
+                    <tr className={f.state === "rejected" ? "hx__rejected" : undefined}>
+                      <td className="hx__who"><span className="hx__thumb" /><a href={f.profile} target="_blank" rel="noreferrer"><b>@{f.handle}</b><small>{brandName(f.app)}{f.name && f.name !== f.handle ? ` · ${f.name}` : ""}</small></a></td>
+                      <td className="plist__num">{f.followers != null ? views(f.followers) : "—"}</td>
+                      <td className="plist__num">{commas(f.posts)}<small> found</small></td>
+                      <td className="plist__num">—</td>
+                      <td className="plist__num">{f.bestViews ? (f.bestUrl ? <a href={f.bestUrl} target="_blank" rel="noreferrer"><b>{views(f.bestViews)}</b></a> : <b>{views(f.bestViews)}</b>) : "—"}</td>
+                      <td className="plist__num">—</td><td className="plist__num">—</td><td className="plist__num">—</td>
+                      <td className="plist__muted"><span className="state">{f.state === "kept" ? "kept · to check" : f.state}</span></td>
+                      <td className="plist__muted">{evidenceOf(f)}</td>
                     </tr>
                   ) })),
                 ]} />

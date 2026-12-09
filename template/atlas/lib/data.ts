@@ -215,8 +215,6 @@ export type Index = {
   brands: Brand[];
   threads: Record<string, Record<string, Thread>>;
   orb: OrbCluster[];
-  /** The posts the searches found per project (R1, R2), before any harvest: nothing on disk for them. */
-  searched?: Record<string, Post[]>;
 };
 
 /* ------------------------------------------------------------------ loading */
@@ -270,7 +268,6 @@ export const getBrand = (id: string) => getIndex().brands.find((b) => b.id === i
 export const brandsOf = (slug: string) => getIndex().brands.filter((b) => b.project === slug);
 
 /** The posts the searches of one project found that no harvest holds yet. */
-export const searchedOf = (slug: string): Post[] => getIndex().searched?.[slug] ?? [];
 
 export function getAccount(handle: string) {
   for (const brand of getIndex().brands) {

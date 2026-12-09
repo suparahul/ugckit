@@ -7,19 +7,21 @@
  * handle, app and platform options come from the posts themselves. The
  * tiles play in place and expand for the text. Every filter is a URL; the page is a server component over data/index.json. The search
  * (`search=`) is one box over all three tabs and stays when the tab changes;
- * what it reads of a post is lib/search.ts. The posts the searches found
- * before any harvest (data/index.json's `searched`) sit in "not held" beside
- * the harvested ones; "media downloaded" keeps the held posts whose video or
- * slides are on disk. The page follows the live Atlas (components/Live.tsx):
- * a post appears as its search or pull lands, at the end of the grid with a
- * short fade, and the tiles on screen stay where they are (components/LiveList.tsx).
+ * what it reads of a post is lib/search.ts. Only harvested posts show here:
+ * the posts the R1 and R2 searches find stay on disk and out of this page
+ * (their creators are on the Atlas page's flat view). "Not held" is a
+ * harvested post with nothing on disk, a creator below the bar; "media
+ * downloaded" keeps the held posts whose video or slides are on disk. The
+ * page follows the live Atlas (components/Live.tsx): a post appears as the
+ * harvest pulls it, at the end of the grid with a short fade, and the tiles
+ * on screen stay where they are (components/LiveList.tsx).
  */
 
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { defaultApp, getApp } from "@/lib/apps";
-import { brandsOf, captionBody, commas, searchedOf, views as shortViews, type Brand, type Post } from "@/lib/data";
+import { brandsOf, captionBody, commas, views as shortViews, type Brand, type Post } from "@/lib/data";
 import { listHandles } from "@/lib/handles";
 import { allStates } from "@/lib/production";
 import { PLATFORMS, PLATFORM_NAME, linePlatform, type Platform } from "@/lib/platform";
@@ -43,9 +45,6 @@ const PER_PAGE = 48;
 type RowApp = { id: string; name: string; fullName?: string; accent?: string };
 type Row = { p: Post; b: RowApp; held: boolean; kind: "video" | "carousel" };
 
-/* A searched post's app: the app whose search found it (R2), else the searches themselves (R1). */
-const SEARCHES: RowApp = { id: "", name: "Search", fullName: "Found by a search" };
-
 export default async function PostsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const one = (k: string, def = "") => { const v = sp[k]; return ((Array.isArray(v) ? v[0] : v) ?? def) || def; };
@@ -61,8 +60,6 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
 
   const kindOf = (p: Post) => (p.format === "slideshow" ? "carousel" : "video") as "video" | "carousel";
   const rows: Row[] = brands.flatMap((b) => b.accounts.flatMap((a) => a.posts.map((p) => ({ p, b, held: !!(p.cover || p.video || p.slides.length), kind: kindOf(p) }))));
-  /* The searches' posts: nothing on disk yet, so "not held". An app-scoped find names its app. */
-  for (const p of slug ? searchedOf(slug) : []) rows.push({ p, b: brands.find((b) => b.id === p.brand) ?? (p.brand ? { id: p.brand, name: p.brand } : SEARCHES), held: false, kind: kindOf(p) });
   const states = slug ? allStates(slug) : [];
   const handles = slug ? listHandles(slug) : [];
   const posted = states.filter(isPosted).sort((a, b) => (b.posted!.at > a.posted!.at ? 1 : -1));

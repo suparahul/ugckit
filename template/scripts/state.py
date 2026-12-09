@@ -25,6 +25,10 @@ feedback notes of a state file written before are shown read-only by `show`.
     state.py app <project> <app> [note]             # an app in the niche (the unit of research)
     state.py app-set <project> <app> <key> <value>  # round, posts, views, evidence, note
     state.py apps <project>                         # the app ledger, as tsv
+    state.py apps-confirmed <project> [app ...]     # the user confirmed the app list in chat (all the
+                                                    # ledger's apps when none is named); R2 starts
+                                                    # only on a confirmed app
+    state.py confirmed-apps <project>               # the confirmed apps, one a line
     state.py handle <project> <app> <handle> [evidence]   # a handle that promotes that app
     state.py handle-set <project> <app> <handle> <key> <value>
     state.py handles <project> [app]                # the handle ledger, as tsv
@@ -263,6 +267,29 @@ def main():
             print("\t".join(str(x) for x in [
                 name, len(hs), sum(1 for h in hs.values() if h.get("harvested") == "yes"),
                 views, row.get("round", ""), row.get("note", "")]))
+        return
+
+    if cmd == "apps-confirmed":
+        if not a:
+            sys.exit("usage: state.py apps-confirmed <project> [app ...]")
+        d = load()
+        p = project(d, a[0])
+        apps = p["research"]["apps"]
+        names = a[1:] or list(apps)
+        if not names:
+            sys.exit("no apps in the ledger yet -- the competitor search adds them: state.py app <project> <app>")
+        for name in names:
+            app_row(p, name)["confirmed"] = "yes"
+            print(f"app {name}  confirmed by the user")
+        save(d)
+        return
+
+    if cmd == "confirmed-apps":
+        if not a:
+            sys.exit("usage: state.py confirmed-apps <project>")
+        for name, row in project(load(), a[0])["research"]["apps"].items():
+            if row.get("confirmed") == "yes":
+                print(name)
         return
 
     if cmd == "handle":

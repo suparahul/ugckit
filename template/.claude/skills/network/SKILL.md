@@ -1,24 +1,73 @@
 ---
 name: network
-description: Stage R2 — for each app, find the handles that really promote it and reject the false positives. Starts from the creators R1 already found, then searches only to find more (posts of the last six months and the last month, slideshows, accounts named after the app, bios), at most about seven cents a keyword. Ends with the user's check of the kept creators in chat; only the creators the user confirms go to the harvest.
+description: Stage R2 — for each app, find the handles that really promote it and reject the false positives. Starts from the creators R1 already found, then searches only to find more (posts of the last six months and the last month, slideshows, accounts named after the app, bios), at most about seven cents a keyword. Ends with the user's check of the kept creators in chat; only the creators the user confirms go to the harvest. Starts on the user's yes on the app list, with a free run that fills the Atlas's flat view with every creator R1 found; the niche search starts at the same time and takes turns with it.
 ---
 
 # Stage R2 — network
 
+    scripts/network.sh <project> <app> --free             # R1's creators only: free, no call
     scripts/network.sh <project> <app> ["<keyword>" ...]
 
 Writes `research/<project>/<app>/candidates.tsv`: one row per handle with the evidence
-columns. Run it once per app in the ledger, one app at a time.
+columns. It runs only on an app the user confirmed (`state.py apps-confirmed`, the
+`apps` skill, § The user confirms the app list); before that it stops, before any call.
 
-## The Atlas: open the app's creator list first
+## The start: every app at once, for free, and the Atlas on the flat view
 
-When you start an app, send the open Atlas to its creator list:
+On the user's yes on the app list, in the same turn:
 
-    scripts/atlas.sh --open "/atlas?app=<project>&brand=<app>#handles"
+1. **Fill every app's candidates from R1, for free.** For each confirmed app:
 
-Each creator the user confirms (`state.py checked`, § The user's check) appears there at
-once, marked "to harvest"; the harvest then fills its figures. The posts this stage's
-searches find land on All Posts (`/posts?app=<project>&tab=unheld`) as they come.
+        scripts/network.sh <project> <app> --free
+
+   No Monid call and no key: it reads R1's saved searches (§ Start from R1) and writes
+   `candidates.tsv`. It takes seconds for all apps.
+2. **Open the Atlas on its flat view:**
+
+        scripts/atlas.sh --open "/atlas?app=<project>#handles"
+
+   The handles table lists every creator found, for every app, with the numbers the
+   searches saw (followers, posts found, the top post) and the state: found, kept · to
+   check, to harvest (confirmed), rejected. All of them, not only the kept ones, so the
+   user can click each handle through to its TikTok profile and explore. Each new
+   finding joins the end of the table with a short fade as `candidates.tsv` or the
+   ledger changes; the rows on screen stay still. Say so in one line.
+3. **Start the niche search** (§ The niche search starts too).
+
+The posts these searches find stay out of All Posts and every other page: they are on
+disk for the decisions only. Posts show in All Posts from the harvest on.
+
+Then take one app at a time for the paid searches below. When you start an app, the
+flat view stays; `&brand=<app>` narrows it to that app if the user wants it.
+
+## The niche search starts too, and takes turns with this stage
+
+The niche search (phase 4: `niche-search`, then `niche-hunt`, `niche-fetch`,
+`niche-read`, `niche-curate`) starts at the same time as this stage, on the keywords and
+the Instagram answer the user gave with the app list. **Rule 13 holds: one Monid script
+at a time.** So the two take turns, and neither waits for the other to finish:
+
+1. Right after the free runs above, start `niche-search.sh` in the background. It is the
+   first Monid script of this step.
+2. While it runs, do this stage's free work: read every app's `candidates.tsv` and
+   record your decisions (`state.py handle`, `state.py reject`). The flat view follows.
+3. When the niche search ends, start the paid searches of the first app
+   (`network.sh <project> <app> "<keyword>" ...`) in the background. While they run, do
+   the niche's free work: the `niche-search` skill's finish, the cleanup when
+   `CLEANUP.md` exists, and the scroll recipe for the user (`niche-hunt`).
+4. Go on the same way: one Monid script runs, the free work of the other runs beside it.
+   A `niche-fetch` of the user's links goes in the gap between two apps' searches.
+
+**Short updates on both.** After each step of either, one or two lines in chat: the
+promoters (app, creators found, kept, spend) or the niche (keywords, posts, winners,
+spend). When the update is about the niche, send the Atlas to the niche page so the user
+can look:
+
+    scripts/atlas.sh --open "/app/<project>/niche"
+
+When the next update is about the promoters, send it back to the flat view
+(`/atlas?app=<project>#handles`). Never send it while the user is answering a question
+on the page they are on.
 
 ## Start from R1
 
@@ -33,9 +82,9 @@ No creator and no search is paid for twice:
 - a bio read once is kept in `research/<project>/searches/profiles/` for every app;
 - a creator already harvested under another app is copied by `harvest`, not scraped again.
 
-With no keyword, the script runs only the free R1 step, the account search on the app's
+With no keyword, the script runs the free R1 step, the account search on the app's
 name and the bios. That is often enough for a small app: start there, and add keywords
-when the network looks thin.
+when the network looks thin. With `--free`, it runs only the R1 step (§ The start).
 
 ## Keywords
 
@@ -121,7 +170,8 @@ each kept creator. Keep it simple: a short plain list in chat, no page.
 2. Send it to the user as it is, one profile link a line with the app, and ask in one
    sentence: "Open each profile. Which ones are dedicated promoters of the app, and which
    should I reject?" Nothing else in that message.
-3. Wait for the answer. Then record it:
+3. Wait for the answer. Then record it (each confirmed creator shows "to harvest" in the
+   flat view at once):
 
         scripts/state.py checked <project> <handle> [<handle> ...]     # confirmed
         scripts/state.py reject <project> <handle> "rejected by the user: <their words>"

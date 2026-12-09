@@ -1,8 +1,8 @@
 /**
  * / — the workspace. One row per app with where its work is; with one app the
- * door opens straight onto its home base. With none, it opens the blank home
- * base (/app/new): the tracker, which setup opens before any app exists, so
- * the user watches each phase fill in from the first step.
+ * door opens straight onto its home base. With none, it says so: setup does
+ * not open the Atlas before the app's name is known; then the agent makes
+ * the app's workspace (state.py init <slug>) and opens its home base.
  */
 
 import type { Metadata } from "next";
@@ -19,7 +19,6 @@ export default function Workspace({ searchParams }: { searchParams: Promise<Reco
   void searchParams;
   const apps = listApps();
   if (apps.length === 1) redirect(`/app/${encodeURIComponent(apps[0].slug)}`);
-  if (!apps.length) redirect("/app/new");
   return (
     <div className="page stack column">
       <header className="prod__head">
@@ -54,8 +53,7 @@ export default function Workspace({ searchParams }: { searchParams: Promise<Reco
         </div>
       ) : (
         <div className="pending">
-          Nothing here yet. The first phase names your app: the agent writes <code>apps/&lt;slug&gt;/APP.md</code> and this page lists it.
-          <small>Until then, <Link href="/app/new">the blank home base</Link> shows what is to come.</small>
+          Nothing here yet. As soon as you name your app in the conversation, its home base opens here, with the tracker of the eight phases.
         </div>
       )}
     </div>

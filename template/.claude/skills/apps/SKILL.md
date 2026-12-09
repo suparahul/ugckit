@@ -1,6 +1,6 @@
 ---
 name: apps
-description: Stage R1 — find up to five apps in the niche that are promoting on TikTok. Keyword searches through Monid in rounds, with keyword expansion between rounds. At most about 44 cents a round of six keywords, often less. The Monid step (how Monid is used, its cost, the yes on a cap, then ./ugckit key) comes right before the first search; while round 1 runs, ask the user which rival apps they already know and add them to the ledger and the next keywords.
+description: Stage R1 — find up to five apps in the niche that are promoting on TikTok. Keyword searches through Monid in rounds, with keyword expansion between rounds. At most about 44 cents a round of six keywords, often less. The Monid step (how Monid is used, its cost, the yes on a cap, then ./ugckit key) comes right before the first search; while round 1 runs, ask the user which rival apps they already know and add them to the ledger and the next keywords. The Atlas stays on the app's tracker: its competitor card fills one slot per app found, with the app's icon and name. The stage ends with the user's yes on the app list, in chat.
 ---
 
 # Stage R1 — apps
@@ -18,7 +18,9 @@ after 3 pages (44 posts, 17 of the last six months) and "cat care" after 6 (113,
 
 Writes `research/<project>/searches/*.json`, then rebuilds three tables from every
 search ever run: `scan.tsv` (recurring terms), `handles.tsv` (one row per handle with
-its best post) and `searches.tsv` (the search log).
+its best post) and `searches.tsv` (the search log). While a round searches, it writes
+`research/<project>/searching.json`: the tracker's competitor card shows its empty
+slots searching. The search files are kept for R2 and shown nowhere in the Atlas.
 
 ## What this stage is for
 
@@ -105,13 +107,16 @@ When the user says yes and the check is green, record the cap:
 
     scripts/state.py cap <project> r1 <usd>
 
-**Open the Atlas on All Posts, right before round 1 starts:**
+**The Atlas stays on the app's tracker for this whole stage.** Do not open All Posts or
+any other page. If the user left it, send it back once, right before round 1 starts:
 
-    scripts/atlas.sh --open "/posts?app=<project>&tab=unheld"
+    scripts/atlas.sh --open "/app/<project>"
 
-The Atlas is live: each keyword's posts appear on that page as its search file lands,
-in the "not held" tab (nothing is downloaded at R1). Say so in one line. Do it once, not
-per round.
+Under the tracker, the competitor card has five slots. While a round runs, the empty
+slots show a slow searching state; each slot fills with an app's icon and name when you
+add the app (§ Rounds, step 3). The searches' posts are saved for R2 and shown nowhere.
+Say so in one line: "Watch the competitor card on the tracker: each app fills a slot as
+I find it." Do it once, not per round.
 
 Then the rounds run without a yes each. `apps.sh` prints the R1 spend against the cap
 before each round, and refuses a round that would go over it, before any call. Then
@@ -133,9 +138,10 @@ the conversation stays open. Then, in the same turn, ask the user one question:
 
 Do not wait on the answer to read round 1. When the user answers:
 
-- **Each app they name goes into the ledger**, with the source:
+- **Each app they name goes into the ledger**, with the source, and its icon:
 
         scripts/state.py app <project> <app> "named by the user as a rival"
+        scripts/app-icon.sh <project> <app>
 
   It is a candidate like any other: the next rounds confirm it with posts, or the notes
   say no promotion was found for it. Record the round as `0` (`state.py app-set <project>
@@ -163,10 +169,16 @@ carries the apps the user named while round 1 ran.
 3. **Decide which terms are apps.** An app shows as a hashtag, a `<name> app` phrase or
    a channel name, across **several handles**. One handle using a hashtag is an account,
    not an app. When a term looks like an app but you are not sure, open the best post's
-   URL from `handles.tsv` and look. Add what you are sure of:
+   URL from `handles.tsv` and look. Add what you are sure of, and fetch its icon at once
+   (free, the App Store), so its slot on the tracker fills:
 
         scripts/state.py app <project> <app> "<evidence: N handles, hashtag #x, best post 1.2M>"
         scripts/state.py app-set <project> <app> round <n>
+        scripts/app-icon.sh <project> <app> ["<its name in the App Store>"]
+
+   `app-icon.sh` prints the store name it found. When it is the wrong app, run it again
+   with the store name in quotes, or `--id <App Store id>`. An app with no App Store
+   listing keeps its name alone in the slot.
 
 4. **Expand the keywords from the apps you just confirmed.** Run
 
@@ -203,11 +215,31 @@ content exists and is unstudied. Then continue with the apps you have.
 yielded, the app ledger with the evidence for each, and the terms you rejected and why.
 Rejected terms matter: without them the next round re-examines them.
 
+## The user confirms the app list
+
+Nothing is spent on an app the user has not confirmed. When the rounds stop, send the
+list in chat: one app a line, with one line of evidence each. Ask one question: "Are
+these the right apps? Remove any that is wrong, or name one I missed." In the same
+message, ask what the niche search needs (the `niche-search` skill, § The keywords and
+§ Ask about Instagram): its two or three keywords with their cost, and the Instagram
+question. The niche search starts with the promoter search, on the same answer.
+
+Wait for the answer. Then record it:
+
+    scripts/state.py apps-confirmed <project>                     # every app in the ledger
+    scripts/state.py apps-confirmed <project> <app> [<app> ...]   # only these
+
+An app the user removes: `scripts/state.py app-set <project> <app> note "removed by the
+user: <their words>"`, and leave it out of the confirmation. An app they add goes in as
+in § While round 1 runs, then into the confirmation. `network.sh` refuses an app that is
+not confirmed, before any call. The slots on the tracker show "confirmed".
+
 ## Finish
 
     scripts/state.py set <project> apps done
 
 Report: rounds run, keywords searched, computed spend against the cap, and the app ledger with one line
-of evidence per app. Then run the `network` skill on the first app. Keep the search
-files: the posts and creators that name each app are where R2 starts, for free (the
-`network` skill, § Start from R1).
+of evidence per app. Then run the `network` skill: it starts with all confirmed apps at
+once, and the niche search starts beside it (the `network` skill, § The niche search
+starts too). Keep the search files: the posts and creators that name each app are where
+R2 starts, for free (the `network` skill, § Start from R1).

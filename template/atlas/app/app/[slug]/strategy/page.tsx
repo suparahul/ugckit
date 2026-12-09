@@ -11,7 +11,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { getApp, listApps } from "@/lib/apps";
+import { getApp } from "@/lib/apps";
 import { canvasOf } from "@/lib/canvas";
 import { listHandles } from "@/lib/handles";
 import { readAccounts, readFit, readPlanText } from "@/lib/plan";
@@ -48,7 +48,7 @@ function daysOf(schedule: string): Record<number, string> {
 export default async function StrategyPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const app = getApp(slug);
-  if (!app && !(slug === "new" && !listApps().length)) notFound();
+  if (!app) notFound();
   const s = encodeURIComponent(slug);
   const canvas = canvasOf(slug);
   const accountsPhase = canvas.phases.find((p) => p.key === "accounts")!;

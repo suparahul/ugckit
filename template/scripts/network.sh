@@ -2,7 +2,15 @@
 # Stage R2: for one app, find the handles that really promote it.
 #
 #   scripts/network.sh <project> <app> [<keyword|url> ...]     search; write candidates.tsv
+#   scripts/network.sh <project> <app> --free                  only R1's creators: free, no Monid
 #   scripts/network.sh <project> <app> --comments <post-url> [...]   read the comments of posts
+#
+# R2 starts only on an app the user confirmed in chat (state.py apps-confirmed): the app
+# list is theirs to approve before anything is spent on it.
+#
+# --free writes candidates.tsv from R1's searches alone, with no call and no key. Run it
+# for every confirmed app when R2 starts: the Atlas's flat view (/atlas?app=<project>)
+# lists every creator found at once, before the first R2 search.
 #
 # It starts from the creators R1 already found: every post in R1's searches that names
 # the app is read first, for free. The searches only find more:
@@ -35,8 +43,12 @@ DIR="$(research_dir "$NAME")/$APP"
 STATE="$(cd "$(dirname "$0")" && pwd)/state.py"
 python3 "$STATE" apps "$NAME" | cut -f1 | grep -qx "$APP" \
   || { echo "'$APP' is not in the app ledger -- run: scripts/state.py app $NAME $APP" >&2; exit 1; }
+python3 "$STATE" confirmed-apps "$NAME" | grep -qx "$APP" \
+  || { echo "'$APP' is not confirmed yet -- send the user the app list, and on their yes: scripts/state.py apps-confirmed $NAME" >&2; exit 1; }
 MAXITEMS="${MAXITEMS:-40}"
 CALLS=0
+FREE=0
+if [ "${1:-}" = "--free" ]; then FREE=1; shift; fi
 
 # ---------------------------------------------------------------- comments
 if [ "${1:-}" = "--comments" ]; then
@@ -137,10 +149,12 @@ done
 QUERY=${ACCOUNT_QUERY:-${FIRST_KW:-$(printf '%s' "$APP" | tr '-' ' ')}}
 QSLUG=$(printf '%s' "$QUERY" | tr '[:upper:] ' '[:lower:]-' | tr -cd 'a-z0-9-')
 OUT="$DIR/searches/accounts/$QSLUG.json"
-echo "== accounts named \"$QUERY\" =="
-BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
-monid_run everyinfra /tiktok/user_search "{\"keyword\":\"$QUERY\"}" "$OUT" || true
-[ "$BEFORE" = 0 ] && [ -s "$OUT" ] && ACCOUNT_CALLS=1
+if [ "$FREE" = 0 ]; then
+  echo "== accounts named \"$QUERY\" =="
+  BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
+  monid_run everyinfra /tiktok/user_search "{\"keyword\":\"$QUERY\"}" "$OUT" || true
+  [ "$BEFORE" = 0 ] && [ -s "$OUT" ] && ACCOUNT_CALLS=1
+fi
 
 # candidates.tsv: one row per handle, with the evidence columns the decision needs.
 #   names_app   the caption or a hashtag contains the app's name, in how many posts
@@ -246,7 +260,7 @@ SCRIPTS_DIR="$(cd "$(dirname "$0")" && pwd)"
 # The bios: one cheap profile read each (litescrape, $0.00015; a missing account is
 # free), cached in research/<project>/searches/profiles/ for every app, so no bio is paid
 # for twice. BIOS caps the reads per run (30).
-NEED=$(build need)
+NEED=$([ "$FREE" = 1 ] || build need)
 if [ -n "$NEED" ]; then
   echo
   echo "== bios: $(printf '%s\n' "$NEED" | grep -c .) to read =="

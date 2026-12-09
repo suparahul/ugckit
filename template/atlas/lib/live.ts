@@ -12,8 +12,7 @@
  *
  *   research/                  any write (a search file, a harvested posts.json, a cover,
  *                              a video, HOOKS.md) -> scripts/build-index.mjs, then `data`
- *   research/<p>/searches/,    -> scripts/build-niche.mjs as well (the niche page reads
- *   apps/<slug>/niche/            R1's searches and its own)
+ *   apps/<slug>/niche/         -> scripts/build-niche.mjs (the niche page's own searches)
  *   pipeline/state/            the ledger, read live by the pages -> build-index, then `data`
  *   apps/                      read live by the pages -> `data`
  *   data/*.json                a built index written by anyone (atlas.sh --index, the
@@ -141,7 +140,6 @@ const NOISE = /(^|[\\/])(\.[^\\/]*|[^\\/]*\.(tmp|part|src|swp)|logo\.jpg)$/;
 function onResearch(rel: string) {
   if (NOISE.test(rel)) return;
   schedule("index");
-  if (rel.split(sep).includes("searches")) schedule("niche");
 }
 
 function onApps(rel: string) {

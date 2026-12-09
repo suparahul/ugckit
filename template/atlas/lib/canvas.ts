@@ -47,7 +47,7 @@ export type Phase = {
 export type Canvas = { slug: string; app: App | null; phases: Phase[]; done: number; now: Phase | null; ask: string | null; nowSentence: string };
 
 export const PHASES: { key: PhaseKey; title: string; line: string }[] = [
-  { key: "setup", title: "Setup", line: "The kit checks the machine and opens this page. The first question is your app; no key is asked here." },
+  { key: "setup", title: "Setup", line: "The first question is your app. The kit checks the machine, and opens this page as soon as it knows your app’s name. No key is asked here." },
   { key: "app", title: "The app", line: "The store listing, the website or the repository read: the niche phrase, the hero features, the store facts." },
   { key: "apps", title: "Competitor apps", line: "Your Monid key, asked for just before the first search. Then apps in the niche found, their networks harvested, one teardown each, and one read across all of them." },
   { key: "niche", title: "The niche", line: "The TikTok searches (and Instagram's, if you say yes), then the posts you bring from your own scroll, read slide by slide. The findings written." },
@@ -60,7 +60,7 @@ export const PHASES: { key: PhaseKey; title: string; line: string }[] = [
 const what = (slug: string): Record<PhaseKey, Phase["what"]> => ({
   setup: { you: "nothing: the kit runs its own check, then asks about your app", agent: "pipeline.json, the folders, this page", shows: "this tracker" },
   app: { you: "the website, the repository path or the App Store link", agent: `apps/${slug}/APP.md, product.json, icon.jpg`, shows: "the head of the home base, the callout card" },
-  apps: { you: "your Monid key, once, before the first search (./ugckit key); then a yes on each round’s cost", agent: `the ledger, research/${slug}/…, one TEARDOWN.md per app, the cross-app findings`, shows: "the Atlas tab: the apps, the handles, the orb" },
+  apps: { you: "your Monid key, once, before the first search (./ugckit key); a yes on the cost; your yes on the list of apps found; then your check of their promoters", agent: `the ledger, research/${slug}/…, one TEARDOWN.md per app, the cross-app findings`, shows: "the competitor card on the home base while the apps are found; the Atlas tab’s flat view while their promoters are found; All posts from the harvest on" },
   niche: { you: "up to ten post links, handles or screenshots from your own scroll", agent: "niche/searches/, niche/batches/<date>/, the findings learnings.md · anatomy.md · architecture.md", shows: "the niche page" },
   accounts: { you: "a yes, or a change, on the handle count and the roles", agent: "strategy/ACCOUNTS.md", shows: "the strategy page, part 1" },
   handles: { you: "the TikTok accounts; a look at the persona, the references, the picture and the bio", agent: "handles/<handle>/HANDLE.md and references/", shows: "the handles list, the handle page" },
@@ -149,7 +149,11 @@ export function canvasOf(slug: string): Canvas {
             ? "Waits on your Monid key. The searches spend a few cents a round through it; the agent asks for it just before the first one, with the figure."
             : "Apps in the niche are found from the niche phrase, their networks harvested, each torn down.",
     facts: apps.length ? [`${n(apps.length)} apps`, `${n(handlesInLedger)} handles`, `${n(teardowns)} of ${n(apps.length)} teardowns`] : searches ? [`${n(searches)} searches`] : [waitsOnKey ? "Monid key: not set yet" : "Monid key: set"],
-    ask: waitsOnKey ? "your Monid key, once: run ./ugckit key when the agent asks (it hides what you type)" : appsStarted && !appsDone ? "a yes on each round’s cost" : null,
+    ask: waitsOnKey
+      ? "your Monid key, once: run ./ugckit key when the agent asks (it hides what you type)"
+      : apps.length && !apps.every((a) => a.row.confirmed === "yes")
+        ? "your yes on the list of competitor apps, in the conversation: the promoter search starts after it"
+        : appsStarted && !appsDone ? "a yes on each step’s cost" : null,
     page: { label: "Atlas", href: `/atlas?app=${s}` }, what: W.apps, at: newestIn(join(RESEARCH_DIR, slug)),
   };
 

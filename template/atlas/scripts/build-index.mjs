@@ -625,7 +625,8 @@ function buildAccount(brandId, brandDir, handle, cfg) {
 /* --------------------------------------------------------------- brand logos */
 
 /**
- * Fetch the brand's own TikTok profile picture into media/<brand>/logo.jpg.
+ * Fetch the brand's own TikTok profile picture into media/<brand>/logo.jpg;
+ * with none yet, the App Store icon R1 fetched (icon.jpg) stands in.
  *
  * This is the ONE thing the build writes into media/ — everything else there is
  * the scrapers' territory and is read only. It is done here rather than
@@ -669,6 +670,9 @@ function fetchBrandLogo(brandId, brandDir, cfg) {
       try { execFileSync("rm", ["-f", tmp], { stdio: "ignore" }); } catch {}
     }
   }
+  // Until the app's own account is harvested: its App Store icon (scripts/app-icon.sh, at R1).
+  const icon = join(brandDir, "icon.jpg");
+  if (existsSync(icon) && statSync(icon).size > 0) return `${URL}/icon.jpg`;
   return null;
 }
 
@@ -948,101 +952,6 @@ function formatViews(n) {
  * here; the heavy per-post detail stays server-side. Keeping this small matters
  * — the command bar is the driver's most reliable lever and it must never wait.
  */
-/* ------------------------------------------------------- the searched posts */
-
-/**
- * The posts the searches found, before any harvest: R1's files in
- * research/<project>/searches/ and R2's in research/<project>/<app>/searches/.
- * Both shapes research_rows.py reads: the apidojo post list (<kw>.<WINDOW>.json)
- * and the Photo tab page (photo.<kw>.p<N>.json, {item_list}). One post per id
- * per project, the newest numbers kept; a post a harvest already holds is left
- * out (the harvested one has more). Nothing is on disk for them: no cover, no
- * video, no slides, so All posts shows them in its "not held" tab. They land
- * there as each search file is written, since the Atlas re-indexes on a write.
- */
-const SIX_MONTHS_S = 183 * 86400;
-
-function searchedRow(r, appId) {
-  const handle = r.channel?.username || "";
-  if (!r.id || !handle) return null;
-  const tags = (r.hashtags || []).map((h) => (typeof h === "string" ? h : h?.name)).filter((h) => typeof h === "string" && h);
-  const images = (r.images || []).filter(Boolean);
-  const slideshow = !!r.slideshow || images.length > 0;
-  const uploadedAt = Number(r.uploadedAt) || (r.uploadedAtFormatted ? Math.floor(Date.parse(r.uploadedAtFormatted) / 1000) : 0) || 0;
-  return {
-    id: String(r.id), rank: 0, brand: appId, handle,
-    url: r.postPage || `https://www.tiktok.com/@${handle}/${slideshow ? "photo" : "video"}/${r.id}`,
-    date: (r.uploadedAtFormatted || (uploadedAt ? new Date(uploadedAt * 1000).toISOString() : "")).slice(0, 10),
-    uploadedAt,
-    views: Number(r.views) || 0, likes: Number(r.likes) || 0, comments: Number(r.comments) || 0, shares: Number(r.shares) || 0, bookmarks: Number(r.bookmarks) || 0,
-    caption: r.title || "", hashtags: tags,
-    onScreen: null, hookSource: null, imageDescription: null,
-    sound: r.song?.title || null, soundArtist: r.song?.artist || null,
-    format: slideshow ? "slideshow" : "video", slideCount: images.length || r.slideCount || 0,
-    cover: null, video: null, slides: [], notes: null, tier: "metrics",
-    tags: { hook: [], insertion: [], disclosure: [], sound: [], format: [] },
-  };
-}
-
-/** A Photo tab item in the apidojo shape (research_rows.py's _photo_row), or null when older than six months. */
-function photoRow(it, now) {
-  const a = it.author || {};
-  const st = it.statsV2 || it.stats || {};
-  const n = (k) => Math.trunc(Number(st[k] ?? it.stats?.[k] ?? 0)) || 0;
-  const ts = Number(it.createTime) || 0;
-  if (ts && now - ts > SIX_MONTHS_S) return null;
-  return {
-    id: String(it.id || ""), title: it.desc || "",
-    hashtags: (it.textExtra || []).map((t) => t?.hashtagName).filter(Boolean),
-    views: n("playCount"), likes: n("diggCount"), comments: n("commentCount"), shares: n("shareCount"), bookmarks: n("collectCount"),
-    uploadedAt: ts, uploadedAtFormatted: ts ? new Date(ts * 1000).toISOString() : "",
-    postPage: a.uniqueId ? `https://www.tiktok.com/@${a.uniqueId}/photo/${it.id}` : "",
-    channel: { username: a.uniqueId || "" },
-    song: { title: it.music?.title || "", artist: it.music?.authorName || "" },
-    slideshow: true, slideCount: (it.imagePost?.images || []).length,
-  };
-}
-
-function searchFileRows(path) {
-  let d;
-  try { d = JSON.parse(readFileSync(path, "utf8")); } catch { return []; } // a file mid-write is read on the next index
-  if (path.split("/").pop().startsWith("photo.")) {
-    if (d && !Array.isArray(d) && !d.item_list && d.data && typeof d.data === "object") d = d.data;
-    const now = Date.now() / 1000;
-    return (Array.isArray(d?.item_list) ? d.item_list : []).filter((x) => x && typeof x === "object").map((it) => photoRow(it, now)).filter(Boolean);
-  }
-  return Array.isArray(d) ? d.filter((r) => r && typeof r === "object") : [];
-}
-
-function buildSearched(brands) {
-  const held = new Set(brands.flatMap((b) => b.accounts.flatMap((a) => a.posts.map((p) => `${b.project}/${p.id}`))));
-  const out = {};
-  for (const project of listDirs(MEDIA)) {
-    const dirs = [[join(MEDIA, project, "searches"), ""]];
-    for (const app of listDirs(join(MEDIA, project))) {
-      if (NOT_AN_APP.has(app)) continue;
-      const id = brandsConfig.order.find((k) => brandsConfig.brands[k].dir === join(MEDIA, project, app)) || app;
-      dirs.push([join(MEDIA, project, app, "searches"), id]);
-    }
-    const byId = new Map();
-    for (const [dir, appId] of dirs) {
-      if (!isDir(dir)) continue;
-      for (const f of readdirSync(dir).filter((x) => x.endsWith(".json") && !x.startsWith(".")).sort()) {
-        for (const r of searchFileRows(join(dir, f))) {
-          const p = searchedRow(r, appId);
-          if (!p || held.has(`${project}/${p.id}`)) continue;
-          const had = byId.get(p.id);
-          /* The highest count is the newest read; an app-scoped find names the app. */
-          if (!had || p.views > had.views) byId.set(p.id, had && !p.brand ? { ...p, brand: had.brand } : p);
-          else if (!had.brand && p.brand) had.brand = p.brand;
-        }
-      }
-    }
-    if (byId.size) out[project] = [...byId.values()];
-  }
-  return out;
-}
-
 function buildSearch(index) {
   const entries = [];
 
@@ -1169,7 +1078,6 @@ function main() {
     brands,
     threads,
     orb,
-    searched: buildSearched(brands),
   };
 
   /* Written whole, then renamed into place: the live Atlas re-indexes while pages are read. */

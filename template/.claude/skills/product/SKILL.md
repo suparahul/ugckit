@@ -10,7 +10,8 @@ You read what the user gives you and write `apps/<slug>/APP.md`. One script,
 
 This is the first thing a new user is asked: setup opens with the question about the
 app (the repo they can share, the App Store link or the website) and runs this skill on
-the answer, with the Atlas already open on the tracker. No key is needed here: nothing
+the answer, right after it opens the Atlas on this app's tracker (the `setup` skill,
+§ 2: the slug, `state.py init <slug>`, then the page). No key is needed here: nothing
 in this phase spends. The Monid key is asked for at the first spend, in phase 3.
 
 Run it when the user has an app of their own. A user who only has a niche or an app

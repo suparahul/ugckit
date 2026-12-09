@@ -51,9 +51,24 @@ copies to go faster; see rule 13.
 
 ## The Atlas follows it
 
-When the harvest starts, send the open Atlas to the posts page:
+When the harvest starts, send the open Atlas to All Posts, and keep it there while the
+harvest runs:
 
     scripts/atlas.sh --open "/posts?app=<project>"
+
+All Posts shows posts only from the harvest on: the R1 and R2 searches never put a post
+there. The page fills as each creator lands.
+
+**A short look at the niche.** The niche work goes on beside the harvest, in turns (the
+`network` skill, § The niche search starts too; rule 13). When the first niche results
+land during the harvest (the niche search's posts, a fetched batch, or a read), take the
+user to the niche page for a moment, then back, with one command:
+
+    scripts/atlas.sh --open "/app/<project>/niche" --for 20
+
+After 20 seconds the Atlas goes back to All Posts by itself, unless the user or you sent
+it elsewhere in between. Say in one line what landed. Do it once, for the first niche
+results of the harvest, not for each one.
 
 The harvest only writes its files as it goes; it does not call the Atlas. The live Atlas
 watches `research/` and the page refreshes by itself as each creator lands, so every

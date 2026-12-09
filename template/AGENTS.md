@@ -188,12 +188,16 @@ serves the Organic Factory UI at http://localhost:3210. Its research part, the A
 everything scraped — an orb with one cluster per app, a page per app, account and post,
 read in place from `research/`. The rest of the same UI serves the slideshow path: the home base, the canvas, the niche page, the
 strategy page, the handle pages and the studio, read in place from `apps/<slug>/`. **Start it
-in setup**, right after the install checks, and open the home page (http://localhost:3210/): the
-tracker of the eight phases, so the user sees each one fill in from the first step. It keeps
-running, and it is live: it watches `research/` and refreshes the open page as files land.
-Send it to the posts page when the harvest starts (`atlas.sh --open "/posts?app=<project>"`),
-and to the right page after a teardown and whenever the user asks what was found. Give them
-URLs, not lists.
+in setup**, right after the install checks, in the background, and open no page yet. As soon as
+the app's name is known, make its workspace (`state.py init <slug>`) and open its home page,
+http://localhost:3210/app/<slug>: the tracker of the eight phases, so the user sees each one
+fill in. It keeps running, and it is live: it watches `research/` and refreshes the open page
+as files land. Which page, when: the app's tracker for the whole competitor search (its
+competitor card fills one slot per app found); the Atlas page's flat view
+(`/atlas?app=<project>#handles`) from the user's yes on the app list, for the promoter search;
+the niche page at each niche update; All Posts (`/posts?app=<project>`) while the harvest
+runs, the only time posts show there; then the right page after a teardown and whenever the
+user asks what was found (the `atlas` skill, § The live Atlas). Give them URLs, not lists.
 
 A **niche** is a short phrase — `mental wellness`, `cat care`, `looksmaxxing`. Two or
 three words. It is the starting point for R1, not a definition to be refined.
@@ -212,7 +216,11 @@ yes, and, if `doctor.py --monid` is red, give `./ugckit key`. No search starts b
 it: `apps.sh` stops before any call without the CLI or the key. **While round 1 runs**
 (in the background), ask the user which competitor apps they already know. Each one goes
 into the ledger ("named by the user as a rival", round 0) and into the next round's
-keywords (`<name> app`, `apps like <name>`, `<name> alternative`).
+keywords (`<name> app`, `apps like <name>`, `<name> alternative`). **The user confirms
+the app list in chat** before anything is spent on it (`state.py apps-confirmed`;
+`network.sh` refuses an app that is not confirmed). On that yes, R2 starts for every app
+at once with a free run (`network.sh <project> <app> --free`), and the niche search starts
+beside it, taking turns with it, one Monid script at a time (rule 13; the `network` skill).
 Spend more here than feels natural — a wrong app in the ledger is paid for at every
 stage after it.
 
@@ -238,7 +246,7 @@ the Organic Factory UI reads them in place, and "filled" is derived from the fil
 
 | # | Phase | Skill(s) | Produces | Filled when |
 |---|---|---|---|---|
-| 1 | Setup | `setup` | the question about the app asked, the state file, the brain in place, the Atlas open on the tracker (no Monid key, no Supagen) | `setup` done |
+| 1 | Setup | `setup` | the question about the app asked, the state file, the brain in place, the Atlas server started; the Atlas opens on the app's tracker as soon as the app's name is known (no Monid key, no Supagen) | `setup` done |
 | 2 | The app | `product` (`product-facts.sh`) | `apps/<slug>/APP.md`, `product.json`, `icon.jpg` | both exist and `product.json` has a source |
 | 3 | Competitor apps | the Monid step first, right before the first search (`apps` § The Monid step: how Monid is used, its cost, the yes on a cap, then `./ugckit key`, `setup` § 4, `doctor.py --monid`), then `apps` (while round 1 runs, the rivals the user already knows go into the ledger) → `teardown` as above, then `apps-learnings` | the ledger, the teardowns; the first sections of `niche/{learnings,anatomy,architecture}.md`, marked `competitor apps` | every ledger app has a teardown |
 | 4 | The niche | `niche-search` (`niche-search.sh`, `niche-import.sh`), `niche-hunt`, `niche-fetch` (`niche-fetch.sh`, `niche-raw.py`), `niche-read` (`niche-stats.py`), `niche-curate` (`niche-marks.py`) | `niche/NICHE.md`, `searches/` (TikTok: the Photo tab for slideshows, the general search for recent videos), `covers/`, `instagram/{searches,covers}/` after a yes, `batches/<date>/{LINKS.md, posts.raw.json, …, BATCH.md}`; the `niche` sections and rows of the findings trio | one batch read and the trio exists |
@@ -636,8 +644,9 @@ start it; the user looks. Give URLs, not lists. The Atlas is its research part; 
 the post pages and the handle pages are the rest. A video post's page shows every step of
 the video: the Reference (a recreation's reading), the plan, the keyframes (gate A), the
 takes (gate B), the composites, the cut (gate C) and the delivered file. Start it in
-setup, right after the install checks, on the home page (http://localhost:3210/, the
-tracker), and keep it running. Point the user to it when the `harvest` starts, after
+setup, right after the install checks, in the background; open it on the app's own
+tracker (http://localhost:3210/app/<slug>) as soon as the app's name is known, and keep
+it running. Point the user to it when the `harvest` starts, after
 each `teardown`, at every video gate, and whenever the user asks what
 was found. `scripts/atlas.sh --index` after a new scrape. It
 runs in the background and keeps running. Say why you open it in one sentence.
@@ -684,8 +693,9 @@ If `pipeline/state/pipeline.json` does not exist, or stage `setup` is not `done`
 `.claude/skills/setup/SKILL.md` and walk the user through it before anything else.
 Setup is short, and **the app comes first**: your first message asks which app you are
 growing (the repo they can share, the App Store link or the website). In the same turn
-you run the checks (the tools, the brain, Node), start the Atlas and open it on the
-tracker, and record setup done. The Monid key is not part of setup: it is asked for
+you run the checks (the tools, the brain, Node), start the Atlas server in the
+background, and record setup done. As soon as the answer names the app, you make its
+workspace and open the Atlas on its tracker, in that same turn, then read the app. The Monid key is not part of setup: it is asked for
 just in time, before the research first spends. Supagen is not part of it either.
 
 Assume the user has never used a terminal, unless they show you otherwise:
