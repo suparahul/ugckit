@@ -4,30 +4,48 @@
 # Every guard in here exists because its absence cost money or left a silent empty
 # folder. See AGENTS.md rules 10-14. Do not route around them.
 #
-#   monid_run <provider> <endpoint> <input-json> <outfile>
-#   monid_try <provider> <endpoint> <query-json> <outfile>   one attempt, for a profile's bio
+#   monid_run <provider> <endpoint> <input-json> <outfile> [query]
+#   post_search <keyword> <window> <outfile>        a fallback chain (below)
+#   photo_search <keyword> <dir> <slug> [from]      a fallback chain
+#   general_page <keyword> <publish-time> <offset> <outfile>   a fallback chain
+#   account_search <query> <outfile>                a fallback chain
+#   profile_lookup <handle> <outfile>               a fallback chain
+#   monid_cost_reset, monid_cost_total              the real cost of the calls made
 #   fetch_cdn <url> <outfile>
 #   verify_video <file>
 #   to_jpg <src> <dst> [max-width]
 #   spend <project> <usd> <what>
 #   research_dir <project>
 
-# The apify TikTok endpoints bill per result, both of them, measured Sep 2026.
+# The apify TikTok endpoints (apidojo) bill per result. Listed at $0.00045 (Sep 2026); the
+# runs of Dec 2026 were billed $0.0003. The harvest, niche-fetch and the post search's last
+# fallback use them.
 PER_RESULT=0.00045
-# R1 and R2 (apps.sh, network.sh), measured Dec 2026:
-#   the post search runs per keyword over two windows, the last six months and the last
-#   month (apidojo dateRange). There is no all-time search.
-#   the slideshow search is TikHub fetch_search_photo (the Photo tab, 20 slideshows a page,
-#   no date filter: the window is applied when the rows are read, research_rows.py). It is
-#   listed at $0.001 a call; the kit counts $0.0015, as the niche search does. It pages on
-#   (photo_search, below) to PHOTO_PAGES pages, 25 by default: 500 posts, at most $0.0375 a
-#   keyword. It stops early when has_more is 0. Measured Dec 2026, the tab is shallow:
-#   "cat care app" ended after 3 pages (44 posts, 17 of the last six months), "cat care"
-#   after 6 (113 posts, 37 of the last six months). So a keyword is usually 1-2 cents.
+# The searches of R1, R2 and the niche search, chosen from a comparison of eight TikTok
+# search endpoints on 9 Dec 2026. Each runs through a fallback chain: when an endpoint
+# keeps failing (an error page after its retries) or finds nothing, the next one answers
+# that call. Each chain writes one row format (search_norm.py), so every reader reads
+# every endpoint the same way. The bill is the real cost Monid reports for each run.
+#   the post search, per keyword over two windows (the last six months, the last month; no
+#   all-time search), 40 posts (MAXITEMS):
+#     1. tikhub /api/v1/tiktok/app/v3/fetch_video_search_result, $0.001 a page of 20, most
+#        liked first, the window on the server: 2-3 pages, about $0.002-0.003 a window
+#     2. scrapecreators /tiktok/search-keyword, $0.00188 a page of 30: 2 pages, $0.0038
+#     3. apify /apidojo/tiktok-scraper, per result: 40 results, $0.012-0.018
+#   the slideshow search is the Photo tab (TikHub fetch_search_photo, 20 slideshows a
+#   page, no date filter: the window is applied when the rows are read, research_rows.py).
+#   Listed at $0.001 a call; the kit counts $0.0015 for the cap. It pages on to PHOTO_PAGES
+#   pages, 25 by default: 500 posts, at most $0.0375 a keyword. It stops early when has_more
+#   is 0. Measured Dec 2026, the tab is shallow: "cat care app" ended after 3 pages, "cat
+#   care" after 6. So a keyword is usually 1-2 cents. Fallback: anyapi /tiktok.search_photos
+#   (about 30 a page, at most $0.0018). The Top tab (scrapecreators search-top) is not one:
+#   it held 4 slideshows in 195 posts.
 #   Slideshows older than twelve months are dropped (research_rows.PHOTO_MAX_AGE_DAYS).
-#   the account search is everyinfra /tiktok/user_search ($0.000556 a call, up to 20
-#   accounts). It matches handles and display names, not bios: a bio is read with
-#   litescrape /tiktok/profile ($0.00015 a call; a missing account is free).
+#   the account search: everyinfra /tiktok/user_search ($0.000556 a call, up to 20
+#   accounts), then anyapi /tiktok.search_users (at most $0.0006), then scrapecreators
+#   /tiktok/search-users ($0.00188). It matches handles and display names, not bios.
+#   a bio: litescrape /tiktok/profile ($0.00015 a call; a missing account is free), then
+#   crawl4ai /tiktok/profile ($0.00025), then anyapi /tiktok.profile (at most $0.0003).
 POST_WINDOWS="LAST_SIX_MONTHS THIS_MONTH"
 PER_PHOTO_PAGE=0.0015
 PHOTO_PAGES="${PHOTO_PAGES:-25}"
@@ -148,13 +166,19 @@ monid_ready() {
 # a new one.
 # MONID_WAIT is how long one call waits for its run, in seconds (15 minutes by default).
 MONID_WAIT="${MONID_WAIT:-900}"
-_MONID_ENDED=" COMPLETED FAILED BLOCKED STOPPED TIME_OUT "
+_MONID_ENDED=" COMPLETED FAILED BLOCKED STOPPED TIME_OUT TIMED_OUT "
 
 # Reads one JSON answer of `monid run -j` or `monid runs get -j`. Prints "<status> <run id>
-# <message>". For an ended run, writes its result to <tmp>, as `monid run -o` does.
+# <message>". For a completed run, writes its result to <tmp>, as `monid run -o` does, and
+# adds the run's cost to MONID_COSTS (monid_cost_total).
+#   A large result comes as a link ({"data": {"download_link": ...}}, seen 9 Dec 2026 on
+#   ScrapeCreators): the file behind the link is the result. A link that does not answer
+#   reads as a run still going, so the run is read again, never started again.
+#   A run that ended with HTTP 404 (a missing account) is written as {"missing": true}.
+#   Any other failed run writes nothing: the call failed.
 _monid_read() {
   python3 - "$1" "$2" <<'PY'
-import json, sys
+import json, os, sys, urllib.request
 src, tmp = sys.argv[1], sys.argv[2]
 try:
     d = json.loads(open(src, encoding="utf-8").read(), strict=False)
@@ -166,13 +190,24 @@ if d.get("error") and not d.get("runId"):
     e = d["error"] if isinstance(d["error"], dict) else {"message": str(d["error"])}
     print("ERROR -", " ".join(str(e.get("message") or e.get("code") or "error").split())[:160]); sys.exit(0)
 st, rid = d.get("status") or "UNKNOWN", d.get("runId") or "-"
-if st in ("COMPLETED", "FAILED", "BLOCKED", "STOPPED", "TIME_OUT"):
+if st in ("COMPLETED", "FAILED", "BLOCKED", "STOPPED", "TIME_OUT", "TIMED_OUT"):
     pr = d.get("providerResponse") or {}
     res = pr.get("data")
-    if res is None: res = pr.get("error")
     if res is None: res = d.get("output")
-    if res:
+    link = res.get("data", {}).get("download_link") if isinstance(res, dict) and isinstance(res.get("data"), dict) else None
+    if st == "COMPLETED" and link:
+        try:
+            raw = urllib.request.urlopen(urllib.request.Request(link, headers={"User-Agent": "ugckit"}), timeout=120).read()
+            res = json.loads(raw.decode("utf-8"), strict=False)
+        except Exception as e:
+            print("RUNNING", rid, "the result's download link did not answer:", str(e)[:80]); sys.exit(0)
+    if st == "COMPLETED" and res:
         json.dump(res, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
+    elif pr.get("httpStatus") == 404:
+        json.dump({"missing": True}, open(tmp, "w", encoding="utf-8"))
+    cost = (d.get("cost") or {}).get("value") if isinstance(d.get("cost"), dict) else None
+    if cost and os.environ.get("MONID_COSTS"):
+        open(os.environ["MONID_COSTS"], "a").write(f"{rid} {cost}\n")
 print(st, rid, "-")
 PY
 }
@@ -223,10 +258,12 @@ PY
 
 # Starts one run. Prints its run id when it is still going (and keeps it in <out>.run);
 # prints nothing when it ended at once (its result is in <tmp>) or did not start (<err>).
+# <how> is "query" for an endpoint that takes query parameters, not a body.
 _monid_start() {
-  local provider="$1" endpoint="$2" input="$3" out="$4" tmp="$5" err="$6" st rid why since
+  local provider="$1" endpoint="$2" input="$3" out="$4" tmp="$5" err="$6" how="${7:-body}" st rid why since flag=-i
+  [ "$how" = query ] && flag=--query
   since=$(date +%s)
-  NO_COLOR=1 monid run -p "$provider" -e "$endpoint" -i "$input" -j >"$out.resp" 2>"$err" || true
+  NO_COLOR=1 monid run -p "$provider" -e "$endpoint" "$flag" "$input" -j >"$out.resp" 2>"$err" || true
   read -r st rid why <<< "$(_monid_read "$out.resp" "$tmp")"
   rm -f "$out.resp"
   # A start can fail at the gateway (an HTML 504 page after about 120 s, measured Dec 2026)
@@ -271,8 +308,13 @@ _monid_collect() {
   done
 }
 
+# Returns 0 with the result at <outfile>; 1 when the call failed after MONID_TRIES attempts
+# (3; a fallback chain then moves on); 2 when its run is still going at Monid after
+# MONID_WAIT (it is paid for: a chain stops and a re-run collects it); 3 for the key or an
+# empty wallet (nothing else can answer either). <how>: "query" for query parameters.
+MONID_TRIES="${MONID_TRIES:-3}"
 monid_run() {
-  local provider="$1" endpoint="$2" input="$3" out="$4"
+  local provider="$1" endpoint="$2" input="$3" out="$4" how="${5:-body}"
 
   if [ -s "$out" ] && json_rows "$out" >/dev/null; then
     echo "  have $(basename "$out") already ($(json_rows "$out") rows) — skipping"
@@ -297,7 +339,7 @@ monid_run() {
       rid=$(cat "$out.run")
       echo "  collecting run $rid: it started earlier and was not finished. No new run, no new cost."
     else
-      rid=$(_monid_start "$provider" "$endpoint" "$input" "$out" "$tmp" "$err")
+      rid=$(_monid_start "$provider" "$endpoint" "$input" "$out" "$tmp" "$err" "$how")
     fi
     if [ -n "$rid" ]; then
       _monid_collect "$rid" "$out" "$tmp" "$err" || rc=$?
@@ -306,7 +348,7 @@ monid_run() {
         echo "  the run $rid is still going at Monid after $((MONID_WAIT / 60)) minutes. Monid did not fail." >&2
         echo "  It is paid for once. Re-run this exact command: it collects that run and does not start" >&2
         echo "  a new one. Everything already downloaded is kept." >&2
-        return 1
+        return 2
       fi
     fi
     if [ -s "$tmp" ] && json_rows "$tmp" >/dev/null; then
@@ -321,23 +363,22 @@ monid_run() {
     echo "  attempt $attempt failed: $why" >&2
     if grep -qi 'unauthori\|401\|invalid.*key\|no api key' "$err" 2>/dev/null; then
       echo "  that is the key, not the API. Fix it with: ./ugckit key" >&2
-      monid_unlock; rm -f "$tmp"; return 1
+      monid_unlock; rm -f "$tmp"; return 3
     fi
     if [ "$attempt" -eq 1 ]; then
       local bal
       bal=$(NO_COLOR=1 monid balance 2>/dev/null | grep -o 'Balance: .*' || true)
       [ -n "$bal" ] && echo "  wallet: $bal" >&2
       case "$bal" in *'$0.0'*) echo "  the wallet is empty -- top up at https://app.monid.ai, then re-run" >&2
-                              monid_unlock; rm -f "$tmp"; return 1 ;; esac
+                              monid_unlock; rm -f "$tmp"; return 3 ;; esac
     fi
-    if [ "$attempt" -ge 3 ]; then
+    if [ "$attempt" -ge "$MONID_TRIES" ]; then
       monid_unlock; rm -f "$tmp"
-      echo "  gave up after 3 attempts. Monid is having a bad moment: wait a few minutes and" >&2
-      echo "  re-run this exact command. Everything already downloaded is kept." >&2
+      echo "  gave up after $MONID_TRIES attempt(s) at $provider $endpoint. Everything already downloaded is kept." >&2
       echo "  (full error: $err)" >&2
       return 1
     fi
-    echo "  waiting ${wait}s, then retrying ($((attempt + 1))/3)" >&2
+    echo "  waiting ${wait}s, then retrying ($((attempt + 1))/$MONID_TRIES)" >&2
     sleep "$wait"; wait=$((wait * 3)); attempt=$((attempt + 1))
   done
   monid_unlock
@@ -345,26 +386,164 @@ monid_run() {
   return 0
 }
 
+# ---------------------------------------------------------------- the fallback chains
+# A chain is a list of endpoints for one kind of call. The first answers; when it keeps
+# failing (monid_run returns 1: an error page after its retries) or finds nothing, the next
+# one answers that call, and the run says so in one line. A run that is still going (2) or
+# a key or wallet problem (3) stops the chain: the run is paid for and is collected on the
+# next start, never paid twice. The raw answers stay in <dir>/.raw/ (a resumed call reads
+# them again for free, and collects a run that was left going, before any other endpoint);
+# the file the readers see is normalised by search_norm.py.
+NORM="$PROJ_ROOT/scripts/search_norm.py"
+
+# The real cost of the runs read since monid_cost_reset, from the cost Monid reports for
+# each (deduplicated by run id).
+MONID_COSTS="${MONID_COSTS:-$(mktemp "${TMPDIR:-/tmp}/ugckit-monid-costs.XXXXXX")}"
+export MONID_COSTS
+monid_cost_reset() { : > "$MONID_COSTS"; }
+monid_cost_total() {
+  python3 - "$MONID_COSTS" <<'PY'
+import sys
+c = {}
+for l in open(sys.argv[1]):
+    p = l.split()
+    if len(p) == 2:
+        c[p[0]] = float(p[1])
+print(f"{sum(c.values()):.4f}")
+PY
+}
+
+# The endpoint of a chain to start with: the one whose run was left going, else the first.
+#   _chain_start <raw-prefix> <tag> [tag ...]
+_chain_start() {
+  local pre="$1" t f; shift
+  for t in "$@"; do
+    for f in "$pre".$t.*.run "$pre".$t.run; do
+      [ -s "$f" ] && { printf '%s' "$t"; return 0; }
+    done
+  done
+  printf '%s' "$1"
+}
+
+# The days of a post window, and ScrapeCreators' name for it.
+_window_days() { case "$1" in THIS_MONTH) echo 30 ;; LAST_THREE_MONTHS) echo 90 ;; *) echo 180 ;; esac; }
+_window_sc() { case "$1" in THIS_MONTH) echo this-month ;; LAST_THREE_MONTHS) echo last-3-months ;; *) echo last-6-months ;; esac; }
+
+# The posts one leg of the post search has on disk (unique, at most MAXITEMS).
+_post_count() { local src="$1" pre="$2"; shift 2; python3 "$NORM" posts "$src" "${MAXITEMS:-40}" "$pre.count.tmp" "$@"; rm -f "$pre.count.tmp"; }
+
+_post_leg_tikhub() {  # <kw> <window> <raw-prefix>
+  local kw="$1" days pre="$3" p=0 off=0 n more nxt pages=()
+  days=$(_window_days "$2")
+  while [ "$p" -lt $(( ${MAXITEMS:-40} / 20 + 2 )) ]; do
+    monid_run tikhub /api/v1/tiktok/app/v3/fetch_video_search_result \
+      "{\"keyword\":\"$kw\",\"sort_type\":1,\"publish_time\":$days,\"count\":20,\"offset\":$off}" "$pre.tikhub.p$p.json" >/dev/null || return $?
+    pages+=("$pre.tikhub.p$p.json")
+    read -r n more nxt <<< "$(python3 "$NORM" page post tikhub "$pre.tikhub.p$p.json")"
+    p=$((p + 1))
+    [ "$more" = 1 ] && [ "$n" -gt 0 ] || break
+    [ "$(_post_count tikhub "$pre" "${pages[@]}")" -ge "${MAXITEMS:-40}" ] && break
+    case "$nxt" in ''|-|*[!0-9]*) off=$((off + 20)) ;; *) off=$nxt ;; esac
+  done
+}
+
+_post_leg_scrapecreators() {
+  local kw="$1" win pre="$3" p=0 cur="" n more nxt pages=()
+  win=$(_window_sc "$2")
+  while [ "$p" -lt $(( ${MAXITEMS:-40} / 30 + 2 )) ]; do
+    monid_run scrapecreators /tiktok/search-keyword \
+      "{\"query\":\"$kw\",\"date_posted\":\"$win\",\"sort_by\":\"most-liked\"${cur:+,\"cursor\":\"$cur\"}}" "$pre.scrapecreators.p$p.json" query >/dev/null || return $?
+    pages+=("$pre.scrapecreators.p$p.json")
+    read -r n more nxt <<< "$(python3 "$NORM" page post scrapecreators "$pre.scrapecreators.p$p.json")"
+    p=$((p + 1))
+    [ "$more" = 1 ] && [ "$n" -gt 0 ] && [ "$nxt" != - ] || break
+    [ "$(_post_count scrapecreators "$pre" "${pages[@]}")" -ge "${MAXITEMS:-40}" ] && break
+    cur=$nxt
+  done
+}
+
+_post_leg_apidojo() {
+  monid_run apify /apidojo/tiktok-scraper \
+    "{\"keywords\":[\"$1\"],\"sortType\":\"MOST_LIKED\",\"dateRange\":\"$2\",\"maxItems\":${MAXITEMS:-40}}" "$3.apidojo.p0.json" >/dev/null
+}
+
+# The post search: one keyword, one window, MAXITEMS posts (40), most liked first. Writes
+# <outfile> as a list of apidojo-shaped rows (search_norm.py posts). 0 with the file
+# written; 1 when every endpoint failed; 2 or 3 as monid_run.
+#   post_search <keyword> <window> <outfile>
+POST_CHAIN="tikhub scrapecreators apidojo"
+post_search() {
+  local kw="$1" win="$2" out="$3" raw pre start t go=0 rc n prev="" empty=""
+  if [ -s "$out" ] && json_rows "$out" >/dev/null; then
+    echo "  have $(basename "$out") already ($(json_rows "$out") rows) — skipping"; return 0
+  fi
+  raw="$(dirname "$out")/.raw"; mkdir -p "$raw"
+  pre="$raw/$(basename "$out" .json)"
+  start=$(_chain_start "$pre" $POST_CHAIN)
+  for t in $POST_CHAIN; do
+    [ "$t" = "$start" ] && go=1
+    [ "$go" = 1 ] || continue
+    [ -n "$prev" ] && echo "  $prev; moving on to $t for this search"
+    rc=0; "_post_leg_$t" "$kw" "$win" "$pre" || rc=$?
+    case "$rc" in
+      0) n=$(python3 "$NORM" posts "$t" "${MAXITEMS:-40}" "$out.try" "$pre.$t".p*.json)
+         if [ "$n" -gt 0 ]; then mv "$out.try" "$out"; echo "  $n posts ($t)"; return 0; fi
+         [ -n "$empty" ] || { mv "$out.try" "$out.empty"; empty=1; }
+         rm -f "$out.try"; prev="$t found no posts" ;;
+      2|3) return "$rc" ;;
+      *) prev="$t keeps failing" ;;
+    esac
+  done
+  if [ -n "$empty" ]; then mv "$out.empty" "$out"; echo "  0 posts (every endpoint)"; return 0; fi
+  echo "  $prev; no endpoint is left for this search. Re-run later: what was paid for is kept." >&2
+  return 1
+}
+
 # The slideshow search, paged deep: photo.<slug>.p<N>.json in <dir>, page 0 up to
-# PHOTO_PAGES-1. Page 0 has no search_id; every later page passes page 0's extra.logid and
-# the previous page's cursor as offset. It stops when has_more is 0, a page is empty, or a
-# page brings no new post. A page already on disk is read again for free, so a stopped
-# run resumes where it ended. <from> (optional) is a folder whose pages of the same search
-# are copied first, free (R2 copies R1's). Adds each page it paid for to PHOTO_CALLS.
+# PHOTO_PAGES-1, in the Photo tab's shape. The Photo tab (TikHub fetch_search_photo) first:
+# page 0 has no search_id; every later page passes page 0's extra.logid and the previous
+# page's cursor as offset. When the tab keeps failing, or its page 0 is empty, the search
+# goes on with anyapi /tiktok.search_photos from the page it reached (its pages normalised
+# to the tab's shape, its raw answers in <dir>/.raw/). It stops when has_more is 0, a page
+# is empty, or a page brings no new post. A page already on disk is read again for free, so
+# a stopped run resumes where it ended. <from> (optional) is a folder whose pages of the
+# same search are copied first, free (R2 copies R1's). Adds each page it paid for to
+# PHOTO_CALLS.
 #   photo_search <keyword> <dir> <slug> [from]
 photo_search() {
-  local kw="$1" dir="$2" slug="$3" from="${4:-}" p=0 out before facts items more cur sid="" fresh
-  local seen="$dir/.photo.$slug.ids"
+  local kw="$1" dir="$2" slug="$3" from="${4:-}" p=0 out before items more cur sid="" fresh rc src=tikhub acur=""
+  local seen="$dir/.photo.$slug.ids" raw="$dir/.raw"
+  mkdir -p "$raw"
   : > "$seen"
   cur=0
+  # A search that moved on to anyapi before stays there.
+  if grep -qs '"source": "anyapi"' "$dir"/photo."$slug".p*.json || ls "$raw"/photo."$slug".anyapi.p*.json.run >/dev/null 2>&1; then src=anyapi; fi
   while [ "$p" -lt "$PHOTO_PAGES" ]; do
     out="$dir/photo.$slug.p$p.json"
     if [ -n "$from" ] && [ ! -s "$out" ] && [ -s "$from/photo.$slug.p$p.json" ] && json_rows "$from/photo.$slug.p$p.json" >/dev/null; then
       cp "$from/photo.$slug.p$p.json" "$out"; echo "  page $p: R1 already has it, copied, free"
     fi
     before=$([ -s "$out" ] && echo 1 || echo 0)
-    monid_run tikhub /api/v1/tiktok/web/fetch_search_photo \
-      "{\"keyword\":\"$kw\",\"count\":\"20\",\"offset\":\"$cur\"${sid:+,\"search_id\":\"$sid\"}}" "$out" >/dev/null || break
+    if [ "$src" = tikhub ]; then
+      rc=0
+      monid_run tikhub /api/v1/tiktok/web/fetch_search_photo \
+        "{\"keyword\":\"$kw\",\"count\":\"20\",\"offset\":\"$cur\"${sid:+,\"search_id\":\"$sid\"}}" "$out" >/dev/null || rc=$?
+      case "$rc" in 2|3) break ;; esac
+      if [ "$rc" = 1 ] || { [ "$p" = 0 ] && [ "$(python3 "$NORM" page photo tikhub "$out" | cut -d' ' -f1)" = 0 ]; }; then
+        echo "  the Photo tab $([ "$rc" = 1 ] && echo "keeps failing" || echo "found no slideshows"); moving on to anyapi /tiktok.search_photos for this search"
+        [ "$rc" = 1 ] || mv "$out" "$raw/photo.$slug.tikhub-empty.p$p.json"
+        src=anyapi; before=0; acur=""
+      fi
+    fi
+    if [ "$src" = anyapi ]; then
+      if [ ! -s "$out" ]; then
+        rc=0
+        monid_run anyapi /tiktok.search_photos \
+          "{\"query\":\"$kw\",\"limit\":30,\"max_cost_usd\":0.0018${acur:+,\"cursor\":\"$acur\"}}" "$raw/photo.$slug.anyapi.p$p.json" >/dev/null || rc=$?
+        [ "$rc" = 0 ] || { echo "  anyapi /tiktok.search_photos keeps failing too; the search stops at page $p"; break; }
+        python3 "$NORM" page photo anyapi "$raw/photo.$slug.anyapi.p$p.json" "$out" >/dev/null
+      fi
+    fi
     [ "$before" = 0 ] && PHOTO_CALLS=$((PHOTO_CALLS + 1))
     facts=$(python3 - "$out" "$seen" "$cur" <<'PY'
 import json, sys
@@ -378,17 +557,113 @@ open(sys.argv[2], "a").write("".join(i + "\n" for i in new))
 cur = d.get("cursor") if isinstance(d, dict) else None
 sid = ((d.get("extra") or {}).get("logid") or (d.get("log_pb") or {}).get("impr_id") or "-") if isinstance(d, dict) else "-"
 more = 1 if isinstance(d, dict) and d.get("has_more") in (1, True, "1") else 0
-print(len(items), len(new), more, int(cur) if str(cur or "").isdigit() else int(sys.argv[3]) + 20, sid)
+nxt = int(cur) if str(cur or "").isdigit() else int(sys.argv[3]) + 20
+print(len(items), len(new), more, nxt, sid, str(cur or "-").replace(" ", ""))
 PY
 ) || break
-    read -r items fresh more cur facts <<< "$facts"
+    read -r items fresh more cur facts acur <<< "$facts"
+    [ "$acur" = "-" ] && acur=""
     [ -n "$sid" ] || { [ "$facts" = "-" ] || sid=$facts; }
     p=$((p + 1))
     if [ "$more" != 1 ] || [ "$items" = 0 ] || [ "$fresh" = 0 ]; then break; fi
-    [ -n "$sid" ] || { echo "  no search_id on page 0; stopping" >&2; break; }
+    [ "$src" = anyapi ] || [ -n "$sid" ] || { echo "  no search_id on page 0; stopping" >&2; break; }
   done
   echo "  $p pages, $(grep -c . "$seen" || true) slideshows"
   rm -f "$seen"
+}
+
+# One page of the niche search's general door, in TikHub's shape: TikHub
+# fetch_general_search_result (most liked, publish_time on the server), then the Top tab
+# (scrapecreators /tiktok/search-top, $0.00188 a page of 30, the same filters), normalised.
+#   general_page <keyword> <publish-time-days> <offset> <outfile>
+_top_time() { case "$1" in 1) echo yesterday ;; 7) echo this-week ;; 30) echo this-month ;; 90) echo last-3-months ;; 180) echo last-6-months ;; *) echo all-time ;; esac; }
+general_page() {
+  local kw="$1" days="$2" off="$3" out="$4" raw rc=0 n
+  if [ -s "$out" ] && json_rows "$out" >/dev/null; then return 0; fi
+  raw="$(dirname "$out")/.raw"; mkdir -p "$raw"
+  local alt="$raw/$(basename "$out" .json).scrapecreators.json"
+  if [ ! -s "$alt.run" ]; then
+    monid_run tikhub /api/v1/tiktok/app/v3/fetch_general_search_result \
+      "{\"keyword\":\"$kw\",\"sort_type\":1,\"publish_time\":$days,\"count\":20,\"offset\":$off}" "$out" >/dev/null || rc=$?
+    case "$rc" in 2|3) return "$rc" ;; esac
+    if [ "$rc" = 0 ]; then
+      n=$(python3 "$NORM" page general tikhub "$out" | cut -d' ' -f1)
+      [ "$n" -gt 0 ] || [ "$off" != 0 ] && return 0
+      mv "$out" "$raw/$(basename "$out" .json).tikhub-empty.json"
+      echo "  the general search found no posts; moving on to scrapecreators /tiktok/search-top for this page"
+    else
+      echo "  the general search keeps failing; moving on to scrapecreators /tiktok/search-top for this page"
+    fi
+  fi
+  rc=0
+  monid_run scrapecreators /tiktok/search-top \
+    "{\"query\":\"$kw\",\"publish_time\":\"$(_top_time "$days")\",\"sort_by\":\"most-liked\"$([ "$off" != 0 ] && printf ',\"cursor\":%s' "$off")}" "$alt" query >/dev/null || rc=$?
+  [ "$rc" = 0 ] || return "$rc"
+  python3 "$NORM" page general scrapecreators "$alt" "$out" >/dev/null
+}
+
+# The account search: up to 20 accounts as TikTok search ranks them, written as
+# {"results": [{username, display_name, follower_count, video_count, bio}]}. everyinfra
+# /tiktok/user_search, then anyapi /tiktok.search_users, then scrapecreators
+# /tiktok/search-users. The last two also give the bio.
+#   account_search <query> <outfile>
+account_search() {
+  local q="$1" out="$2" raw pre t rc n prev="" go=0 start
+  if [ -s "$out" ] && json_rows "$out" >/dev/null; then return 0; fi
+  raw="$(dirname "$out")/.raw"; mkdir -p "$raw"
+  pre="$raw/$(basename "$out" .json)"
+  start=$(_chain_start "$pre" everyinfra anyapi scrapecreators)
+  for t in everyinfra anyapi scrapecreators; do
+    [ "$t" = "$start" ] && go=1
+    [ "$go" = 1 ] || continue
+    [ -n "$prev" ] && echo "  $prev; moving on to $t for this account search"
+    rc=0
+    case "$t" in
+      everyinfra) monid_run everyinfra /tiktok/user_search "{\"keyword\":\"$q\"}" "$pre.$t.json" >/dev/null || rc=$? ;;
+      anyapi) monid_run anyapi /tiktok.search_users "{\"query\":\"$q\",\"max_cost_usd\":0.0006}" "$pre.$t.json" >/dev/null || rc=$? ;;
+      scrapecreators) monid_run scrapecreators /tiktok/search-users "{\"query\":\"$q\"}" "$pre.$t.json" query >/dev/null || rc=$? ;;
+    esac
+    case "$rc" in
+      0) n=$(python3 "$NORM" accounts "$t" "$pre.$t.json" "$out.try")
+         if [ "$n" -gt 0 ] || [ "$t" = scrapecreators ]; then mv "$out.try" "$out"; return 0; fi
+         rm -f "$out.try"; prev="$t found no accounts" ;;
+      2|3) return "$rc" ;;
+      *) prev="$t keeps failing" ;;
+    esac
+  done
+  echo "  $prev; no endpoint is left for this account search" >&2
+  return 1
+}
+
+# One profile, for its bio: {"user": {uniqueId, nickname, signature, followerCount}}, or
+# {"missing": true} for an account that does not exist (HTTP 404). litescrape
+# /tiktok/profile, then crawl4ai /tiktok/profile, then anyapi /tiktok.profile; one attempt
+# each, as the bios are many and cheap.
+#   profile_lookup <handle> <outfile>
+profile_lookup() {
+  local h="$1" out="$2" raw pre t rc prev="" go=0 start
+  if [ -s "$out" ] && json_rows "$out" >/dev/null; then return 0; fi
+  raw="$(dirname "$out")/.raw"; mkdir -p "$raw"
+  pre="$raw/$(basename "$out" .json)"
+  start=$(_chain_start "$pre" litescrape crawl4ai anyapi)
+  for t in litescrape crawl4ai anyapi; do
+    [ "$t" = "$start" ] && go=1
+    [ "$go" = 1 ] || continue
+    [ -n "$prev" ] && echo "  @$h: $prev; moving on to $t"
+    rc=0
+    case "$t" in
+      litescrape) MONID_TRIES=1 monid_run litescrape /tiktok/profile "{\"handle\":\"$h\"}" "$pre.$t.json" query >/dev/null 2>&1 || rc=$? ;;
+      crawl4ai) MONID_TRIES=1 monid_run crawl4ai /tiktok/profile "{\"username\":\"$h\"}" "$pre.$t.json" >/dev/null 2>&1 || rc=$? ;;
+      anyapi) MONID_TRIES=1 monid_run anyapi /tiktok.profile "{\"handle\":\"$h\",\"max_cost_usd\":0.0003}" "$pre.$t.json" >/dev/null 2>&1 || rc=$? ;;
+    esac
+    case "$rc" in
+      0) python3 "$NORM" profile "$t" "$pre.$t.json" "$out" >/dev/null && return 0
+         prev="$t gave no profile" ;;
+      2|3) return "$rc" ;;
+      *) prev="$t failed" ;;
+    esac
+  done
+  return 1
 }
 
 # The pages one slideshow search may still pay for: 0 when its pages on disk already end
@@ -412,25 +687,6 @@ if p:
         pass
 print(max(cap - p, 0))
 PY
-}
-
-# One call, one attempt, query parameters (not a body), for the cheap lookups (a profile's
-# bio). A 404 is written down as {"missing": true} so the account is not asked for again.
-# Returns 0 with valid JSON at <outfile>; 1 on any other failure (nothing written).
-monid_try() {
-  local provider="$1" endpoint="$2" query="$3" out="$4"
-  if [ -s "$out" ] && json_rows "$out" >/dev/null; then return 0; fi
-  monid_ready || return 1
-  monid_lock || return 1
-  local tmp="$out.part" err="$out.err"
-  rm -f "$tmp"
-  if NO_COLOR=1 monid run -p "$provider" -e "$endpoint" --query "$query" -w 90 -o "$tmp" >/dev/null 2>"$err" \
-     && [ -s "$tmp" ] && json_rows "$tmp" >/dev/null; then
-    mv "$tmp" "$out"; rm -f "$err"; monid_unlock; return 0
-  fi
-  rm -f "$tmp"; monid_unlock
-  if grep -q 'HTTP 404' "$err" 2>/dev/null; then printf '{"missing": true}\n' > "$out"; rm -f "$err"; return 0; fi
-  return 1
 }
 
 # RULE 11: the CDN link Monid already returned, fetched directly. Never yt-dlp.

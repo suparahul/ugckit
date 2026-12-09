@@ -77,14 +77,17 @@ Do it in this order, in one message, once the round-1 keyword list is ready:
      keywords like `<niche> app`; it returns the top posts for each, with the account,
      the caption, the hashtags and the views. From those I find the apps in your niche
      that are promoted on TikTok."
-   - **What it costs.** The post search bills per result, $0.00045. Each keyword is two
-     post searches at 40 results (the last six months and the last month; there is no
-     all-time search, $0.036) and one slideshow search, paged on to 500 posts ($0.0015 a
-     page of 20, at most 25 pages, $0.0375): at most about $0.074 a keyword, and less
-     when the Photo tab ends early, which it often does. Say the figure of round 1 (six
-     keywords: at most about $0.44) and of all of R1 (a cap of about $1.35 covers three
-     rounds of six new keywords). The script checks the cap against the most a round can
-     cost. A keyword already searched is free.
+   - **What it costs.** Each keyword is two post searches of 40 posts (the last six
+     months and the last month; there is no all-time search) and one slideshow search,
+     paged on to 500 posts. The post search is TikHub's video search, $0.001 a page of
+     20: about $0.006 a keyword. The slideshow search is $0.0015 a page of 20, at most 25
+     pages ($0.0375), and the Photo tab usually ends after a few pages. So a keyword
+     usually costs 1-2 cents. When an endpoint keeps failing, the kit moves on to the
+     next one (ScrapeCreators, then apidojo at $0.00045 a result), which costs more: at
+     most about $0.074 a keyword. Say the figure of round 1 (six keywords: usually about
+     $0.10, at most about $0.44) and of all of R1 (a cap of about $1.35 covers three
+     rounds of six new keywords at the most). The script checks the cap against the most
+     a round can cost. A keyword already searched is free.
      Label the figures computed (rule 8).
    - **When it is spent.** Only with the user's yes on a cap. "Nothing is spent until you
      say yes to a cap for this stage. I cannot go over it: the script refuses a round

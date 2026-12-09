@@ -13,6 +13,7 @@
 #                        then cleans the results by those rules)
 #       GENERAL_TIME=30  the general door's publish_time: 30 is the last month (0: no filter)
 #       WINDOWS="THIS_MONTH LAST_THREE_MONTHS" MAXITEMS=100   the video door, when named
+#                        (the post search of R1: TikHub's video search, then its fallbacks)
 #
 # The Photo tab door is TikHub fetch_search_photo ($0.0015 a page): slideshows only, full
 # counts including saves, no sort and no date parameter (the tab is not recency-sorted, and
@@ -24,6 +25,12 @@
 # previous page's cursor as offset; has_more false ends it. Pages overlap a little, so ids
 # are de-duplicated. It returns mostly videos (a slideshow is aweme_type 150 with
 # image_post_info).
+# Each door is a fallback chain (monid.sh): when its endpoint keeps failing or finds
+# nothing, the next one answers, in the same file shape, and the run says so in one line.
+# The Photo tab falls back to anyapi /tiktok.search_photos (at most $0.0018 a page), the
+# general door to the Top tab (scrapecreators /tiktok/search-top, $0.00188 a page), the
+# video door to ScrapeCreators' keyword search, then apidojo. The bill is the real cost
+# Monid reports for each run.
 #
 # Writes searches/photo.<kw>.p<N>.json, searches/general.<kw>.p<N>.json (and
 # searches/<kw>.<WINDOW>.json for the video door), the search log in NICHE.md, then runs
@@ -46,6 +53,7 @@ PER_PAGE=0.0015
 TODAY=$(date +%Y-%m-%d)
 LOG="$NICHE/NICHE.md"
 PHOTO_CALLS=0; GENERAL_CALLS=0; VIDEO_CALLS=0
+monid_cost_reset
 
 # The search log: a row per call. NICHE.md is created with its head lines on the first run.
 if [ ! -s "$LOG" ]; then
@@ -99,36 +107,23 @@ for KW in "$@"; do
   # ------------------------------------------------------------ the Photo tab door
   case ",$DOORS," in *,photo,*)
     echo "== $KW: Photo tab door, up to $PAGES pages =="
-    SEARCH_ID=""; SEEN="$NICHE/searches/.photo.$KWSLUG.ids"; : > "$SEEN"
-    for ((P=0; P<PAGES; P++)); do
-      OUT="$NICHE/searches/photo.$KWSLUG.p$P.json"
-      BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
-      if [ "$P" -gt 0 ] && [ -z "$SEARCH_ID" ]; then echo "  no search_id from page 0; stopping" >&2; break; fi
-      INPUT="{\"keyword\":\"$KW\",\"count\":\"20\",\"offset\":\"$((P * 20))\"${SEARCH_ID:+,\"search_id\":\"$SEARCH_ID\"}}"
-      monid_run tikhub /api/v1/tiktok/web/fetch_search_photo "$INPUT" "$OUT" || break
-      [ "$BEFORE" = 0 ] && PHOTO_CALLS=$((PHOTO_CALLS + 1))
-      # page facts: items, new ids, the search_id for the next page, the spell correction
-      read -r ITEMS NEW SEARCH_ID CORR < <(python3 - "$OUT" "$SEEN" <<'PY'
-import json, sys
-d = json.load(open(sys.argv[1])); seen = set(open(sys.argv[2]).read().split())
-items = d.get("item_list") or []
-ids = [str(i.get("id")) for i in items if i.get("id")]
-new = [i for i in ids if i not in seen]
-open(sys.argv[2], "a").write("".join(i + "\n" for i in new))
-sid = (d.get("extra") or {}).get("logid") or ((d.get("log_pb") or {}).get("impr_id")) or ""
-qc = d.get("query_correct_info") or {}
-corr = (qc.get("corrected_query") or "").replace(" ", "_") if qc.get("correct_level") else ""
-print(len(items), len(new), sid or "-", corr or "-")
+    HAVE=$(ls "$NICHE/searches" | grep -c "^photo\.$KWSLUG\.p[0-9]*\.json$" || true)
+    PHOTO_PAGES="$PAGES" photo_search "$KW" "$NICHE/searches" "$KWSLUG" || true
+    # the search log: a row per page paid for now (items, new ids, the spell correction)
+    python3 - "$NICHE/searches" "$KWSLUG" "$HAVE" <<'PY' | while IFS=$'\t' read -r PG ITEMS NEW CORRTXT COST; do logrow "$TODAY" "photo" "$KW" "p$PG" "$ITEMS" "$NEW" "$CORRTXT" "\$$COST"; done
+import json, os, sys
+d, slug, have = sys.argv[1], sys.argv[2], int(sys.argv[3])
+seen, p = set(), 0
+while os.path.exists(os.path.join(d, f"photo.{slug}.p{p}.json")):
+    j = json.loads(open(os.path.join(d, f"photo.{slug}.p{p}.json"), encoding="utf-8").read(), strict=False)
+    ids = [str(i.get("id")) for i in j.get("item_list") or [] if i.get("id")]
+    new = [i for i in ids if i not in seen]; seen.update(ids)
+    qc = j.get("query_correct_info") or {}
+    corr = (qc.get("corrected_query") or "") if qc.get("correct_level") else ""
+    if p >= have:
+        print(p, len(ids), len(new), corr, "0.0018 (anyapi)" if j.get("source") == "anyapi" else "0.0015", sep="\t")
+    p += 1
 PY
-)
-      CORRTXT=""; [ "$CORR" = "-" ] || CORRTXT=$(printf '%s' "$CORR" | tr '_' ' ')
-      echo "  page $P: $ITEMS items, $NEW new${CORRTXT:+, corrected to \"$CORRTXT\"}"
-      [ "$BEFORE" = 0 ] && logrow "$TODAY" "photo" "$KW" "p$P" "$ITEMS" "$NEW" "$CORRTXT" "\$$PER_PAGE"
-      [ "$SEARCH_ID" = "-" ] && SEARCH_ID=""
-      true
-      if [ "$ITEMS" -lt 20 ] || [ "$NEW" -eq 0 ]; then echo "  the tab is exhausted for this keyword"; break; fi
-    done
-    rm -f "$SEEN"
     ;;
   esac
 
@@ -139,8 +134,7 @@ PY
     for ((P=0; P<PAGES; P++)); do
       OUT="$NICHE/searches/general.$KWSLUG.p$P.json"
       BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
-      monid_run tikhub /api/v1/tiktok/app/v3/fetch_general_search_result \
-        "{\"keyword\":\"$KW\",\"sort_type\":1,\"publish_time\":$GENERAL_TIME,\"count\":20,\"offset\":$OFFSET}" "$OUT" || break
+      general_page "$KW" "$GENERAL_TIME" "$OFFSET" "$OUT" || break
       [ "$BEFORE" = 0 ] && GENERAL_CALLS=$((GENERAL_CALLS + 1))
       # page facts: posts, new ids, the next offset (the returned cursor), has_more
       read -r ITEMS NEW NEXT MORE < <(python3 - "$OUT" "$SEEN" <<'PY'
@@ -168,10 +162,10 @@ PY
       OUT="$NICHE/searches/$KWSLUG.$RANGE.json"
       echo "== $KW: video door ($RANGE, up to $MAXITEMS) =="
       BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
-      monid_run apify /apidojo/tiktok-scraper \
-        "{\"keywords\":[\"$KW\"],\"sortType\":\"MOST_LIKED\",\"dateRange\":\"$RANGE\",\"maxItems\":$MAXITEMS}" "$OUT" || continue
+      C0=$(monid_cost_total)
+      MAXITEMS="$MAXITEMS" post_search "$KW" "$RANGE" "$OUT" || continue
       N=$(json_rows "$OUT")
-      if [ "$BEFORE" = 0 ]; then VIDEO_CALLS=$((VIDEO_CALLS + 1)); logrow "$TODAY" "video" "$KW" "$RANGE" "$N" "$N" "" "\$$(python3 -c "print(f'{$N * $PER_RESULT:.4f}')")"; fi
+      if [ "$BEFORE" = 0 ]; then VIDEO_CALLS=$((VIDEO_CALLS + 1)); logrow "$TODAY" "video" "$KW" "$RANGE" "$N" "$N" "" "\$$(python3 -c "print(f'{$(monid_cost_total) - $C0:.4f}')")"; fi
       echo "  $N results"
     done
     ;;
@@ -180,8 +174,8 @@ PY
 done
 
 # ------------------------------------------------------------ spend
-USD=$(python3 -c "print(f'{($PHOTO_CALLS + $GENERAL_CALLS) * $PER_PAGE + $VIDEO_CALLS * $MAXITEMS * $PER_RESULT:.4f}')")
-if [ "$PHOTO_CALLS" -gt 0 ] || [ "$GENERAL_CALLS" -gt 0 ] || [ "$VIDEO_CALLS" -gt 0 ]; then spend "$SLUG" "$USD" "niche search: $PHOTO_CALLS Photo tab pages, $GENERAL_CALLS general search pages, $VIDEO_CALLS video searches (at maxItems)"; fi
+USD=$(monid_cost_total)
+if python3 -c "import sys; sys.exit(0 if $USD > 0 else 1)"; then spend "$SLUG" "$USD" "niche search: $PHOTO_CALLS Photo tab pages, $GENERAL_CALLS general search pages, $VIDEO_CALLS video searches (the cost Monid billed)"; fi
 
 # ------------------------------------------------------------ covers, now, before the urls die; the index
 "$SCRIPTS/niche-import.sh" "$SLUG" || echo "  covers or the index did not finish: run scripts/niche-import.sh $SLUG again, soon (the urls expire)" >&2

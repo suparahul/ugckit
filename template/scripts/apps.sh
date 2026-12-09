@@ -20,9 +20,12 @@
 # Run it in rounds. Each round the agent reads scan.tsv, decides which apps are real,
 # expands the keyword list from what it saw, and runs again. A keyword that was already
 # searched costs nothing the second time. PHOTO=0 leaves the slideshow search out.
-# A keyword costs at most 2 x MAXITEMS x $0.00045 (the post searches, $0.036) plus
-# PHOTO_PAGES x $0.0015 (the slideshow search, $0.0375 at 25 pages): about 7 cents at the
-# most, and less when the Photo tab ends early, which it usually does (monid.sh).
+# The post search is TikHub's video search, 40 posts in 2-3 pages of 20 ($0.001 a page),
+# with ScrapeCreators and then apidojo as its fallbacks (monid.sh post_search). A keyword
+# usually costs 2 x $0.003 (the post searches) plus a few Photo tab pages of $0.0015: 1-2
+# cents. At the most, every post search on the last fallback (apidojo, 2 x MAXITEMS x
+# $0.00045, $0.036) and every Photo tab page (PHOTO_PAGES x $0.0015, $0.0375): about 7
+# cents. The cap check counts that most; the bill is the real cost Monid reports.
 # MAXITEMS defaults to 40 -- larger than a
 # normal search on purpose: this is where the whole research is aimed, so a cent more
 # here is cheaper than a wrong account at R3.
@@ -146,6 +149,7 @@ for KW in "$@"; do
   [ "$PHOTO" = 0 ] || NEWPH=$((NEWPH + $(photo_pages_left "$DIR/searches" "$SLUG")))
 done
 IFS=$'\t' read -r CAP SPENT < <(python3 "$(dirname "$0")/state.py" cap "$NAME" r1 2>/dev/null || printf 'none\t0\n')
+# A post search is counted at its worst case, the last fallback (apidojo, per result).
 EST=$(python3 -c "print(f'{$NEW * $MAXITEMS * $PER_RESULT + $NEWPH * $PER_PHOTO_PAGE:.4f}')")
 if [ "${CAP:-none}" != none ]; then
   if python3 -c "import sys; sys.exit(0 if ${SPENT:-0} + $EST > $CAP + 1e-9 else 1)"; then
@@ -169,17 +173,20 @@ json.dump({"pid": pid, "keywords": kws, "started": int(time.time())}, open(out +
 os.replace(out + ".tmp", out)
 PY
 
+monid_cost_reset
+STOP=0
 for KW in "$@"; do
+  [ "$STOP" = 0 ] || break
   SLUG=$(printf '%s' "$KW" | tr '[:upper:] ' '[:lower:]-' | tr -cd 'a-z0-9-')
   for RANGE in $POST_WINDOWS; do
     OUT="$DIR/searches/$SLUG.$RANGE.json"
     echo "== $KW ($RANGE) =="
     BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
-    monid_run apify /apidojo/tiktok-scraper \
-      "{\"keywords\":[\"$KW\"],\"sortType\":\"MOST_LIKED\",\"dateRange\":\"$RANGE\",\"maxItems\":$MAXITEMS}" \
-      "$OUT"
-    [ "$BEFORE" = 0 ] && CALLS=$((CALLS + 1))
+    RC=0; post_search "$KW" "$RANGE" "$OUT" || RC=$?
+    [ "$RC" = 3 ] && { STOP=1; break; }
+    [ "$BEFORE" = 0 ] && [ -s "$OUT" ] && CALLS=$((CALLS + 1))
   done
+  [ "$STOP" = 0 ] || break
   # The slideshow search: the Photo tab, paged on to PHOTO_PAGES pages of 20 (500 posts)
   # or until it has no more (monid.sh photo_search). No date filter on the server; the
   # scan keeps the posts of the last twelve months (research_rows.py).
@@ -285,9 +292,9 @@ for t, e in sorted(terms.items(), key=lambda kv: (-kv[1]["posts"], -kv[1]["views
         print(f"  {t:<28} {e['kind']:<8} {e['posts']:>3} posts {e['views']:>12,} views  {len(e['handles'])} handles")
 PY
 
-if [ "$CALLS" -gt 0 ] || [ "$PHOTO_CALLS" -gt 0 ]; then
-  USD=$(python3 -c "print(f'{$CALLS * $MAXITEMS * $PER_RESULT + $PHOTO_CALLS * $PER_PHOTO_PAGE:.4f}')")
-  spend "$NAME" "$USD" "R1 apps: $CALLS post searches x $MAXITEMS results, $PHOTO_CALLS slideshow pages"
+USD=$(monid_cost_total)
+if python3 -c "import sys; sys.exit(0 if $USD > 0 else 1)"; then
+  spend "$NAME" "$USD" "R1 apps: $CALLS post searches of $MAXITEMS posts, $PHOTO_CALLS slideshow pages (the cost Monid billed)"
 fi
 
 echo

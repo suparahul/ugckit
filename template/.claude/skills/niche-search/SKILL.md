@@ -53,6 +53,15 @@ with its cost and wait for a yes; the first time, in the message with the app li
 | Photo tab | `tikhub /api/v1/tiktok/web/fetch_search_photo`, 20 a page, `PAGES` pages | slideshows (photo posts) | slideshows only, every slide's url, full counts including saves | $0.0015 a page; $0.0015 a keyword small, up to $0.0075 full |
 | General search | `tikhub /api/v1/tiktok/app/v3/fetch_general_search_result`, `sort_type` 1 (most likes), `publish_time` 30, count 20, `PAGES` pages | recent videos, sorted | mostly videos (a rare slideshow: `aweme_type` 150), full counts including saves | $0.0015 a page; $0.0015 a keyword small, up to $0.0075 full |
 
+Each door is a fallback chain (`scripts/monid.sh`): when its endpoint keeps failing (an
+error page after its retries) or finds nothing, the next endpoint answers that call in the
+same file shape, and the run says so in one line. The Photo tab falls back to `anyapi
+/tiktok.search_photos` (at most $0.0018 a page), the general door to the Top tab
+(`scrapecreators /tiktok/search-top`, $0.00188 a page), and the video door, when it is
+named, is R1's post search (TikHub's video search, then ScrapeCreators, then apidojo). The
+search log and the bill line carry the cost Monid billed. A run that Monid made is always
+collected, never paid twice.
+
 The figure to say, computed at $0.0015 a page:
 
 | Search | Cost |
@@ -73,7 +82,8 @@ the previous page's `cursor`, not `offset + count`.
 The Photo tab door is also the slideshow search of R1 and R2 (`apps.sh`, `network.sh`).
 It was compared with `anyapi /tiktok.search_photos` in Dec 2026 on three cat care
 keywords: the same Photo tab (18 to 19 of TikHub's 20 posts also in anyapi's 30), the
-same share of recent posts, and TikHub cheaper per post. TikHub stays.
+same share of recent posts, and TikHub cheaper per post. TikHub stays; anyapi is its
+fallback.
 
 Three facts about the Photo tab door, so you do not look for parameters it does not
 have: there is no sort and no date filter (both are local; extra params are ignored;
@@ -90,7 +100,7 @@ per call and its cost), `searches/photo.<kw>.p<N>.json`, `searches/general.<kw>.
 fetched now because the urls expire (rule 12), and `atlas/data/niche-<slug>.json`. A file
 that exists and parses is reused for free, so a killed run resumes.
 
-Search pages that landed by another road (a page pulled by hand, an apidojo
+Search pages that landed by another road (a page pulled by hand, a post search
 `searches/<kw>.<WINDOW>.json`) are read by the niche page as they are:
 run `scripts/niche-import.sh <slug>` for their covers and the page, at no cost.
 

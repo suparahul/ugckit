@@ -2,12 +2,18 @@
 
 Two kinds of file sit in research/<project>/searches/ and research/<project>/<app>/searches/:
 
-    <kw>.<WINDOW>.json   the post search (apify /apidojo/tiktok-scraper): a list of posts,
-                         WINDOW is LAST_SIX_MONTHS or THIS_MONTH (ALL_TIME and
-                         LAST_THREE_MONTHS in projects from before 2026-12)
+    <kw>.<WINDOW>.json   the post search (monid.sh post_search: TikHub's video search, or
+                         its fallbacks ScrapeCreators and apidojo): a list of posts in
+                         apidojo's shape, whatever endpoint answered (search_norm.py; the
+                         row's "source" names it). WINDOW is LAST_SIX_MONTHS or THIS_MONTH
+                         (ALL_TIME and LAST_THREE_MONTHS in projects from before 2026-12)
     photo.<kw>.p<N>.json the slideshow search (tikhub /api/v1/tiktok/web/fetch_search_photo,
-                         the Photo tab), one file a page, up to 25 pages: {"item_list": [...]}, the same shape as the niche
-                         search's Photo tab door, so the niche page reads it as it is
+                         the Photo tab, or its fallback anyapi /tiktok.search_photos in the
+                         tab's shape), one file a page, up to 25 pages: {"item_list": [...]},
+                         the same shape as the niche search's Photo tab door, so the niche
+                         page reads it as it is
+
+The raw answers of each endpoint stay in searches/.raw/; they are not read here.
 
 rows(path) returns apidojo-shaped dicts for both: id, title, hashtags, views, likes,
 comments, shares, bookmarks, uploadedAtFormatted, postPage, channel (username, name,

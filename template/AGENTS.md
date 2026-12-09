@@ -242,8 +242,10 @@ evidence quoted; a handle without it is `reject`ed with the reason, and never re
 The posts most worth finding are the ones that never name the app — it is on the screen
 and the comments ask "what app is this" — so `network.sh --comments` exists to read them.
 
-Monid bills per result: **$0.00045**. A search of 40 results is under two cents, a
-harvested creator (20 posts) about one, and a whole app teardown a few cents — real money but
+Monid bills per call or per result. A post search of 40 posts is about $0.003 (TikHub's
+video search, $0.001 a page of 20; its fallbacks cost more, at most $0.018 on apidojo at
+**$0.00045** a result), a harvested creator (20 posts) about one cent, and a whole app
+teardown a few cents — real money but
 small money, so the approval you need is **one yes for all of R1, with a cap**
 (`state.py cap <project> r1 <usd>`; `apps.sh` refuses a round that would pass it) and one
 for the *number of accounts* at R3, not for each round or call. R4 costs no Monid at all; it reads what R3 bought.

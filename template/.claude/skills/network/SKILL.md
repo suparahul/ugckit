@@ -101,14 +101,23 @@ page:
 
 | Search | Monid call | Cost |
 |---|---|---|
-| Posts, the last six months and the last month (no all-time search) | `apify /apidojo/tiktok-scraper`, `dateRange` `LAST_SIX_MONTHS` and `THIS_MONTH`, 40 results each | $0.036 a keyword |
-| Slideshows, beside the posts | `tikhub /api/v1/tiktok/web/fetch_search_photo`, the Photo tab, paged on to 25 pages of 20 (500 posts) or until the tab has no more (`PHOTO_PAGES` changes the depth); R1's pages of the same keyword are copied free. No date filter on the server: posts older than twelve months are dropped when read. `PHOTO=0` skips it | $0.0015 a page, at most $0.0375 a keyword |
-| Accounts named after the app, once per run | `everyinfra /tiktok/user_search` on the first keyword (`ACCOUNT_QUERY` to change it), up to 20 accounts | $0.000556 |
-| Bios | `litescrape /tiktok/profile`, for each account found and for the biggest handles with no other evidence, at most `BIOS` (30) a run. A slideshow post carries its creator's bio already, at no cost | $0.00015 each |
+| Posts, the last six months and the last month (no all-time search) | `tikhub /api/v1/tiktok/app/v3/fetch_video_search_result`, most liked first, the window on the server (`publish_time` 180 and 30), 40 posts each in 2-3 pages of 20. Fallbacks: `scrapecreators /tiktok/search-keyword` (pages of 30), then `apify /apidojo/tiktok-scraper` (40 results) | $0.001 a page: about $0.006 a keyword. A fallback: $0.0038 (ScrapeCreators) or up to $0.018 (apidojo) a window |
+| Slideshows, beside the posts | `tikhub /api/v1/tiktok/web/fetch_search_photo`, the Photo tab, paged on to 25 pages of 20 (500 posts) or until the tab has no more (`PHOTO_PAGES` changes the depth); R1's pages of the same keyword are copied free. No date filter on the server: posts older than twelve months are dropped when read. `PHOTO=0` skips it. Fallback: `anyapi /tiktok.search_photos` | $0.0015 a page, at most $0.0375 a keyword (anyapi: at most $0.0018 a page) |
+| Accounts named after the app, once per run | `everyinfra /tiktok/user_search` on the first keyword (`ACCOUNT_QUERY` to change it), up to 20 accounts. Fallbacks: `anyapi /tiktok.search_users`, then `scrapecreators /tiktok/search-users`; both also give the bio | $0.000556 (fallbacks: at most $0.0006, $0.00188) |
+| Bios | `litescrape /tiktok/profile`, for each account found and for the biggest handles with no other evidence, at most `BIOS` (30) a run. A slideshow post carries its creator's bio already, at no cost. Fallbacks: `crawl4ai /tiktok/profile`, then `anyapi /tiktok.profile` | $0.00015 each (fallbacks: $0.00025, at most $0.0003) |
 
-So at most about $0.074 a keyword (less when the Photo tab ends early, as it often
-does), plus under a cent for the accounts and the bios. Say the
-figure before the run.
+So usually 1-2 cents a keyword, and at most about $0.074 when every search falls back
+to apidojo and the Photo tab runs all 25 pages, plus under a cent for the accounts and
+the bios. Say the figure before the run. The bill line is the real cost Monid reported
+for each run.
+
+**The fallback chains** (`scripts/monid.sh`). When an endpoint keeps failing (an error
+page after its retries) or finds nothing, the next endpoint of its chain answers that
+call, and the run says so in one line ("tikhub keeps failing; moving on to
+scrapecreators for this search"). Every endpoint's answer is written in one row format
+(`scripts/search_norm.py`), so `candidates.tsv` and the Atlas read them the same way; the
+raw answers stay in `searches/.raw/`. A run that Monid made is always collected, never
+paid twice: a run left going is collected on the next start, before any other endpoint.
 
 The account search matches the handle and the display name, **not the bio** (tested
 Dec 2026: a search for "catwise" returned the two accounts with the name in the handle,

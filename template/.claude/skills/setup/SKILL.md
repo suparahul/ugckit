@@ -247,9 +247,9 @@ it. A script run without the key stops before any call and points here. Check fi
 No red ✗ means the key and the CLI are in place: go on. Otherwise, in the same message
 as the figure of the first round, first say in plain words how Monid is used: it searches
 TikTok for the keywords (`<niche> app` and the like) and returns the top posts with their
-accounts, captions, hashtags and views; it costs $0.00045 a result, at most about $0.074 a
-keyword (the posts of the last six months and of the last month, and up to 500
-slideshows of the last twelve months), a few tens of cents a round; and it is spent only with the user's yes on a cap, which
+accounts, captions, hashtags and views; it usually costs 1-2 cents a keyword, at most
+about $0.074 (the posts of the last six months and of the last month, and up to 500
+slideshows of the last twelve months), a few tens of cents a round at the most; and it is spent only with the user's yes on a cap, which
 the scripts cannot pass. Then: "It needs your Monid key, once." Then the steps below.
 
 **The CLI.** `monid` missing → `npm install -g @monid-ai/cli` (Node is in place since

@@ -69,7 +69,8 @@ A handle the user already has: read its profile (`scripts/network.sh <slug> <app
 https://www.tiktok.com/@<handle>` is the method; or the user tells you the bio), fill
 the head lines from it, and steps 1 and 4 become "confirm", not "create". That read
 is a Monid call: the profile page at $0.00045 a result (up to 40), with the account
-search ($0.000556) and the bios ($0.00015 each, at most 30), so about $0.02 at most. Tell
+search ($0.000556) and the bios ($0.00015 each, at most 30), so about $0.02 at most (about
+$0.03 when a fallback endpoint answers). Tell
 the user the figure and get a yes before the run. The user's own words about the bio cost
 nothing.
 

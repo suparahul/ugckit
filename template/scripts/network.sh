@@ -14,15 +14,21 @@
 #
 # It starts from the creators R1 already found: every post in R1's searches that names
 # the app is read first, for free. The searches only find more:
-#   - the post search, per keyword, over the last six months and the last month
-#     ($0.00045 a result, MAXITEMS 40 a window); a keyword R1 already searched is copied
+#   - the post search, per keyword, over the last six months and the last month (TikHub's
+#     video search, 40 posts in 2-3 pages of 20 at $0.001 a page; ScrapeCreators, then
+#     apidojo, when it keeps failing: monid.sh post_search); a keyword R1 already searched
+#     is copied
 #   - the slideshow search, per keyword (the Photo tab, $0.0015 a page of 20, paged on to
 #     PHOTO_PAGES pages, 500 posts, or until the tab has no more: at most $0.0375 a keyword,
-#     usually 1-2 cents; R1's pages are copied free; PHOTO=0 skips it)
+#     usually 1-2 cents; anyapi's photo search when the tab keeps failing; R1's pages are
+#     copied free; PHOTO=0 skips it)
 #   - the account search on the app's name (the first keyword; ACCOUNT_QUERY to change
-#     it), $0.000556 for up to 20 accounts: the handle and display name are the proof
+#     it), $0.000556 for up to 20 accounts (everyinfra; anyapi, then ScrapeCreators, as
+#     fallbacks): the handle and display name are the proof
 #   - the bio of each account found, and of the biggest handles with no other evidence
-#     (BIOS, 30), $0.00015 each, cached for every app so no bio is read twice
+#     (BIOS, 30), $0.00015 each (litescrape; crawl4ai, then anyapi, as fallbacks), cached
+#     for every app so no bio is read twice
+# The bill is the real cost Monid reports for each run.
 # With no keyword, only R1's creators, the account search and the bios run.
 #
 # Keywords are the app's name in its variants, the name first. An argument that starts
@@ -108,10 +114,13 @@ fi
 # name, sound or bio), with the source "r1". The searches below only find more.
 #
 # A keyword R1 already searched is not searched again: its file is copied from R1 (free).
+# A TikTok page (a hashtag or sound page) is read by apidojo, the one endpoint that takes a
+# page url; a keyword goes through the post search's fallback chain.
 # Every post search runs over $POST_WINDOWS (no all-time search); the slideshow search
 # (the Photo tab, paged deep: monid.sh photo_search) runs beside it, once per keyword.
 R1="$(research_dir "$NAME")/searches"
 mkdir -p "$DIR/searches/accounts" "$R1/profiles"
+monid_cost_reset
 PHOTO="${PHOTO:-1}"
 PHOTO_CALLS=0; ACCOUNT_CALLS=0; BIO_CALLS=0
 from_r1() {  # <file name>: copy R1's file of the same search, if it has one
@@ -132,10 +141,13 @@ for KW in "$@"; do
   for RANGE in $RANGES; do
     OUT="$DIR/searches/$SLUG.$RANGE.json"
     echo "== $KW ($RANGE) =="
-    [ "$RANGE" = PAGE ] || { INPUT="{\"keywords\":[\"$KW\"],\"sortType\":\"MOST_LIKED\",\"dateRange\":\"$RANGE\",\"maxItems\":$MAXITEMS}"; from_r1 "$SLUG.$RANGE.json"; }
+    [ "$RANGE" = PAGE ] || from_r1 "$SLUG.$RANGE.json"
     BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
-    monid_run apify /apidojo/tiktok-scraper "$INPUT" "$OUT"
-    [ "$BEFORE" = 0 ] && CALLS=$((CALLS + 1))
+    RC=0
+    if [ "$RANGE" = PAGE ]; then monid_run apify /apidojo/tiktok-scraper "$INPUT" "$OUT" || RC=$?
+    else post_search "$KW" "$RANGE" "$OUT" || RC=$?; fi
+    [ "$RC" = 3 ] && exit 3
+    [ "$BEFORE" = 0 ] && [ -s "$OUT" ] && CALLS=$((CALLS + 1))
   done
   if [ "$RANGES" != PAGE ] && [ "$PHOTO" != 0 ]; then
     echo "== $KW (slideshows, up to $PHOTO_PAGES pages) =="
@@ -152,7 +164,7 @@ OUT="$DIR/searches/accounts/$QSLUG.json"
 if [ "$FREE" = 0 ]; then
   echo "== accounts named \"$QUERY\" =="
   BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
-  monid_run everyinfra /tiktok/user_search "{\"keyword\":\"$QUERY\"}" "$OUT" || true
+  account_search "$QUERY" "$OUT" || true
   [ "$BEFORE" = 0 ] && [ -s "$OUT" ] && ACCOUNT_CALLS=1
 fi
 
@@ -223,6 +235,7 @@ for f in sorted(glob.glob(os.path.join(d, "searches", "accounts", "*.json"))):
         if not u: continue
         e = entry(u, a.get("display_name"), a.get("follower_count"), "account")
         e["videos"] = a.get("video_count")
+        if a.get("bio"): e["bio"] = a["bio"]   # the account search's fallbacks give the bio
 for u, e in H.items():
     if e["bio"] is None: e["bio"] = bio_of(u)
 def evidence(u, e):
@@ -258,8 +271,9 @@ PY
 SCRIPTS_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # The bios: one cheap profile read each (litescrape, $0.00015; a missing account is
-# free), cached in research/<project>/searches/profiles/ for every app, so no bio is paid
-# for twice. BIOS caps the reads per run (30).
+# free; crawl4ai, then anyapi, when it fails: monid.sh profile_lookup), cached in
+# research/<project>/searches/profiles/ for every app, so no bio is paid for twice. BIOS
+# caps the reads per run (30).
 NEED=$([ "$FREE" = 1 ] || build need)
 if [ -n "$NEED" ]; then
   echo
@@ -267,7 +281,7 @@ if [ -n "$NEED" ]; then
   for H in $NEED; do
     P="$R1/profiles/$H.json"
     BEFORE=$([ -s "$P" ] && echo 1 || echo 0)
-    monid_try litescrape /tiktok/profile "{\"handle\":\"$H\"}" "$P" || { echo "  @$H: no answer, skipped"; continue; }
+    profile_lookup "$H" "$P" || { echo "  @$H: no answer, skipped"; continue; }
     [ "$BEFORE" = 0 ] && ! grep -q '"missing"' "$P" && BIO_CALLS=$((BIO_CALLS + 1))
   done
 fi
@@ -276,9 +290,9 @@ echo
 echo "== candidates =="
 build tsv
 
-if [ "$CALLS" -gt 0 ] || [ "$PHOTO_CALLS" -gt 0 ] || [ "$ACCOUNT_CALLS" -gt 0 ] || [ "$BIO_CALLS" -gt 0 ]; then
-  USD=$(python3 -c "print(f'{$CALLS * $MAXITEMS * $PER_RESULT + $PHOTO_CALLS * $PER_PHOTO_PAGE + $ACCOUNT_CALLS * $PER_ACCOUNT_SEARCH + $BIO_CALLS * $PER_PROFILE:.4f}')")
-  spend "$NAME" "$USD" "R2 network/$APP: $CALLS post searches x $MAXITEMS results, $PHOTO_CALLS slideshow pages, $ACCOUNT_CALLS account search, $BIO_CALLS bios"
+USD=$(monid_cost_total)
+if python3 -c "import sys; sys.exit(0 if $USD > 0 else 1)"; then
+  spend "$NAME" "$USD" "R2 network/$APP: $CALLS post searches of $MAXITEMS posts, $PHOTO_CALLS slideshow pages, $ACCOUNT_CALLS account search, $BIO_CALLS bios (the cost Monid billed)"
 fi
 
 echo
