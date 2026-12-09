@@ -110,8 +110,11 @@ like success* — the run keeps going and leaves plausible files behind.
     running: Monid or the upstream actor was busy. `scripts/monid.sh` takes a lock,
     validates that the response is JSON, and on a bad response prints the real error,
     checks the wallet once, and retries three times with a growing wait. When it still
-    gives up, wait a few minutes and re-run the exact command -- nothing is lost. Do not
-    run two research scripts at once to save wall time.
+    gives up, wait a few minutes and re-run the exact command -- nothing is lost. Two
+    different research scripts may run at once (the promoter search and the niche search
+    do): the lock in `monid.sh` lets one call through at a time and gives each script a
+    turn, call by call. Never run two copies of the same script, and never call `monid`
+    outside `monid.sh`.
 
 14. **NEVER TRUST A FILE EXTENSION, AN EXIT CODE, OR A NON-EMPTY FOLDER.** Check the
     content — `ffprobe` the download and confirm it has a real video stream, count the
@@ -220,7 +223,11 @@ keywords (`<name> app`, `apps like <name>`, `<name> alternative`). **The user co
 the app list in chat** before anything is spent on it (`state.py apps-confirmed`;
 `network.sh` refuses an app that is not confirmed). On that yes, R2 starts for every app
 at once with a free run (`network.sh <project> <app> --free`), and the niche search starts
-beside it, taking turns with it, one Monid script at a time (rule 13; the `network` skill).
+beside it and runs at the same time: the Monid lock gives each script a turn, one call at
+a time (rule 13; the `network` skill). Its keywords come from R1 (the hashtags and terms
+it found) and `APP.md`; it does not wait for the teardowns or `apps-learnings`. Before the
+user's first cleanup (`niche/CLEANUP.md`) it is small, 1 page a door; after it, full
+depth, cleaned by the rules (the `niche-search` skill).
 Spend more here than feels natural — a wrong app in the ledger is paid for at every
 stage after it.
 
@@ -321,7 +328,7 @@ written into `brain/`; the findings are the only place a niche fact is written, 
 day-7 read writes `own posts` rows there too.
 
 **Money.** The slideshow path spends through Monid in phases 3, 4 and 8 only, in cents:
-the keyword rounds (about $1.50 at the most for a full phase 3), the niche search (about $0.03 on TikTok, about $0.09 with Instagram), a
+the keyword rounds (about $1.50 at the most for a full phase 3), the niche search (the first, small one under a cent on TikTok, about $0.03 with Instagram; each later, full one about $0.03 on TikTok, about $0.09 with Instagram), a
 scrolled batch (about $0.03), the hashtag pool if measured ($0.0015 a tag), the sync
 (under a cent a day). Say the figure before each spend and wait for the yes, as rule 9;
 compute it and label it computed, as rule 8. The pictures run on the user's Codex plan;
@@ -677,9 +684,9 @@ there: a change to it is a note, and you rewrite the prompt.
 - **Report failures with the evidence.** If a stage fails, show the actual error.
 - **Long jobs go in the background.** Generation and compositing run for minutes; start
   them with `run_in_background` and wait for the notification rather than polling. A
-  harvest over twenty creators runs far longer than that — it is serial on purpose
+  harvest over twenty creators runs far longer than that — its calls go one at a time
   (rule 13), and it is resumable, so let it run and re-run it if it dies rather than
-  parallelising it.
+  starting a second copy.
 - **When the user asks for a change, find the step that owns it** and re-run from
   there. A wording change is `video-script` (a new revision and a new approval). A
   framing, a keyframe or a key-colour problem is `character-shots` (the shot, its keyframe,

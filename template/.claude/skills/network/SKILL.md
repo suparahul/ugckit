@@ -1,6 +1,6 @@
 ---
 name: network
-description: Stage R2 — for each app, find the handles that really promote it and reject the false positives. Starts from the creators R1 already found, then searches only to find more (posts of the last six months and the last month, slideshows, accounts named after the app, bios), at most about seven cents a keyword. Ends with the user's check of the kept creators in chat; only the creators the user confirms go to the harvest. Starts on the user's yes on the app list, with a free run that fills the Atlas's flat view with every creator R1 found; the niche search starts at the same time and takes turns with it.
+description: Stage R2 — for each app, find the handles that really promote it and reject the false positives. Starts from the creators R1 already found, then searches only to find more (posts of the last six months and the last month, slideshows, accounts named after the app, bios), at most about seven cents a keyword. Ends with the user's check of the kept creators in chat; only the creators the user confirms go to the harvest. Starts on the user's yes on the app list, with a free run that fills the Atlas's flat view with every creator R1 found; the niche search starts at the same time and runs beside it (the Monid lock gives each script a turn).
 ---
 
 # Stage R2 — network
@@ -40,23 +40,25 @@ disk for the decisions only. Posts show in All Posts from the harvest on.
 Then take one app at a time for the paid searches below. When you start an app, the
 flat view stays; `&brand=<app>` narrows it to that app if the user wants it.
 
-## The niche search starts too, and takes turns with this stage
+## The niche search starts too, and runs beside this stage
 
 The niche search (phase 4: `niche-search`, then `niche-hunt`, `niche-fetch`,
 `niche-read`, `niche-curate`) starts at the same time as this stage, on the keywords and
-the Instagram answer the user gave with the app list. **Rule 13 holds: one Monid script
-at a time.** So the two take turns, and neither waits for the other to finish:
+the Instagram answer the user gave with the app list. Its keywords come from R1 and the
+app file; it does not wait for the teardowns. **Both scripts run at once.** The Monid
+lock passes their calls one at a time and gives each script a turn (rule 13), so neither
+waits for the other to finish and two calls never run together:
 
 1. Right after the free runs above, start `niche-search.sh` in the background. It is the
-   first Monid script of this step.
-2. While it runs, do this stage's free work: read every app's `candidates.tsv` and
-   record your decisions (`state.py handle`, `state.py reject`). The flat view follows.
-3. When the niche search ends, start the paid searches of the first app
-   (`network.sh <project> <app> "<keyword>" ...`) in the background. While they run, do
-   the niche's free work: the `niche-search` skill's finish, the cleanup when
-   `CLEANUP.md` exists, and the scroll recipe for the user (`niche-hunt`).
-4. Go on the same way: one Monid script runs, the free work of the other runs beside it.
-   A `niche-fetch` of the user's links goes in the gap between two apps' searches.
+   small first search (1 page a door) until the user's cleanup exists.
+2. In the same turn, start the paid searches of the first app
+   (`network.sh <project> <app> "<keyword>" ...`) in the background too.
+3. While both run, do the free work of each: read every app's `candidates.tsv` and record
+   your decisions (`state.py handle`, `state.py reject`); when the niche search ends, its
+   finish, the cleanup when `CLEANUP.md` exists, and the scroll recipe for the user
+   (`niche-hunt`).
+4. Go on the same way, one app after another. A `niche-fetch` of the user's links can run
+   beside an app's searches too. Never start a second copy of the same script.
 
 **Short updates on both.** After each step of either, one or two lines in chat: the
 promoters (app, creators found, kept, spend) or the niche (keywords, posts, winners,

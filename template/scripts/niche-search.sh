@@ -8,8 +8,11 @@
 #                        Add instagram (DOORS=photo,general,instagram, or DOORS=instagram
 #                        alone) for the Instagram hashtag door, only after the user said yes.
 #                        video (the apidojo keyword search) runs only when named.
-#       PAGES=5          pages per keyword for every paged door (Photo tab, general), and
-#                        per keyword and feed for Instagram
+#       PAGES            pages per keyword for every paged door (Photo tab, general), and
+#                        per keyword and feed for Instagram. The default follows the user's
+#                        cleanup: 1 page before apps/<slug>/niche/CLEANUP.md exists (a small
+#                        first look, for the user's first marks), 5 pages once it exists (the
+#                        niche-curate skill then cleans the results by those rules)
 #       GENERAL_TIME=30  the general door's publish_time: 30 is the last month (0: no filter)
 #       IG_FEEDS="top recent"   the Instagram door's feeds ($0.003 a page)
 #       WINDOWS="THIS_MONTH LAST_THREE_MONTHS" MAXITEMS=100   the video door, when named
@@ -36,14 +39,16 @@
 # a killed run resumes.
 set -euo pipefail
 
-[ $# -ge 2 ] || { sed -n 2,15p "$0"; exit 2; }
+[ $# -ge 2 ] || { sed -n 2,18p "$0"; exit 2; }
 SLUG=$1; shift
 SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 . "$SCRIPTS/monid.sh"
 ROOT="$PROJ_ROOT"
 NICHE="$ROOT/apps/$SLUG/niche"
 mkdir -p "$NICHE/searches" "$NICHE/covers"
-PAGES="${PAGES:-5}"; WINDOWS="${WINDOWS:-THIS_MONTH LAST_THREE_MONTHS}"; MAXITEMS="${MAXITEMS:-100}"; DOORS="${DOORS:-photo,general}"; GENERAL_TIME="${GENERAL_TIME:-30}"
+if [ -s "$NICHE/CLEANUP.md" ]; then DEPTH="full: CLEANUP.md exists"; PAGES="${PAGES:-5}"
+else DEPTH="small: no CLEANUP.md yet"; PAGES="${PAGES:-1}"; fi
+WINDOWS="${WINDOWS:-THIS_MONTH LAST_THREE_MONTHS}"; MAXITEMS="${MAXITEMS:-100}"; DOORS="${DOORS:-photo,general}"; GENERAL_TIME="${GENERAL_TIME:-30}"
 IG_FEEDS="${IG_FEEDS:-top recent}"
 PER_PAGE=0.0015
 IG_PER_PAGE=0.003
@@ -93,6 +98,8 @@ t = re.sub(r"^Keywords:.*$", "Keywords: " + ", ".join(have), t, count=1, flags=r
 open(log, "w").write(t)
 PY
 }
+
+echo "depth: $PAGES page(s) a keyword and door ($DEPTH)"
 
 for KW in "$@"; do
   KWSLUG=$(printf '%s' "$KW" | tr '[:upper:] ' '[:lower:]-' | tr -cd 'a-z0-9-')

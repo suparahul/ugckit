@@ -47,7 +47,7 @@ number, not one for each app or creator.
 
 It is a long serial job: two Monid calls a creator, the covers, a headless read, the media
 downloads. **Start it in the background** and wait for the notification. Do not run two
-copies to go faster; see rule 13.
+copies of the harvest to go faster; see rule 13.
 
 ## The Atlas follows it
 
@@ -59,8 +59,8 @@ harvest runs:
 All Posts shows posts only from the harvest on: the R1 and R2 searches never put a post
 there. The page fills as each creator lands.
 
-**A short look at the niche.** The niche work goes on beside the harvest, in turns (the
-`network` skill, § The niche search starts too; rule 13). When the first niche results
+**A short look at the niche.** The niche work goes on beside the harvest, at the same time (the
+`network` skill, § The niche search starts too; rule 13: the Monid lock gives each script a turn). When the first niche results
 land during the harvest (the niche search's posts, a fetched batch, or a read), take the
 user to the niche page for a moment, then back, with one command:
 

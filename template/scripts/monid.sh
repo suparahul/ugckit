@@ -59,22 +59,66 @@ research_dir() {
 # RULE 13: one Monid call at a time. Concurrent calls come back as HTML error pages
 # that read exactly like running out of credit. mkdir is the portable atomic lock --
 # flock does not exist on macOS.
+#
+# Two research scripts may run at once (the promoter search and the niche search do).
+# The lock still lets one call through at a time, and it gives the scripts turns: a script
+# that waits writes its pid into research/.monid.queue/, and the script that made the last
+# call does not take the lock again while another live script waits. So the two scripts
+# alternate, call by call, and neither waits for the other to finish.
+# The lock holds its owner's pid: a lock whose owner is dead (a killed run) is removed.
+QUEUE="$PROJ_ROOT/research/.monid.queue"
+LAST="$PROJ_ROOT/research/.monid.last"
+
+_alive() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null; }
+
+# 0 when another live script waits for a turn. Removes the entries of dead scripts.
+_others_wait() {
+  local f pid found=1
+  for f in "$QUEUE"/*; do
+    [ -e "$f" ] || continue
+    pid=$(basename "$f")
+    [ "$pid" = "$$" ] && continue
+    if _alive "$pid"; then found=0; else rm -f "$f"; fi
+  done
+  return $found
+}
+
 monid_lock() {
-  local waited=0
-  mkdir -p "$(dirname "$LOCK")"
-  while ! mkdir "$LOCK" 2>/dev/null; do
-    if [ "$waited" -eq 0 ]; then echo "  waiting for the Monid lock ($LOCK)"; fi
-    sleep 2
-    waited=$((waited + 2))
+  local waited=0 owner
+  mkdir -p "$(dirname "$LOCK")" "$QUEUE"
+  : > "$QUEUE/$$"
+  while :; do
+    # Fair turns: the last caller lets a waiting script go first.
+    if [ "$(cat "$LAST" 2>/dev/null)" = "$$" ] && _others_wait; then
+      :
+    elif mkdir "$LOCK" 2>/dev/null; then
+      echo "$$" > "$LOCK/pid"
+      break
+    else
+      owner=$(cat "$LOCK/pid" 2>/dev/null || true)
+      if [ -n "$owner" ] && ! _alive "$owner"; then
+        echo "  the Monid lock's owner ($owner) is gone -- removing the lock" >&2
+        rm -rf "$LOCK"; continue
+      fi
+    fi
+    if [ "$waited" -eq 0 ]; then echo "  waiting for a turn at the Monid lock ($LOCK)"; fi
+    sleep 1
+    waited=$((waited + 1))
     if [ "$waited" -ge 900 ]; then
-      echo "  lock held for 15 minutes -- if nothing else is running: rmdir $LOCK" >&2
+      rm -f "$QUEUE/$$"
+      echo "  lock held for 15 minutes -- if nothing else is running: rm -rf $LOCK" >&2
       return 1
     fi
   done
-  trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT INT TERM
+  rm -f "$QUEUE/$$"
+  echo "$$" > "$LAST"
+  trap 'rm -rf "$LOCK" 2>/dev/null || true; rm -f "$QUEUE/$$"' EXIT INT TERM
 }
 
-monid_unlock() { rmdir "$LOCK" 2>/dev/null || true; trap - EXIT INT TERM; }
+monid_unlock() {
+  [ "$(cat "$LOCK/pid" 2>/dev/null)" = "$$" ] && rm -rf "$LOCK"
+  trap - EXIT INT TERM
+}
 
 # Returns 0 having left valid JSON at <outfile>. Idempotent: a previous run's output
 # that still parses is reused and costs nothing, which is what makes R1-R4 resumable.

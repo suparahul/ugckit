@@ -39,7 +39,7 @@ feedback notes of a state file written before are shown read-only by `show`.
     state.py checked <project> <handle> [...]       # the user opened the profile and confirmed a
                                                     # dedicated promoter; only these are harvested
 """
-import json, os, sys, time
+import fcntl, json, os, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE = os.path.join(ROOT, "pipeline", "state", "pipeline.json")
@@ -454,4 +454,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # One command at a time: two research scripts may run at once (rule 13), and both
+    # record their spend here. Without the lock, one load-change-save can undo the other.
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    with open(STATE + ".lock", "a") as _lock:
+        fcntl.flock(_lock, fcntl.LOCK_EX)
+        main()

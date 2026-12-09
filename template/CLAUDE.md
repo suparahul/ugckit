@@ -53,4 +53,7 @@ The Monid key is asked for later, right before the first search (the `apps` skil
 first how Monid is used, what it costs, and that it is spent only with their yes on a
 cap; then `./ugckit key`). While that first search runs, ask which competitor apps they
 already know. The user confirms the app list before the promoter search starts; the niche
-search starts with it. Do not ask them which path they want.
+search starts with it and runs at the same time (the Monid lock gives each script a turn,
+one call at a time). Its keywords come from the competitor app search and the app file;
+it does not wait for the teardowns. It is small (1 page a door) until the user's first
+cleanup, then full depth. Do not ask them which path they want.

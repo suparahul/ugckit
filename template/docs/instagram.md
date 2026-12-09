@@ -67,7 +67,7 @@ An optional step of the niche search: before the run, the `niche-search` skill a
 whether you also want Instagram niche research along with TikTok, and says the cost. A
 yes runs `DOORS=photo,general,instagram scripts/niche-search.sh <slug> cattips catmom`,
 which adds a third door: TikHub `fetch_hashtag_posts`, `top` and `recent`, $0.003 a page
-($0.03 a keyword at five pages of two feeds), into
+($0.006 a keyword at the small first search, one page of two feeds; $0.03 at full depth, five pages, once `niche/CLEANUP.md` exists), into
 `apps/<slug>/niche/instagram/searches/hashtag.<tag>.<feed>.p<N>.json`. The covers go to
 `instagram/covers/<id>.jpg`, fetched at once: `thumbnail_url` is signed and expires within
 days. A no runs TikTok alone. `scripts/niche-import.sh <slug>` fetches any cover still missing and rebuilds the

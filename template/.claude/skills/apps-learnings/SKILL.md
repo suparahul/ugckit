@@ -62,4 +62,6 @@ thin.
 
 Report the three files, the number of post rows and account rows, and the one or two
 findings the strategy will lean on (the app's slot, the handle that names it, the best
-video format if any). Then run the `niche-search` skill.
+video format if any). The niche search does not wait for this skill: it started with the
+promoter search (the `network` skill, § The niche search starts too). Go on with the niche
+work where it stands (`niche-hunt`, `niche-read`).
