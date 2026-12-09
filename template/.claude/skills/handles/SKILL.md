@@ -1,6 +1,6 @@
 ---
 name: handles
-description: Phase 6 — create one handle identity at a time, in five steps: role and name, persona, references, profile picture and bio, defaults. Each step ends in a file under apps/<slug>/handles/<handle>/. The user creates the accounts (TikTok, and Instagram when the identity reposts there) and ticks; the agent writes. No cost through Monid.
+description: Phase 6 — create one handle identity at a time, in five steps: role and name, persona, references, profile picture and bio, defaults. Each step ends in a file under apps/<slug>/handles/<handle>/. The user creates the accounts (TikTok, and Instagram when the identity reposts there) and ticks; the agent writes. No cost through Monid, except the read of a handle the user already has (about two cents).
 ---
 
 # Phase 6 — the handle identities
@@ -67,7 +67,11 @@ skill connects it.
 
 A handle the user already has: read its profile (`scripts/network.sh <slug> <app>
 https://www.tiktok.com/@<handle>` is the method; or the user tells you the bio), fill
-the head lines from it, and steps 1 and 4 become "confirm", not "create".
+the head lines from it, and steps 1 and 4 become "confirm", not "create". That read
+is a Monid call: the profile page at $0.00045 a result (up to 40), with the account
+search ($0.000556) and the bios ($0.00015 each, at most 30), so about $0.02 at most. Tell
+the user the figure and get a yes before the run. The user's own words about the bio cost
+nothing.
 
 **2. Persona.** Draft `## Persona` from the brain (Layer 3, persona fidelity) and the
 niche findings: name, age band, the voice (first person | second person | none), the
