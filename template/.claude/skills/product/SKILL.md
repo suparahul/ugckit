@@ -10,7 +10,7 @@ You read what the user gives you and write `apps/<slug>/APP.md`. One script,
 
 This is the first thing a new user is asked: setup opens with the question about the
 app (the repo they can share, the App Store link or the website) and runs this skill on
-the answer, right after it opens the Atlas on this app's tracker (the `setup` skill,
+the answer, right after it opens the Atlas on this app's canvas (the `setup` skill,
 § 2: the slug, `state.py init <slug>`, then the page). No key is needed here: nothing
 in this phase spends. The Monid key is asked for at the first spend, in phase 3.
 
@@ -131,6 +131,6 @@ canvas shows stage 1 as waiting for the user. When the app exists, come back her
 Report the niche phrase, the search-word list and the callout facts as written (name,
 subtitle, source), and ask the user to confirm the phrase and the words before phase 3
 spends on them. Phase 2 is filled when `APP.md` exists and `product.json` has a source:
-give the user http://localhost:3210/app/<slug> (the Organic Factory UI runs since setup;
-start it with the `atlas` skill if it does not). The tracker then shows phase 3 waiting
+give the user http://localhost:3210/app/<slug>/canvas (the Organic Factory UI runs since setup;
+start it with the `atlas` skill if it does not). The canvas then shows phase 3 waiting
 on the Monid key, which the `apps` skill asks for before its first round.

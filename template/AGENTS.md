@@ -192,11 +192,11 @@ everything scraped — an orb with one cluster per app, a page per app, account 
 read in place from `research/`. The rest of the same UI serves the slideshow path: the home base, the canvas, the niche page, the
 strategy page, the handle pages and the studio, read in place from `apps/<slug>/`. **Start it
 in setup**, right after the install checks, in the background, and open no page yet. As soon as
-the app's name is known, make its workspace (`state.py init <slug>`) and open its home page,
-http://localhost:3210/app/<slug>: the tracker of the eight phases, so the user sees each one
+the app's name is known, make its workspace (`state.py init <slug>`) and open its canvas,
+http://localhost:3210/app/<slug>/canvas: the eight phases as cards, so the user sees each one
 fill in. It keeps running, and it is live: it watches `research/` and refreshes the open page
-as files land. Which page, when: the app's tracker for the whole competitor search (its
-competitor card fills one slot per app found); the Atlas page's flat view
+as files land. Which page, when: the app's canvas for the whole competitor search (its
+phase 3 card, Competitor apps, fills one of five slots per app found); the Atlas page's flat view
 (`/atlas?app=<project>#handles`) from the user's yes on the app list, for the promoter search;
 the niche page at each niche update; All Posts (`/posts?app=<project>`) while the harvest
 runs, the only time posts show there; then the right page after a teardown and whenever the
@@ -246,14 +246,14 @@ balance` says what is left.
 
 ### The slideshow path — an app in, two slideshows a day per handle out
 
-Eight phases, each a compartment of the Organic Factory's canvas (http://localhost:3210/app/<slug>).
+Eight phases, each a card of the Organic Factory's canvas (http://localhost:3210/app/<slug>/canvas).
 Phases 1 to 3 are the setup, the app and the research above; the rest is new. Files are
 the interface: each phase writes fixed paths under `apps/<slug>/` (see `apps/README.md`),
 the Organic Factory UI reads them in place, and "filled" is derived from the files, never recorded.
 
 | # | Phase | Skill(s) | Produces | Filled when |
 |---|---|---|---|---|
-| 1 | Setup | `setup` | the question about the app asked, the state file, the brain in place, the Atlas server started; the Atlas opens on the app's tracker as soon as the app's name is known (no Monid key, no Supagen) | `setup` done |
+| 1 | Setup | `setup` | the question about the app asked, the state file, the brain in place, the Atlas server started; the Atlas opens on the app's canvas (`/app/<slug>/canvas`) as soon as the app's name is known (no Monid key, no Supagen) | `setup` done |
 | 2 | The app | `product` (`product-facts.sh`) | `apps/<slug>/APP.md`, `product.json`, `icon.jpg` | both exist and `product.json` has a source |
 | 3 | Competitor apps | the Monid step first, right before the first search (`apps` § The Monid step: how Monid is used, its cost, the yes on a cap, then `./ugckit key`, `setup` § 4, `doctor.py --monid`), then `apps` (while round 1 runs, the rivals the user already knows go into the ledger) → `teardown` as above, then `apps-learnings` | the ledger, the teardowns; the first sections of `niche/{learnings,anatomy,architecture}.md`, marked `competitor apps` | every ledger app has a teardown |
 | 4 | The niche | `niche-search` (`niche-search.sh`, `niche-import.sh`), `niche-hunt`, `niche-fetch` (`niche-fetch.sh`, `niche-raw.py`), `niche-read` (`niche-stats.py`), `niche-curate` (`niche-marks.py`) | `niche/NICHE.md`, `searches/` (TikTok: the Photo tab for slideshows, the general search for recent videos), `covers/`, `batches/<date>/{LINKS.md, posts.raw.json, …, BATCH.md}`; the `niche` sections and rows of the findings trio | one batch read and the trio exists |
@@ -649,7 +649,7 @@ the post pages and the handle pages are the rest. A video post's page shows ever
 the video: the Reference (a recreation's reading), the plan, the keyframes (gate A), the
 takes (gate B), the composites, the cut (gate C) and the delivered file. Start it in
 setup, right after the install checks, in the background; open it on the app's own
-tracker (http://localhost:3210/app/<slug>) as soon as the app's name is known, and keep
+canvas (http://localhost:3210/app/<slug>/canvas) as soon as the app's name is known, and keep
 it running. Point the user to it when the `harvest` starts, after
 each `teardown`, at every video gate, and whenever the user asks what
 was found. `scripts/atlas.sh --index` after a new scrape. It
@@ -699,7 +699,7 @@ Setup is short, and **the app comes first**: your first message asks which app y
 growing (the repo they can share, the App Store link or the website). In the same turn
 you run the checks (the tools, the brain, Node), start the Atlas server in the
 background, and record setup done. As soon as the answer names the app, you make its
-workspace and open the Atlas on its tracker, in that same turn, then read the app. The Monid key is not part of setup: it is asked for
+workspace and open the Atlas on its canvas, in that same turn, then read the app. The Monid key is not part of setup: it is asked for
 just in time, before the research first spends. Supagen is not part of it either.
 
 Assume the user has never used a terminal, unless they show you otherwise:

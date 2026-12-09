@@ -1,10 +1,11 @@
 /**
- * The competitor card, under the tracker on the home base (phase 3, R1). Five
+ * The competitor slots, inside the phase 3 card (Competitor apps) of the
+ * canvas, /app/<slug>/canvas, in place of the card's thumbnail (R1). Five
  * slots: each fills with an app's icon and store name as the search confirms
  * it (state.py app, then scripts/app-icon.sh). While a round runs
  * (research/<p>/searching.json), the empty slots show a slow searching
  * shimmer, so the step reads as alive without a page change. The search's
- * posts are kept on disk and shown nowhere: the Atlas stays on this page for
+ * posts are kept on disk and shown nowhere: the Atlas stays on the canvas for
  * the whole step. The slots are keyed by place, so when the live Atlas
  * refreshes the page, nothing moves: a slot that fills takes its class and
  * fades in (app/endproduct.css, .comp__slot.is-filled).
@@ -17,9 +18,8 @@ export function CompetitorSlots({ c }: { c: Competitors }) {
   const empty = Math.max(0, SLOTS - c.slots.length);
   const state = c.confirmed ? "the list is confirmed by you" : c.searching ? `searching${c.keywords.length ? `: ${c.keywords.slice(0, 3).map((k) => `“${k}”`).join(", ")}${c.keywords.length > 3 ? ` and ${c.keywords.length - 3} more` : ""}` : ""}` : c.slots.length ? "you confirm the list in the conversation" : "the search starts after your yes on its cost";
   return (
-    <section className="comp" aria-label="Competitor apps">
+    <section className="comp comp--card" aria-label="Competitor apps">
       <div className="comp__head">
-        <h2>Competitor apps</h2>
         <span className="eyebrow" aria-live="polite">{c.slots.length} of {SLOTS} found · {state}</span>
       </div>
       <ol className="comp__row">

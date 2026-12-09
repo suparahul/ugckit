@@ -1,6 +1,6 @@
 ---
 name: setup
-description: One-time setup — the app comes first. The first thing you ask is the user's app (the repo, the App Store link or the website); in the same turn you check the tools and the brain and start the Atlas server in the background. As soon as the app's name is known, you make the app's workspace and open the Atlas on that app's tracker, in the same turn, then read the app. The Monid key is not part of setup — it is asked for just in time, before the research first spends (§ 4). Short on purpose; Supagen (video generation) is not part of it. Run this before any other stage.
+description: One-time setup — the app comes first. The first thing you ask is the user's app (the repo, the App Store link or the website); in the same turn you check the tools and the brain and start the Atlas server in the background. As soon as the app's name is known, you make the app's workspace and open the Atlas on that app's canvas (/app/<slug>/canvas), in the same turn, then read the app. The Monid key is not part of setup — it is asked for just in time, before the research first spends (§ 4). Short on purpose; Supagen (video generation) is not part of it. Run this before any other stage.
 ---
 
 # Stage 0 — setup
@@ -18,17 +18,19 @@ what they want to do**: there is no fork here. A reference video the user brings
 a separate path either: it waits for the plan, where it becomes a video row that
 recreates it (`Recreate`, the `plan` skill).
 
-**The Atlas opens on the app's own tracker, as soon as the app's name is known.** In
+**The Atlas opens on the app's own canvas, as soon as the app's name is known.** In
 the first turn, start the Organic Factory UI in the background, so it is ready, but do
-not open it: there is no blank tracker before an app exists. When the user's answer
-names the app, make its workspace and open its home page in the same turn: the tracker,
-"Where the work is", with the eight phases of the canvas (1 Setup, 2 The app, 3
-Competitor apps, and on to production). Then read the app. The user keeps the page open
+not open it: there is no blank canvas before an app exists. When the user's answer
+names the app, make its workspace and open its canvas in the same turn:
+`/app/<slug>/canvas`, the page "The canvas", with the eight phases as cards, one under
+the other (1 Setup, 2 The app, 3 Competitor apps, and on to production). Do not open
+`/app/<slug>`, the home base: that page is for the daily work after onboarding. Then
+read the app. The user keeps the page open
 and watches each phase fill in as the work goes on.
 
 **The Monid key comes later.** Nothing in setup or in phase 2 (the app) spends money.
 The key is asked for only when the research first needs to spend through it (§ 4),
-and the tracker shows phase 3 waiting on it until then. Do not ask for it in setup.
+and the canvas shows phase 3 waiting on it until then. Do not ask for it in setup.
 
 **Supagen is not part of setup.** It is needed only to generate video. The
 `supagen-setup` skill brings it in just in time: when the reference of a recreation idea
@@ -170,7 +172,7 @@ running):
 
 The first start builds for about 20 seconds; with no `atlas/node_modules`, it installs
 first, a minute or two. Do not open a page now and do not give a URL: the Atlas opens
-on the app's own tracker as soon as the app's name is known (§ 2). If Node is missing,
+on the app's own canvas as soon as the app's name is known (§ 2). If Node is missing,
 the Atlas waits for it; start it right after the fix.
 
 **c. Record setup as done.**
@@ -201,19 +203,19 @@ When the user answers, do these three things in one turn, in this order:
    (`apps.apple.com/us/app/<name>/id…`), the website's title or domain, the repository's
    folder or package name. If it is not clear, use the name they wrote; `product` can
    correct the display name later, the slug stays.
-2. **Make the app's workspace and open the Atlas on its tracker:**
+2. **Make the app's workspace and open the Atlas on its canvas:**
 
         mkdir -p apps/<slug>
         scripts/state.py init <slug>
 
-   Then open `http://localhost:3210/app/<slug>` for the user (`open` on macOS,
+   Then open `http://localhost:3210/app/<slug>/canvas` for the user (`open` on macOS,
    `xdg-open` on Linux, or the agent's own browser pane when it has one) and give the
    URL as well. If the server is not serving yet, wait for its "serving" line first.
    Say in one sentence why: "This is where you watch the work: each phase fills in as
    we go." Phase 1 shows done, and phase 2, The app, is in progress.
 3. **Start phase 2, reading the app:** the `product` skill (phase 2 of the slideshow
    path, `AGENTS.md` § The slideshow path). It is free: an App Store lookup, a website
-   fetch or a read of the repo. The tracker fills as `APP.md`, `product.json` and
+   fetch or a read of the repo. The canvas fills as `APP.md`, `product.json` and
    `icon.jpg` land. If they have only a niche or an app name, `product` records the
    phrase; the app itself is read when they have one.
 
@@ -227,8 +229,8 @@ and that it is spent only with the user's yes on a cap; then `./ugckit key`. No 
 starts before that. Say that nothing costs money until then, and that you will say the
 figure first. While round 1 runs, the `apps` skill asks the user which competitor apps
 they already know; those go into the ledger and into the next rounds' keywords. The
-Atlas stays on the app's tracker for the whole competitor search: its competitor card
-fills one slot per app found. The user confirms the app list in chat before the
+Atlas stays on the app's canvas for the whole competitor search: the phase 3 card,
+Competitor apps, fills one of its five slots per app found. The user confirms the app list in chat before the
 promoter search starts.
 
 ## 4. The Monid key — just in time, before the first spend

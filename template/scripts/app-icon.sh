@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# R1: the icon and the store name of a competitor app, for the tracker's competitor card.
+# R1: the icon and the store name of a competitor app, for the competitor slots on the canvas.
 #
 #   scripts/app-icon.sh <project> <app> ["<store name>"]     search the App Store by name
 #   scripts/app-icon.sh <project> <app> --id <App Store id>   the exact listing
 #
 # Free: the iTunes Search API (or its lookup by id), no key and no Monid. Run it right
-# after `state.py app <project> <app>`, so the app's slot on the tracker fills with its
+# after `state.py app <project> <app>`, so the app's slot on the canvas fills with its
 # icon and name. The name search takes the first iPhone app the store returns for the
 # name (the app's ledger name with no name given): check the name it prints, and use
 # --id when it is the wrong app.

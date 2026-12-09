@@ -38,9 +38,9 @@ screen, rendered locally), `character-review` (gate B),
 
 `atlas` is not a stage: it shows the user the work, in a browser. Start its server in
 setup, right after the install checks, and open no page yet. As soon as the app's name is
-known, make the app's workspace and open the Atlas on that app's tracker
-(`/app/<slug>`), in the same turn. It is live: it stays on the tracker for the competitor
-search, goes to the Atlas page's flat view for the promoter search
+known, make the app's workspace and open the Atlas on that app's canvas
+(`/app/<slug>/canvas`, the eight phase cards), in the same turn. It is live: it stays on the
+canvas for the competitor search, goes to the Atlas page's flat view for the promoter search
 (`scripts/atlas.sh --open "/atlas?app=<project>#handles"`), to the niche page at each
 niche update, to All Posts while the harvest runs (`/posts?app=<project>`), to the app's
 page at a teardown, and to what they ask about.
@@ -48,7 +48,7 @@ page at a teardown, and to what they ask about.
 If this is a fresh checkout, start with the `setup` skill. The app comes first: your
 first message asks about the user's app (the repo, the App Store link or the website);
 in the same turn you check the tools and the brain and start the Atlas server. When the
-answer names the app, you open the Atlas on its tracker in that turn.
+answer names the app, you open the Atlas on its canvas (`/app/<slug>/canvas`) in that turn.
 The Monid key is asked for later, right before the first search (the `apps` skill:
 first how Monid is used, what it costs, and that it is spent only with their yes on a
 cap; then `./ugckit key`). While that first search runs, ask which competitor apps they

@@ -20,10 +20,10 @@ install), the first run installs them and takes a minute or two; say so before y
 ## When to run it
 
 - **In setup, right after the install checks** (the `setup` skill, step 1): start the
-  server in the background, and open no page. There is no blank home base.
+  server in the background, and open no page. There is no blank canvas.
 - **As soon as the app's name is known** (the `setup` skill, § 2): make its workspace
-  (`state.py init <slug>`) and open `http://localhost:3210/app/<slug>`, its tracker, in
-  the same turn. The user watches each phase fill in from there. It stays running.
+  (`state.py init <slug>`) and open `http://localhost:3210/app/<slug>/canvas`, its canvas
+  (the eight phase cards), in the same turn. The user watches each phase fill in from there. It stays running.
 - When the `harvest` starts: send it to `/posts?app=<project>`. Each creator lands as
   it is pulled, a creator below the bar with its 10 popular posts and the mark; start the
   Atlas again only if it is not running.
@@ -60,8 +60,8 @@ Which page, at which step:
 
 | Step | Page |
 |---|---|
-| Setup, as soon as the app's name is known | `/app/<slug>` (the app's tracker) |
-| R1 `apps`, the whole stage | `/app/<project>`, the tracker: the competitor card's five slots, searching while a round runs, each filling with an app's icon and name. The searches' posts are shown nowhere |
+| Setup, as soon as the app's name is known | `/app/<slug>/canvas` (the app's canvas: the eight phase cards) |
+| R1 `apps`, the whole stage | `/app/<project>/canvas`, the canvas: the five slots in the phase 3 card, Competitor apps, searching while a round runs, each filling with an app's icon and name. The searches' posts are shown nowhere |
 | R2 `network`, from the user's yes on the app list | `/atlas?app=<project>#handles` (the flat view: every creator found, for every app, from the free `--free` runs on; state found, kept, to harvest, rejected; a handle opens its TikTok profile) |
 | R2 with the niche search beside it, at each niche update | `/app/<project>/niche`; back to the flat view at the next promoter update |
 | R3 `harvest`, while it runs | `/posts?app=<project>` (posts show in All Posts only from the harvest on); the first niche results that land: `/app/<project>/niche --for 20`, then back by itself |
@@ -90,8 +90,10 @@ they are looking at in one sentence each:
 
 The slideshow path's pages, the rest of the Organic Factory UI, read `apps/<slug>/` live:
 
-7. `http://localhost:3210/` — the apps; `/app/<slug>` — the home base of one app: the
-   canvas of the eight phases, what waits for whom, the read.
+7. `http://localhost:3210/` — the apps; `/app/<slug>` — the home base of one app, for the
+   daily work: the tracker of the eight phases, what waits for whom, the read;
+   `/app/<slug>/canvas` — the canvas, the eight phases as cards, open during onboarding
+   and R1.
 8. `/app/<slug>/niche` — one explorer over the searched posts, the batches and the scroll,
    with the edit mode that marks a post Rule out or Study (`niche/marks.json`, the
    `niche-curate` skill), then the findings (phase 4).
@@ -118,7 +120,7 @@ The slideshow path's pages, the rest of the Organic Factory UI, read `apps/<slug
     click is a line in the log; the agent records it with `review.py ... --from-atlas` and
     takes the next step. The sentence under the title says whose turn it is.
 
-Say which page to open after each phase: the home base after `product`, the niche page
+Say which page to open after each phase: the canvas after `product`, the niche page
 after `niche-search` and `niche-read`, the strategy page after `account-architecture`
 and `app-fit`, the handle page during `handles`, the studio after `plan`, the post page
 during production. `scripts/atlas.sh --index` rebuilds every index (the research, the

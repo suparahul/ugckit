@@ -455,12 +455,15 @@
 .stage { grid-template-columns: 44px 56px minmax(0, 1fr); }
 .stage > :not(.stage__n):not(.stage__pic) { grid-column: 3; }
 .stage__pic { grid-row: 1 / -1; grid-column: 2; width: 56px; height: 56px; border-radius: 4px; object-fit: cover; background: #7d7160; filter: sepia(0.08) saturate(0.95); }
+.stage--slots > :not(.stage__n) { grid-column: 2 / -1; }
+.comp--card { padding: 10px 12px; margin-top: 4px; }
 .stage__pic--none { border: 1px dashed var(--rule-2); background: repeating-linear-gradient(135deg, transparent 0 4px, rgba(47, 34, 19, 0.05) 4px 8px); }
 .hcard__role { white-space: normal; }
 @media (max-width: 650px) {
   .stage { grid-template-columns: 44px minmax(0, 1fr); }
   .stage__pic { display: none; }
   .stage > :not(.stage__n):not(.stage__pic) { grid-column: 2; }
+  .stage--slots > :not(.stage__n) { grid-column: 2; }
   .stage__n { grid-row: 1 / -1; font-size: 22px; }
 }
 
@@ -987,7 +990,7 @@ a.track__step:focus-visible { outline: 2px solid var(--ember); outline-offset: 2
 .filt__range input { border: 0; background: transparent; font: inherit; font-size: 12.5px; color: var(--ink); padding: 2px 4px; }
 .filt__sort { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 
-/* The competitor card under the tracker (components/factory/CompetitorSlots.tsx): five slots, each fills
+/* The competitor slots in the phase 3 card of the canvas (components/factory/CompetitorSlots.tsx): five slots, each fills
    with an app's icon and name. While a round searches, the empty slots breathe, slowly; nothing moves. */
 .comp { padding: 14px 18px; border: 1px solid var(--rule-2); border-radius: 4px; background: rgba(255, 253, 245, 0.55); }
 .comp__head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 12px; }

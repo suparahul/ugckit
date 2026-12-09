@@ -41,7 +41,7 @@ Set up ugckit for me in a new folder called organic-factory, then take me throug
 The key moments. Do not skip any of them:
 - Ask me for my app first, before anything else.
 - As soon as you know my app's name, make its workspace and open the Atlas on
-  my app's tracker. Keep that page open: it follows each step.
+  my app's canvas (/app/<slug>/canvas). Keep that page open: it follows each step.
 - Explain Monid and get my yes on its spending cap just before the first
   search, never earlier.
 - Run long searches in the background and keep talking to me while they run.
@@ -151,7 +151,7 @@ writes the new ones, and leaves the old ones in place.
 Ask the agent to run the **setup** skill first. The app comes first: its first question
 is about your app (the repository you can share, the App Store link or the website). In
 the same turn it checks the tools. As soon as you name your app, it opens the Organic
-Factory UI in your browser on that app's tracker, the eight phases from Setup to
+Factory UI in your browser on that app's canvas, the eight phase cards from Setup to
 Production, so you watch each one fill in. Then it reads your app, finds the competitor apps and how each is promoted, then the strategy,
 the handles and the content plan. There is no choice of path to make.
 
@@ -284,9 +284,9 @@ such a row, with the post as its `Source` and `Recreate` filled.
 
 **The Organic Factory UI** (`./ugckit atlas`, http://localhost:3210): the home base of each
 app, the studio, the post and handle pages, and the Atlas, its research part. It opens as
-soon as you name your app, on that app's tracker, and stays open: each phase fills in
-there as the work goes on. It is live: while the competitor apps are found, a card on the
-tracker fills one slot per app; while their promoters are found, the Atlas page lists
+soon as you name your app, on that app's canvas, and stays open: each phase fills in
+there as the work goes on. It is live: while the competitor apps are found, the phase 3
+card on the canvas fills one slot per app; while their promoters are found, the Atlas page lists
 every creator found, with a link to each TikTok profile; posts show in All Posts from the
 harvest on, as each creator is pulled; and each app fills in after its teardown. A video post's page shows every step of the video, from a
 recreation's reference to the delivered file, and every approval is your click there. The
@@ -314,8 +314,8 @@ front door per app with its whole network in one carousel and the thirteen-headi
 teardown, a dossier per account, a page per post with the video or the slides and the
 verbatim hook, and threads that pull the same hook across every app you studied. It reads
 `research/` in place and starts empty; every app you harvest appears on the next run.
-The rest of the Organic Factory UI serves the slideshow path: one canvas per app at `/app/<slug>`,
-one compartment per phase, the post page with the deck, the candidate pictures and the
+The rest of the Organic Factory UI serves the slideshow path: the home base of each app at `/app/<slug>`,
+the canvas at `/app/<slug>/canvas` with one card per phase, the post page with the deck, the candidate pictures and the
 approvals, and the handle page with the tick boxes. It reads `apps/` in place too.
 Needs Node 22.18+, which nothing else in ugckit does. Lifted from the organic-social Atlas.
 

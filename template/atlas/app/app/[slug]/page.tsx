@@ -6,10 +6,9 @@
  * and is the door into the canvas. Every other section is drawn in the state
  * its phase gives it: filled, in progress, or the room it will take. No
  * control on the page moves a phase: the agent does the work and the page
- * reports. The Review pills open the post page. While competitor apps (phase
- * 3) runs, the competitor card sits under the tracker: five slots that fill
- * with each app found, searching while a round runs. The agent keeps the
- * Atlas here for that whole step.
+ * reports. The Review pills open the post page. The competitor slots of
+ * phase 3 are on the canvas (/app/<slug>/canvas), where the agent keeps the
+ * Atlas during onboarding and the competitor search.
  */
 
 import type { Metadata } from "next";
@@ -18,7 +17,6 @@ import { notFound } from "next/navigation";
 
 import { getApp } from "@/lib/apps";
 import { canvasOf } from "@/lib/canvas";
-import { competitorSlots } from "@/lib/competitors";
 import { brandsOf, getPost } from "@/lib/data";
 import { listHandles } from "@/lib/handles";
 import { newestBatch } from "@/lib/niche";
@@ -27,7 +25,6 @@ import { isPosted, numbersOf } from "@/lib/read";
 import { Room, Section, n } from "@/components/factory/Bits";
 import { AppCard, AppShow, BatchShow, HandleCard, HandleCardLater, PostedShow } from "@/components/factory/Cards";
 import { Figures, figuresQuery } from "@/components/factory/Figures";
-import { CompetitorSlots } from "@/components/factory/CompetitorSlots";
 import { Tracker } from "@/components/factory/Tracker";
 import { SchedBand, WaitCard, whoOf } from "@/components/factory/Wait";
 
@@ -89,7 +86,6 @@ export default async function HomeBase({ params, searchParams }: { params: Promi
   const appShows = brands.map((b) => ({ brand: b, post: b.stats.topPostId ? getPost(b.stats.topPostId)?.post ?? null : null })).filter((x) => x.post);
   const complete = handles.filter((h) => h.complete).length;
   const studio = `/production/${s}`;
-  const competitors = competitorSlots(slug);
 
   return (
     <div className="page stack">
@@ -101,8 +97,6 @@ export default async function HomeBase({ params, searchParams }: { params: Promi
       </header>
 
       <Tracker canvas={canvas} />
-
-      {S("apps") === "now" || competitors.slots.length ? <CompetitorSlots c={competitors} /> : null}
 
       {S("production") === "now" || S("production") === "done" ? (
         <Figures slug={slug} states={states} handles={handles} q={figuresQuery(sp, states, todayIso)} base={`/app/${s}`} />

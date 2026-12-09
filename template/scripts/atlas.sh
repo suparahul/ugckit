@@ -39,7 +39,7 @@ if [ "${1:-}" = "--open" ]; then
   case "$P" in
     /*) ;;
     http://*/*) P="/${P#http://*/}" ;;   # a full localhost link: its path
-    *) echo "usage: scripts/atlas.sh --open </path?query> [--for <seconds>]   e.g. /app/<slug>" >&2; exit 1 ;;
+    *) echo "usage: scripts/atlas.sh --open </path?query> [--for <seconds>]   e.g. /app/<slug>/canvas" >&2; exit 1 ;;
   esac
   FOR=""
   if [ "${3:-}" = "--for" ]; then
