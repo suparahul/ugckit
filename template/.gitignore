@@ -14,7 +14,7 @@ apps/*/niche/video/readings/*/sheets/
 !pipeline/*/.gitkeep
 
 # Scraped media is large and re-buyable; the analysis written from it is neither.
-# Keep NOTES.md, TEARDOWN.md, the tsv tables and the hook banks. Leave the rest out.
+# Keep NOTES.md, TEARDOWN.md, TOP-POSTS.md and the tsv tables. Leave the rest out.
 research/*/searches/
 research/*/*/searches/
 research/*/*/comments/

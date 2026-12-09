@@ -16,8 +16,7 @@ case "${1:-help}" in
   apps)     shift; exec "$PROJ/scripts/apps.sh" "$@" ;;
   network)  shift; exec "$PROJ/scripts/network.sh" "$@" ;;
   harvest)  shift; exec "$PROJ/scripts/harvest.sh" "$@" ;;
-  deepen)   shift; exec "$PROJ/scripts/deepen.sh" "$@" ;;
-  hooks)    shift; exec "$PROJ/scripts/hooks.sh" "$@" ;;
+  teardown) shift; exec "$PROJ/scripts/teardown.sh" "$@" ;;
   read)     shift; exec "$PROJ/scripts/reference/read.sh" "$@" ;;
   reading)  shift; exec "$PY" "$PROJ/scripts/reference/reading.py" "$@" ;;
   product-facts) shift; exec "$PROJ/scripts/product-facts.sh" "$@" ;;
@@ -73,13 +72,12 @@ ugckit — an app in, organic content out: slideshows, and videos planned and ma
   ugckit state show <proj>   research and slideshow progress, and spend
   ugckit state projects      list projects
 
-  research (R0-R5) — the path setup starts; costs Monid credit:
+  research (R0-R4) — the path setup starts; costs Monid credit:
   ugckit apps <proj> "<keyword>" ...            find the apps in the niche
   ugckit network <proj> <app> "<keyword>" ...   find who really promotes one app
   ugckit network <proj> <app> --comments <url>  read a post's comments
   ugckit harvest <proj> [<app> [handle,...]]     every confirmed creator: popular, the bar, latest, promos, media
-  ugckit hooks <proj> [<app> [handle,...]]       the verbatim hooks of the good performers (free)
-  ugckit deepen <proj> <app> <handle,...> | --deep   the creators the user picks, read frame by frame
+  ugckit teardown <proj> [<app>] [--top N] [--with handle,...]   read each app's top promotional posts (free)
   ugckit library <stats|templates|hooks|formats|mechanics|teardowns>
   ugckit atlas [--index | --dev]                the Organic Factory UI, at http://localhost:3210 (the Atlas is its research part)
   ugckit atlas --open <path>                    send the open Atlas to a page (it is live: new data shows as it lands)

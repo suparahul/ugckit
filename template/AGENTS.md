@@ -12,7 +12,7 @@ recreates a reference video (a row with `Recreate`) is read first (§ A recreati
 planned the same way. Given a locked, approved plan, you walk the character video path
 (§ Character videos), which makes every video of the kit. The Atlas shows every step.
 
-**The unit of research is the app.** Not the niche, not the handle. Everything in R1–R5
+**The unit of research is the app.** Not the niche, not the handle. Everything in R1–R4
 is "which apps, and how is each one promoted".
 
 Read this file fully before acting. It is the contract.
@@ -172,16 +172,15 @@ which the installer links to the same folder (one copy, tested on codex-cli 0.15
 Codex lists `.claude/skills` only through that link). If it has none (Cursor, most
 others), just read that file and follow it. Same instructions either way.
 
-### Research — R0 to R5, optional, spends Monid credit
+### Research — R0 to R4, optional, spends Monid credit
 
 | # | Stage | Skill | Produces |
 |---|---|---|---|
 | R0 | `product` | `product` | `apps/<slug>/APP.md`, `product.json`, `icon.jpg` — what the user's own app is, its market, its niche, the callout facts. (`PRODUCT-SCREENS.md`, the screens a callout can show, waits for the first `deck`.) Optional for a video project; phase 2 of the slideshow path. No cost. |
 | R1 | `apps` | `apps` | up to five apps in the niche, found by keyword search in rounds → the app ledger, `scan.tsv`, `handles.tsv` |
 | R2 | `network` | `network` | per app: the handles that really promote it, with evidence, starting from the creators R1 found → the handle ledger, `<app>/candidates.tsv`, `NETWORK.md`; then the user checks the kept creators' profile links in chat (`state.py to-check`, `state.py checked`) |
-| R3 | `harvest` | `harvest` | every creator the user checked, in one run (`harvest.sh <project>`): the 10 most popular posts; under the bar (10k views or 1k likes) it stops there, marked "below the bar" in the Atlas; above it the 10 latest too, `covers/`, `promo.tsv` (the promotional posts, from caption and cover) and the `video.mp4` or `slide-NN.jpg` of each. The hooks of the good performers are a separate action: `hooks.sh` → `HOOKS.md` |
-| R4 | `deepen` | `deepen` | the creators the user picks after the harvest: `notes.md` for their top promotional posts, read frame by frame |
-| R5 | `teardown` | `teardown` | one `<app>/TEARDOWN.md` per app — thirteen fixed headings — and the pick of the best video post worth recreating |
+| R3 | `harvest` | `harvest` | every creator the user checked, in one run (`harvest.sh <project>`): the 10 most popular posts; under the bar (10k views or 1k likes) it stops there, marked "below the bar" in the Atlas; above it the 10 latest too, `covers/`, `promo.tsv` (the promotional posts, from caption and cover) and the `video.mp4` or `slide-NN.jpg` of each |
+| R4 | `teardown` | `teardown` | one step per app after the harvest: the top promotional posts across all its creators read frame by frame or slide by slide (`teardown.sh <project>` → `notes.md` per post, `<app>/TOP-POSTS.md` with the verbatim hooks; the user may name creators to include, `--with`), then one `<app>/TEARDOWN.md` — thirteen fixed headings — and the pick of the best video post worth recreating |
 
 Research output lives in `research/<project>/<app>/<handle>/`, never in `pipeline/`. A post
 of it is read in place when a video row recreates it (§ A recreation).
@@ -247,7 +246,7 @@ Monid bills per result: **$0.00045**. A search of 40 results is under two cents,
 harvested creator (20 posts) about one, and a whole app teardown a few cents — real money but
 small money, so the approval you need is **one yes for all of R1, with a cap**
 (`state.py cap <project> r1 <usd>`; `apps.sh` refuses a round that would pass it) and one
-for the *number of accounts* at R3, not for each round or call. R4 costs no Monid at all; it reuses what R3 bought.
+for the *number of accounts* at R3, not for each round or call. R4 costs no Monid at all; it reads what R3 bought.
 Rule 8 applies here too: compute the figure yourself and label it computed. `monid
 balance` says what is left.
 
@@ -306,7 +305,7 @@ only the relevant posts stay. The ruled-out posts never set the win bar.
 own name (`handles` step 1; see `docs/instagram.md`). A post has one deck, one approval
 and one leg per platform, sent in one call at the same time; Instagram is always
 published directly, as 4:5 JPEG slides, with no music (the user adds it in the Instagram
-app), and a deck on such a handle has 10 slides or fewer. The research R1 to R5 stays
+app), and a deck on such a handle has 10 slides or fewer. The research R1 to R4 stays
 TikTok only, and so is the niche search (phase 4): never ask about Instagram niche
 research and never offer it, for now. A file, a plan row, a log line or
 a niche post that names no platform means TikTok, so

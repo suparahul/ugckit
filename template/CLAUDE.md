@@ -8,8 +8,8 @@ Skills for each pipeline stage are in `.claude/skills/`. Invoke them by name. (C
 reads the same folder through `.agents/skills`, a link the installer makes; both agents
 read this AGENTS.md at the project root.)
 
-Research, R0–R5, when the user has a product, a niche or an app name rather than a
-video (`product`, `apps`, `network`, `harvest`, `deepen`, `teardown`). The unit of
+Research, R0–R4, when the user has a product, a niche or an app name rather than a
+video (`product`, `apps`, `network`, `harvest`, `teardown`). The unit of
 research is an app: find up to five in the niche, then study how each is promoted.
 
 The slideshow path, when the user has an app to grow (AGENTS.md § The slideshow path):

@@ -60,7 +60,7 @@ SLIDES
     exit 1
   fi
   VIDEO="$SRC/video.mp4"
-  [ -s "$VIDEO" ] || { echo "no video.mp4 in $SRC_ARG -- fetch the post first (deepen, or niche-fetch)" >&2; exit 1; }
+  [ -s "$VIDEO" ] || { echo "no video.mp4 in $SRC_ARG -- fetch the post first (the harvest, or niche-fetch)" >&2; exit 1; }
 else
   VIDEO=$SRC
 fi

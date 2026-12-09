@@ -19,7 +19,7 @@ handle's `## Persona`).
 ## The steps, with the user
 
 1. **Find the candidates.** The research has already saved real creator videos with
-   their audio: `research/<project>/<app>/<handle>/<post>/video.mp4` (`deepen`) and
+   their audio: `research/<project>/<app>/<handle>/<post>/video.mp4` (`harvest`) and
    `apps/<slug>/niche/batches/<date>/<handle>/<post>/video.mp4` with `transcript.txt`
    (`niche-fetch`). Pick three to five whose voice fits `voice_profile` and the claim:
    age, accent, energy, the room. Say which post each one is from.

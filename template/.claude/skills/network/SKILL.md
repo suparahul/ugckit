@@ -133,7 +133,7 @@ much as a caption: an account named `<app>.app`, or a bio that says "ambassador 
 <app>", promotes the app.
 
 The rule is **evidence in, no evidence out.** A false positive here is scraped at R3,
-its hooks enter the hook bank, and the teardown describes an account that has nothing to
+its posts enter the teardown read, and the teardown describes an account that has nothing to
 do with the app. Nothing after this stage can undo that.
 
     scripts/state.py handle <project> <app> <handle> "bio: ambassador for the app; 3 of 5 captions name it"

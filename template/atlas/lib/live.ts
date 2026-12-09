@@ -11,7 +11,7 @@
  * WHERE THE DATA EVENTS COME FROM. The server watches the workspace's sources:
  *
  *   research/                  any write (a search file, a harvested posts.json, a cover,
- *                              a video, HOOKS.md) -> scripts/build-index.mjs, then `data`
+ *                              a video, a notes.md) -> scripts/build-index.mjs, then `data`
  *   apps/<slug>/niche/         -> scripts/build-niche.mjs (the niche page's own searches)
  *   pipeline/state/            the ledger, read live by the pages -> build-index, then `data`
  *   apps/                      read live by the pages -> `data`

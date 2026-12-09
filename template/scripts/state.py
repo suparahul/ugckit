@@ -7,7 +7,7 @@ attempt. Only this file counts.
     state.py show <project>
     state.py init <project>
     state.py set <project> <stage> <pending|running|done|failed> [note]
-                                                    # stages: setup, product..teardown (R0-R5),
+                                                    # stages: setup, product..teardown (R0-R4),
                                                     # apps-learnings, niche, accounts, handles,
                                                     # strategy, production (S1-S6)
     state.py note <project> <text>
@@ -44,7 +44,7 @@ import fcntl, json, os, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE = os.path.join(ROOT, "pipeline", "state", "pipeline.json")
 
-RESEARCH = ["product", "apps", "network", "harvest", "deepen", "teardown"]
+RESEARCH = ["product", "apps", "network", "harvest", "teardown"]
 # The slideshow path (AGENTS.md § The slideshow path): after the teardowns, the cross-app
 # read, the niche, the account set, the handles, the strategy, then production. The
 # canvas in the Atlas derives "filled" from files; these flags are the orchestrator's own
@@ -58,12 +58,12 @@ LEGACY = ["ingest", "watch", "transcribe", "breakdown", "script", "generate", "r
 LEGACY_MSG = ("a recreation is a planned video now: read the reference (the reference-read skill), plan it "
               "(video-plan), and make it in the character pipeline")
 
-# Display numbers. The research half is R0-R5, the slideshow path S1-S6.
+# Display numbers. The research half is R0-R4, the slideshow path S1-S6.
 NUM = {s: f"R{i}" for i, s in enumerate(RESEARCH, 0)}
 NUM.update({s: f"S{i}" for i, s in enumerate(SLIDESHOW, 1)})
 NUM["setup"] = "0"
 
-HANDLE_KEYS = ("harvested", "deep", "views", "posts", "winner", "evidence", "note", "own", "checked",
+HANDLE_KEYS = ("harvested", "views", "posts", "winner", "evidence", "note", "own", "checked",
                "bar", "promo")
 APP_KEYS = ("round", "posts", "views", "evidence", "note", "sound")
 
@@ -329,10 +329,10 @@ def main():
         if want is not None and want not in p["research"]["apps"]:
             sys.exit(f"'{want}' is not in the app ledger -- run: state.py apps {a[0]}")
         rows = list(all_handles(p, want))
-        # Sorted by views so the ranking that decides the deep dive is visible here too.
+        # Sorted by views, the biggest first.
         for app, h, r in sorted(rows, key=lambda t: -int(t[2].get("views") or 0)):
             print("\t".join([h, app, str(r.get("views", "")),
-                             str(r.get("harvested", "")), str(r.get("deep", "")),
+                             str(r.get("harvested", "")),
                              str(r.get("evidence", "") or r.get("note", ""))]))
         return
 

@@ -1,6 +1,6 @@
 ---
 name: harvest
-description: Stage R3 — every creator the user confirmed, in one run. Per creator, the 10 most popular posts first; a creator under the bar (10k views or 1k likes on none of them) stops there and shows in the Atlas as "below the bar". Above it, the 10 latest posts too, every cover, the promotional posts found from the caption and the cover, and the real video or slides of each. About a cent a creator. The hooks are a separate action (scripts/hooks.sh).
+description: Stage R3 — every creator the user confirmed, in one run. Per creator, the 10 most popular posts first; a creator under the bar (10k views or 1k likes on none of them) stops there and shows in the Atlas as "below the bar". Above it, the 10 latest posts too, every cover, the promotional posts found from the caption and the cover, and the real video or slides of each. About a cent a creator. The read of the top posts and their hooks is the teardown step (R4).
 ---
 
 # Stage R3 — harvest
@@ -89,23 +89,12 @@ re-run the same command. Until then the captions decide alone.
 A creator harvested by the older harvest (a `posts.json` and no `popular.json`) is kept
 as it is. To harvest it again, move its folder away first.
 
-## The hooks: a separate action
-
-The verbatim on-screen hooks are not read in the harvest. They are read only for the
-good performers: the promotional posts that clear the bar themselves (10k views or 1k
-likes). When the user wants the hooks, or before the teardown:
-
-    scripts/hooks.sh <project> [app] [handle,...]
-
-It writes `hooks-NN.md` (batches of twelve covers, one headless read each) and
-`HOOKS.md` per creator. **Verbatim**: original spelling, capitalisation, typos and emoji.
-A tidied hook is a useless hook. With no `claude` CLI it writes `hooks.todo` for you to
-read, as above. It costs no Monid.
-
 ## Finish
 
     scripts/state.py set <project> harvest done
 
 Report per app: the creators harvested, how many are below the bar, the promotional posts
-found (and how: caption, cover), the media downloaded, and the computed spend. Then ask
-the user, in the Atlas or in chat, which creators to go deeper on: the `deepen` skill.
+found (and how: caption, cover), the media downloaded, and the computed spend. Then run
+the `teardown` skill: it reads each app's top promotional posts across all its creators.
+Say in the same message that the user can name creators to include in that read; do not
+wait for an answer.

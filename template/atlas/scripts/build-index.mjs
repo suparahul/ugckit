@@ -260,7 +260,9 @@ function median(nums) {
 /* ------------------------------------------------------- HOOKS.md parsing */
 
 /**
- * HOOKS.md is a markdown table, emitted in batches with prose observations
+ * HOOKS.md is the cover-read hook bank of research made before the teardown read
+ * (scripts/teardown.sh) replaced it; new research has notes.md instead. It is a
+ * markdown table, emitted in batches with prose observations
  * between the chunks, so we scan every line rather than assuming one table.
  * Rows look like:  | 12 | 1496 | <hook> | <image description> | <same as prev> |
  *

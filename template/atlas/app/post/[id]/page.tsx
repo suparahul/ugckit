@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 const TIER_NOTE = {
   deep: "Deep-dived — the video or slides were watched frame by frame.",
   hook: "The on-screen hook was read off the post's cover image.",
-  metrics: "Metrics only so far. The hook pass has not reached this post.",
+  metrics: "Metrics only. The teardown reads only the top promotional posts of each app.",
 } as const;
 
 export default async function PostPage({ params }: { params: Promise<{ id: string }> }) {

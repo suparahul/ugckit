@@ -27,7 +27,7 @@ install), the first run installs them and takes a minute or two; say so before y
 - When the `harvest` starts: send it to `/posts?app=<project>`. Each creator lands as
   it is pulled, a creator below the bar with its 10 popular posts and the mark; start the
   Atlas again only if it is not running.
-- After `harvest`, `deepen` and `teardown` — the videos, slides, notes and the thirteen
+- After `harvest` and `teardown` — the videos, slides, notes and the thirteen
   headings appear.
 - Whenever the user asks what the research found. The Atlas is the answer; a list in
   the chat is not.
@@ -66,8 +66,8 @@ Which page, at which step:
 | R2 with the niche search beside it | the flat view stays; a niche update is chat only |
 | The niche handoff, once: the first small niche search is done (`niche-search` § Finish) | `/app/<project>/niche?edit=1` (Edit marks on), with the request for sample marks and the scroll links; back to the flat view at the next promoter update after both are in |
 | R3 `harvest`, while it runs | `/posts?app=<project>` (posts show in All Posts only from the harvest on); niche results that land are said in chat only |
-| R4 `deepen`, before it runs | `/posts?app=<project>&brand=<app>&media=1` (only posts whose video or slides are on disk) |
-| R5 `teardown`, at each app | `/brand/<app>` |
+| R4 `teardown`, before the read | `/posts?app=<project>&media=1` (only posts whose video or slides are on disk) |
+| R4 `teardown`, at each app's writing | `/brand/<app>` |
 | `niche-curate`, every cleanup | no change: the Atlas stays where it is; the ruled-out (`?marks=out`) and Study (`?marks=study`) views go in chat as links |
 
 Send it once per step, not per file. Do not send it while the user is answering a
@@ -83,7 +83,7 @@ they are looking at in one sentence each:
 2. `http://localhost:3210/brand/<app>` — the app's front door: every account in its
    network in one carousel, the network totals, the teardown's thirteen headings.
 3. `http://localhost:3210/account/<handle>` — one creator: the full post table, the
-   cover grid, the hook bank.
+   cover grid, the hooks of its posts read.
 4. `http://localhost:3210/post/<id>` — one post: the video or the slides, the verbatim
    on-screen text, the tags and the evidence for each.
 5. `http://localhost:3210/thread/hook/<id>` — the same hook across every app studied.
@@ -139,7 +139,7 @@ or a post id. `/` focuses it.
 
 ## What it will not show
 
-Only what is on disk. An account with no `HOOKS.md` has no hooks; a post with no cover has
+Only what is on disk. A post with no `notes.md` has no frame-read hook; a post with no cover has
 no plate image and is drawn as text; an app with no `TEARDOWN.md` shows thirteen empty
 headings. Say what is missing and which stage fills it — do not describe the Atlas as
 complete when the index report says otherwise.

@@ -3,7 +3,7 @@
  * file, a plan row or a log line that names no platform means TikTok.
  *
  * Our own Instagram posts are a repost of the same deck. In the research, the
- * apps, their promoters, the harvest (R1 to R5) and the niche search stay TikTok
+ * apps, their promoters, the harvest (R1 to R4) and the niche search stay TikTok
  * only. A niche post still carries its platform, so older Instagram niche data reads.
  * Pure: the scripts import it too (Node strips the types).
  */

@@ -55,7 +55,7 @@ for tool, fix in [
     ("ffprobe", "ships with ffmpeg"),
     ("curl",    "preinstalled on macOS and most Linux"),
     ("python3", "https://www.python.org/downloads/"),
-    ("monid",   "npm install -g @monid-ai/cli   (research stages R1-R5)"),
+    ("monid",   "npm install -g @monid-ai/cli   (research stages R1-R4)"),
     ("node",    "https://nodejs.org  (the Atlas and the production scripts need it)"),
 ]:
     p = shutil.which(tool)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared plumbing for the research stages (R1-R5). Layout: research/<project>/<app>/<handle>/. Sourced, not run.
+# Shared plumbing for the research stages (R1-R4). Layout: research/<project>/<app>/<handle>/. Sourced, not run.
 #
 # Every guard in here exists because its absence cost money or left a silent empty
 # folder. See AGENTS.md rules 10-14. Do not route around them.
@@ -122,7 +122,7 @@ monid_unlock() {
 }
 
 # Returns 0 having left valid JSON at <outfile>. Idempotent: a previous run's output
-# that still parses is reused and costs nothing, which is what makes R1-R4 resumable.
+# that still parses is reused and costs nothing, which is what makes R1-R3 resumable.
 # The Monid key is not part of setup: it is asked for just in time, right before the
 # first search (the setup skill, § 4, The Monid key; the apps skill, § The Monid step).
 # A script run before that stops here, before any call. apps.sh calls it before a round.

@@ -210,9 +210,8 @@ The research is the path setup starts. Its stages:
 | R0 product | read your website, doc or repo; write what the product is and which niche it is in | — |
 | R1 apps | the Monid step first (how it is used, the cost, your yes on a cap, the key); then `<niche> app` searches in rounds (each keyword: posts of the last six months and of the last month, and slideshows of the last twelve months; R2 and the niche search keep slideshows of the same twelve months), expanding the keywords from each confirmed app and from the rivals you name while round 1 runs, until five apps are found | ~$0.04 a keyword |
 | R2 network | per app, the handles that really promote it — with evidence, or rejected | ~$0.02 a search |
-| R3 harvest | every confirmed creator in one run: the 10 most popular posts, and below the bar (10k views or 1k likes) it stops there; above it the 10 latest too, the covers, the promotional posts and their video or slides. The hooks of the good performers are a separate action | ~$0.01 a creator |
-| R4 deepen | the creators you pick after the harvest: their top promotional posts read frame by frame | free — reuses R3 |
-| R5 teardown | one thirteen-heading analysis per app, and the best video post worth recreating | — |
+| R3 harvest | every confirmed creator in one run: the 10 most popular posts, and below the bar (10k views or 1k likes) it stops there; above it the 10 latest too, the covers, the promotional posts and their video or slides | ~$0.01 a creator |
+| R4 teardown | per app, the top promotional posts across all its creators read frame by frame (or slide by slide) with their verbatim hooks — you may name creators to include — then one thirteen-heading analysis and the best video post worth recreating | free — reads what R3 downloaded |
 
 The unit of research is the app. A niche is a short phrase — `cat care`, `looksmaxxing`.
 
@@ -249,7 +248,7 @@ files exist, nothing is recorded. Ask the agent for the skill by name.
 |---|---|---|---|---|
 | 1 | setup | `setup` | environment, keys, the brain in place | — |
 | 2 | the app | `product` | `APP.md`, `product.json` and the icon from the App Store, a repo or a website | — |
-| 3 | competitor apps | `apps` → `teardown`, then `apps-learnings` | the R1–R5 research above, then its lessons written into the findings | ~$1.50 at the most for five apps |
+| 3 | competitor apps | `apps` → `teardown`, then `apps-learnings` | the R1–R4 research above, then its lessons written into the findings | ~$1.50 at the most for five apps |
 | 4 | the niche | `niche-search`, `niche-hunt`, `niche-fetch`, `niche-read` | search the niche's slideshows, scroll for the best by hand, pull one batch, read it | first search under a cent, then ~$0.03 a full search, ~$0.03 a batch |
 | 5 | account architecture | `account-architecture` | how many handles, which role each plays, approved on the strategy page | — |
 | 6 | handle identities | `handles`, `persona-identity` | one handle at a time: the identity, the reference pictures, the account on TikTok (and on Instagram, when it reposts there) | — |
@@ -295,7 +294,7 @@ agent starts it at the right moment and hands you the link.
 ## Ways in
 
 - **You have a product, a niche or an app name.** R0 works out the niche, R1 finds the
-  apps, R2–R5 analyse how each one is promoted.
+  apps, R2–R4 analyse how each one is promoted.
 - **You have an app to grow.** The slideshow path above: eight phases, from the app to
   two posts a day per handle, with the research as its phase 3, and videos as ideas of the
   same plan.

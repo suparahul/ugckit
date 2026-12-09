@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The real content of one post, into <handle-dir>/<post-id>/. Sourced after monid.sh
 # (it uses fetch_cdn, to_jpg and verify_video). Used by harvest.sh (every promotional
-# post) and deepen.sh (a post whose media is not on disk yet). Costs no Monid.
+# post). Costs no Monid.
 #
 #   pull_post <posts.json> <handle-dir> <post-id>
 #

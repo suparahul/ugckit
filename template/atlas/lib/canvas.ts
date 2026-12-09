@@ -49,7 +49,7 @@ export type Canvas = { slug: string; app: App | null; phases: Phase[]; done: num
 export const PHASES: { key: PhaseKey; title: string; line: string }[] = [
   { key: "setup", title: "Setup", line: "The first question is your app. The kit checks the machine, and opens this page as soon as it knows your app’s name. No key is asked here." },
   { key: "app", title: "The app", line: "The store listing, the website or the repository read: the niche phrase, the hero features, the store facts." },
-  { key: "apps", title: "Competitor apps", line: "Your Monid key, asked for just before the first search. Then apps in the niche found, their networks harvested, one teardown each, and one read across all of them." },
+  { key: "apps", title: "Competitor apps", line: "Your Monid key, asked for just before the first search. Then apps in the niche found, their networks harvested, each app's top posts read and torn down, and one read across all of them." },
   { key: "niche", title: "The niche", line: "The TikTok searches, then the posts you bring from your own scroll, read slide by slide. The findings written." },
   { key: "accounts", title: "Account architecture", line: "How many handles, the role of each, the name pattern, the cadence." },
   { key: "handles", title: "Handle identities", line: "One handle at a time: persona, references, picture and bio, defaults." },
@@ -147,7 +147,7 @@ export function canvasOf(slug: string): Canvas {
           ? `${plural(searches, "keyword search", "keyword searches")} run; no app confirmed yet.`
           : waitsOnKey
             ? "Waits on your Monid key. The searches spend a few cents a round through it; the agent asks for it just before the first one, with the figure."
-            : "Apps in the niche are found from the niche phrase, their networks harvested, each torn down.",
+            : "Apps in the niche are found from the niche phrase, their networks harvested, each app's top posts read and torn down.",
     facts: apps.length ? [`${n(apps.length)} apps`, `${n(handlesInLedger)} handles`, `${n(teardowns)} of ${n(apps.length)} teardowns`] : searches ? [`${n(searches)} searches`] : [waitsOnKey ? "Monid key: not set yet" : "Monid key: set"],
     ask: waitsOnKey
       ? "your Monid key, once: run ./ugckit key when the agent asks (it hides what you type)"

@@ -10,7 +10,7 @@
 #      or the cover does (one headless read of the covers, promo-covers.tsv).
 #   4. the real content of every promotional post: video.mp4, or every slide of a
 #      slideshow, in <handle>/<post-id>/ (scripts/lib/post-media.sh). Free.
-# The on-screen hooks are not read here: that is scripts/hooks.sh, for the good performers.
+# The posts are not read here: the teardown step (scripts/teardown.sh) reads the top ones.
 #
 # Usage: scripts/harvest.sh <project>                          every confirmed creator of every
 #                                                              app, not harvested yet
@@ -63,8 +63,8 @@ PY
   echo
   python3 "$STATE" handles "$NAME" | awk -F'\t' '$4=="yes"' | cut -f1,2,3 | head -50
   echo
-  echo "next: tell the user what each app's network shows in the Atlas, and ask which"
-  echo "      creators to go deeper on (the deepen skill). The hooks: scripts/hooks.sh $NAME"
+  echo "next: tell the user what each app's network shows in the Atlas, then the teardown"
+  echo "      skill: scripts/teardown.sh $NAME reads each app's top promotional posts"
   exit 0
 fi
 
@@ -323,4 +323,4 @@ fi
 
 [ -n "${HARVEST_PASS:-}" ] && exit 0   # the whole-project run prints its own next step
 echo
-echo "next: ask the user which creators to go deeper on (the deepen skill)"
+echo "next: the teardown skill -- scripts/teardown.sh $NAME $APP reads the top promotional posts"

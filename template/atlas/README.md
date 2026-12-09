@@ -31,7 +31,8 @@ when the teardown found them; the panel is hidden when the file is absent.
 
 Within one account there is a single primary key — **rank N, newest-first** — and it is
 the same N in `posts.json` (sorted by `uploadedAt` desc), `index.tsv` (column 1),
-`HOOKS.md` (table column 1) and `covers/NNN.jpg`. `HOOKS.md`'s views column is a checksum:
+`HOOKS.md` (table column 1; only in research made before the teardown read replaced the
+hook bank) and `covers/NNN.jpg`. `HOOKS.md`'s views column is a checksum:
 a row that disagrees with the post at that rank is dropped rather than joined.
 
 Partial state is normal. Every view renders what exists and says what is missing.
