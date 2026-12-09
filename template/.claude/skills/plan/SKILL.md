@@ -16,7 +16,8 @@ the source posts from `niche/anatomy.md` and the batches.
 
 Ask: measure the pool now, or start with a fixed block from the findings and measure
 later. Measuring: one TikHub call per tag, $0.0015; the 40 most-used tags of the niche
-are $0.06, a hand-picked list of 20 is $0.03. Say the figure, wait for the yes, run it.
+are $0.06, a hand-picked list of 20 is $0.03. When TikHub keeps failing or has no exact
+match for a tag, mrscraper answers for that tag ($0.001), and the run says so in one line. Say the figure, wait for the yes, run it.
 It writes `strategy/HASHTAG-POOL.md` with the volumes and an empty tier column: fill the
 tiers (G general, N niche, P post-specific, x out), then the Tags column below follows
 the rotation rule: five per post, two general, two niche, one post-specific, no handle

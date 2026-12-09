@@ -60,15 +60,16 @@ if [ "${1:-}" = "--free" ]; then FREE=1; shift; fi
 if [ "${1:-}" = "--comments" ]; then
   shift
   mkdir -p "$DIR/comments"
-  MAXC="${MAXC:-40}"
-  PER_CALL_COMMENTS=0.00375
+  export MAXC="${MAXC:-40}"
+  monid_cost_reset
   for URL in "$@"; do
     ID=$(printf '%s' "$URL" | sed -E 's#.*/(video|photo)/([0-9]+).*#\2#')
     OUT="$DIR/comments/$ID.json"
     echo "== comments of $ID =="
     BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
-    monid_run apify /scraptik/tiktok-comments-scraper-api \
-      "{\"listComments_awemeId\":\"$ID\",\"listComments_count\":$MAXC}" "$OUT" || continue
+    # The comment chain, scraptik first (MAXC comments with the replies), then TikHub,
+    # ScrapeCreators and AnyAPI (monid.sh comments_read). One shape whatever answered.
+    COMMENTS_FIRST=scraptik comments_read "$URL" "$OUT" || continue
     [ "$BEFORE" = 0 ] && CALLS=$((CALLS + 1))
     AUTHOR=$(printf '%s' "$URL" | sed -nE 's#.*/@([^/]+)/.*#\1#p')
     python3 - "$OUT" "$APP" "$AUTHOR" <<'PY'
@@ -102,8 +103,7 @@ for likes, tag, u, t in sorted(hits, key=lambda h: -h[0])[:20]:
 PY
   done
   if [ "$CALLS" -gt 0 ]; then
-    USD=$(python3 -c "print(f'{$CALLS * $PER_CALL_COMMENTS:.4f}')")
-    spend "$NAME" "$USD" "R2 network/$APP: comments of $CALLS posts"
+    spend "$NAME" "$(monid_cost_total)" "R2 network/$APP: comments of $CALLS posts (the cost Monid billed)"
   fi
   exit 0
 fi
@@ -144,7 +144,12 @@ for KW in "$@"; do
     [ "$RANGE" = PAGE ] || from_r1 "$SLUG.$RANGE.json"
     BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
     RC=0
-    if [ "$RANGE" = PAGE ]; then monid_run apify /apidojo/tiktok-scraper "$INPUT" "$OUT" || RC=$?
+    if [ "$RANGE" = PAGE ]; then
+      PH=$(printf '%s' "$KW" | sed -nE 's#^https?://[^/]*tiktok\.com/@([A-Za-z0-9._]+)/?(\?.*)?$#\1#p')
+      # A profile page goes through the creator-posts chain (apidojo first, as before,
+      # then TikHub, then ScrapeCreators); any other page is one apidojo call.
+      if [ -n "$PH" ]; then UP_VIA=url user_posts "$PH" latest "$MAXITEMS" "$OUT" || RC=$?
+      else monid_run apify /apidojo/tiktok-scraper "$INPUT" "$OUT" || RC=$?; fi
     else post_search "$KW" "$RANGE" "$OUT" || RC=$?; fi
     [ "$RC" = 3 ] && exit 3
     [ "$BEFORE" = 0 ] && [ -s "$OUT" ] && CALLS=$((CALLS + 1))

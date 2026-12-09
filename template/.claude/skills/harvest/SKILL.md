@@ -21,7 +21,7 @@ creator already harvested under another app is copied from that app's folder, at
 ## What it does, per creator
 
 1. **The 10 most popular posts** (the profile scraper's `profileSorting: "popular"`, the
-   most liked first). **The bar:** at least one of them has 10k views or 100 likes
+   most liked first; see the fallback chain below). **The bar:** at least one of them has 10k views or 100 likes
    (`BAR_VIEWS`, `BAR_LIKES` to change it). A creator below the bar stops here: its
    `posts.json` is those 10 posts, the ledger says `bar below`, and nothing else is
    downloaded, no cover and no media. The Atlas still shows it, with those posts and
@@ -35,7 +35,19 @@ creator already harvested under another app is copied from that app's folder, at
      per cover with the words that decided it. Only the app under study counts; another
      app on a cover (Canva, CapCut) is a no.
 4. **The real content of every promotional post** in `<handle>/<post-id>/`: `video.mp4`
-   (ffprobed), or every slide of a slideshow as `slide-NN.jpg`. Free.
+   (ffprobed), or every slide of a slideshow as `slide-NN.jpg`. Free. When a media link
+   fails, the post is asked for again with fresh links and the download is tried once
+   more: litescrape ($0.00015), then ScrapeCreators ($0.00188).
+
+**The fallback chain** (`scripts/monid.sh` `user_posts`). When the profile scraper keeps
+failing (an error page after its retries) or finds no posts, the next endpoint answers,
+and the run says so in one line ("@h popular posts: apidojo keeps failing; moving on to
+scrapecreators"). The popular posts: apidojo, then ScrapeCreators (`sort_by popular`,
+$0.00188), then TikHub ($0.001: it cannot sort, so its latest 35 posts are sorted by
+likes). The latest posts: apidojo, then TikHub, then ScrapeCreators. Every endpoint writes
+the same rows (`scripts/search_norm.py`), with the media links; the raw answers stay in
+`<handle>/.raw/`. A run Monid made is always collected, never paid twice. The bill is the
+cost Monid reports.
 
 ## Before you run it
 

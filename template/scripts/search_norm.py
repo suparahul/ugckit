@@ -1,5 +1,6 @@
 """One row format for every endpoint of a fallback chain (monid.sh: post_search,
-photo_search, general_search, account_search, profile_lookup).
+photo_search, general_search, account_search, profile_lookup, user_posts, post_detail,
+comments_read, hashtag_info).
 
 Each chain writes the shape its readers already know, whatever endpoint answered:
 
@@ -17,12 +18,20 @@ Each chain writes the shape its readers already know, whatever endpoint answered
               video_count, bio}]}, everyinfra's shape (bio when the endpoint gives it)
     profile   one profile: {"user": {uniqueId, nickname, signature, followerCount}}, the
               shape of litescrape (network.sh reads "signature"); {"missing": true} stays
+    posts_of  a creator's posts (user_posts): apidojo-shaped rows, with video {cover, url,
+              duration} and images [{url}], the media links the harvest downloads
+    post_one  one post by its link (post_detail): a list of one apidojo-shaped row
+    comments_of  one post's comments (comments_read): {"comments": [...], "total"}, TikTok's
+              comment shape (text, digg_count, user.unique_id, reply_comment)
+    hashtag   one tag's size (hashtag_info): TikHub's {"challenge_list": [{"challenge_info":
+              {cha_name, view_count, user_count}}]}; prints 1 only for an exact name match
 
 The raw answers stay in .raw/ beside the file, so a normalised file can be made again.
 
     search_norm.py posts <endpoint-tag> <max> <out> <raw> [<raw> ...]   prints the row count
     search_norm.py page <kind> <endpoint-tag> <raw> [<out>]              prints "<items> <more> <next>"
     search_norm.py accounts|profile <endpoint-tag> <raw> <out>          prints the row count
+    search_norm.py posts_of|post_one|comments_of|hashtag <endpoint-tag> <raw> <out>   the same
 """
 import datetime, json, os, re, sys
 
@@ -83,6 +92,15 @@ def first_url(o):
 # ---------------------------------------------------------------- posts
 
 
+def video_of(v):
+    """The cover, the playable link and the length (s) of an aweme's video."""
+    dur = v.get("duration") or 0
+    dur = round(dur / 1000) if dur and dur > 1000 else dur
+    return {"cover": first_url(v.get("cover") or v.get("origin_cover")),
+            "url": first_url(v.get("play_addr") or v.get("download_addr") or v.get("download_no_watermark_addr")),
+            "duration": dur}
+
+
 def aweme_row(a, src):
     """A TikTok app post (aweme: TikHub, ScrapeCreators) as an apidojo-shaped row."""
     st = a.get("statistics") or {}
@@ -107,7 +125,7 @@ def aweme_row(a, src):
         "channel": {"username": u, "name": au.get("nickname") or "",
                     "followers": au.get("follower_count") or "", "bio": au.get("signature") or ""},
         "song": {"title": music.get("title") or "", "artist": music.get("author") or music.get("authorName") or ""},
-        "video": {"cover": first_url((a.get("video") or {}).get("cover") or (a.get("video") or {}).get("origin_cover"))},
+        "video": video_of(a.get("video") or {}),
         "images": imgs,
         "slideshow": slideshow,
         "source": src,
@@ -135,8 +153,90 @@ def post_rows(src, raws):
         if src == "apidojo":
             rows += [dict(r, source=r.get("source") or "apidojo") for r in (d or []) if isinstance(r, dict) and r.get("id")] if isinstance(d, list) else []
             continue
-        rows += [aweme_row(a, src) for a in awemes(d)]
+        rows += [aweme_row(a, src) for a in awemes(d)
+                 if not (os.environ.get("NOPIN") == "1" and a.get("is_top") in (1, True, "1"))]
     return rows
+
+
+def web_row(it, src):
+    """A TikTok web post (itemStruct: litescrape) as an apidojo-shaped row."""
+    st = it.get("statsV2") or it.get("stats") or {}
+    au = it.get("author") or {}
+    ast = it.get("authorStatsV2") or it.get("authorStats") or {}
+    v = it.get("video") or {}
+    mu = it.get("music") or {}
+    i, u = str(it.get("id") or ""), au.get("uniqueId") or ""
+    imgs = [first_url(im.get("imageURL") or im) for im in ((it.get("imagePost") or {}).get("images") or [])]
+    imgs = [{"url": x} for x in imgs if x]
+    tags = [t.get("hashtagName") for t in it.get("textExtra") or [] if t.get("hashtagName")] \
+        or [c.get("title") for c in it.get("challenges") or [] if c.get("title")]
+    ts = it.get("createTime")
+    return {
+        "id": i, "title": it.get("desc") or "", "hashtags": [{"name": t} for t in tags],
+        "views": num(st.get("playCount")), "likes": num(st.get("diggCount")),
+        "comments": num(st.get("commentCount")), "shares": num(st.get("shareCount")),
+        "bookmarks": num(st.get("collectCount")),
+        "uploadedAt": epoch(ts), "uploadedAtFormatted": iso(epoch(ts)),
+        "postPage": f"https://www.tiktok.com/@{u}/{'photo' if imgs else 'video'}/{i}" if u else "",
+        "channel": {"username": u, "name": au.get("nickname") or "",
+                    "followers": num(ast.get("followerCount")) or "", "bio": au.get("signature") or ""},
+        "song": {"title": mu.get("title") or "", "artist": mu.get("authorName") or ""},
+        "video": {"cover": first_url(v.get("cover") or v.get("originCover")),
+                  "url": first_url(v.get("playAddr") or v.get("downloadAddr")), "duration": v.get("duration") or 0},
+        "images": imgs, "slideshow": bool(imgs), "source": src,
+    }
+
+
+def one_post(src, d):
+    """The one post of a post-detail answer (post_detail), as a list of one row, or []."""
+    if not isinstance(d, dict):
+        return []
+    inner = d.get("data") if isinstance(d.get("data"), dict) else {}
+    if src == "litescrape":
+        it = None
+        for x in (d, inner):
+            it = it or x.get("item") or (x.get("itemInfo") or {}).get("itemStruct")
+        return [web_row(it, src)] if isinstance(it, dict) and it.get("id") else []
+    a = d.get("aweme_detail") or inner.get("aweme_detail")
+    if not isinstance(a, dict):
+        a = (awemes(d) or [None])[0]
+    return [aweme_row(a, src)] if isinstance(a, dict) else []
+
+
+def comments_of(src, d):
+    """The comments of one post in TikTok's comment shape, and the total."""
+    if src == "scraptik":
+        pages = d if isinstance(d, list) else [d]
+        out = [c for pg in pages if isinstance(pg, dict) for c in pg.get("comments") or []]
+        total = pages[0].get("total") if pages and isinstance(pages[0], dict) else None
+        return out, total
+    if not isinstance(d, dict):
+        return [], None
+    dd = d.get("data") if isinstance(d.get("data"), dict) and "comments" in d["data"] else d
+    if src == "anyapi":
+        out = [{"cid": c.get("id"), "text": c.get("text") or "", "digg_count": num(c.get("likes")),
+                "create_time": epoch(c.get("createdUtc")), "reply_comment_total": num(c.get("replies")),
+                "user": {"unique_id": c.get("author") or "", "nickname": c.get("authorName") or ""}}
+               for c in dd.get("comments") or [] if isinstance(c, dict)]
+        return out, None
+    return [c for c in dd.get("comments") or [] if isinstance(c, dict)], dd.get("total")
+
+
+def hashtag_of(src, tag, d):
+    """(found, the answer in TikHub's challenge_list shape) for one tag."""
+    if src == "mrscraper":
+        # {"summary": {"challengeInfo": {"challenge": {"title"}, "statsV2": {viewCount, videoCount}}}}
+        ci = ((d or {}).get("summary") or d or {}).get("challengeInfo") or {} if isinstance(d, dict) else {}
+        st = ci.get("statsV2") or ci.get("stats") or (ci.get("challenge") or {}).get("stats") or {}
+        name = ((ci.get("challenge") or {}).get("title") or "").lower()
+        views = num(st.get("viewCount"))
+        found = views > 0 and name == tag
+        info = {"cha_name": name, "view_count": views, "user_count": num(st.get("videoCount"))}
+        return found, {"challenge_list": [{"challenge_info": info}] if views else [], "source": src}
+    data = d.get("data") if isinstance(d, dict) and isinstance(d.get("data"), dict) else d
+    lst = (data or {}).get("challenge_list") or [] if isinstance(data, dict) else []
+    found = any(isinstance(c, dict) and ((c.get("challenge_info") or c).get("cha_name") or "").lower() == tag for c in lst)
+    return found, d
 
 
 # ---------------------------------------------------------------- pages
@@ -270,6 +370,28 @@ def main(a):
         if len(a) > 4:
             write(a[4], (photo_page if kind == "photo" else general_page)(src, d if isinstance(d, dict) else {}))
         print(n, more, re.sub(r"\s", "", str(nxt)) or "-")
+    elif a[0] == "posts_of":
+        rows, seen = [], set()
+        for r in post_rows(a[1], [a[2]]):
+            if r["id"] and r["id"] not in seen:
+                seen.add(r["id"]); rows.append(r)
+        if os.environ.get("UP_SORT") == "popular" and a[1] != "apidojo":
+            rows.sort(key=lambda r: -(r.get("likes") or 0))   # TikHub's page is the latest posts
+        rows = rows[:int(os.environ.get("UP_N") or 40)]
+        write(a[3], rows)
+        print(len(rows))
+    elif a[0] == "post_one":
+        rows = one_post(a[1], load(a[2]))
+        write(a[3], rows)
+        print(len(rows))
+    elif a[0] == "comments_of":
+        rows, total = comments_of(a[1], load(a[2]) if a[1] != "scraptik" else json.loads(open(a[2], encoding="utf-8").read(), strict=False))
+        write(a[3], {"comments": rows, "total": total if total is not None else len(rows), "source": a[1]})
+        print(len(rows))
+    elif a[0] == "hashtag":
+        found, obj = hashtag_of(a[1], (os.environ.get("HT_TAG") or "").lower(), load(a[2]))
+        write(a[3], obj)
+        print(1 if found else 0)
     elif a[0] == "accounts":
         rows = account_rows(a[1], load(a[2]))
         write(a[3], {"results": rows, "source": a[1]})

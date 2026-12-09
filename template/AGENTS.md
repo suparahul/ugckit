@@ -250,7 +250,10 @@ small money, so the approval you need is **one yes for all of R1, with a cap**
 (`state.py cap <project> r1 <usd>`; `apps.sh` refuses a round that would pass it) and one
 for the *number of accounts* at R3, not for each round or call. R4 costs no Monid at all; it reads what R3 bought.
 Rule 8 applies here too: compute the figure yourself and label it computed. `monid
-balance` says what is left.
+balance` says what is left. Every Monid call of the research has a fallback chain
+(`scripts/monid.sh`): when an endpoint keeps failing or finds nothing, the next one answers
+that call, says so in one line, and writes the same rows (`scripts/search_norm.py`). A run
+Monid made is always collected, never paid twice, and the bill is the cost Monid reports.
 
 ### The slideshow path — an app in, two slideshows a day per handle out
 

@@ -9,7 +9,9 @@
 # (TikTok's lifetime total for the tag, all formats) and user_count (posts); the figure
 # kept is the exact-name match. The niche usage column counts the posts of niche/ (the
 # searches and the batches) whose caption carries the tag, with their median views.
-# A tag already measured (strategy/tags/<tag>.json) costs nothing again.
+# A tag already measured (strategy/tags/<tag>.json) costs nothing again. When TikHub keeps
+# failing or has no exact match for the tag, mrscraper /tiktok/hashtag ($0.001) answers
+# (monid.sh hashtag_info), written in TikHub's shape. The bill is the cost Monid reports.
 set -euo pipefail
 
 [ $# -ge 2 ] || { sed -n 2,12p "$0"; exit 2; }
@@ -19,7 +21,6 @@ SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$PROJ_ROOT"
 STRAT="$ROOT/apps/$SLUG/strategy"; TAGS="$STRAT/tags"
 mkdir -p "$TAGS"
-PER_TAG=0.0015
 
 if [ "${1:-}" = "--from-niche" ]; then
   N=${2:-40}
@@ -46,12 +47,13 @@ PY
 fi
 
 CALLS=0
+monid_cost_reset
 for RAW in "$@"; do
   TAG=$(printf '%s' "$RAW" | tr -d '#' | tr '[:upper:]' '[:lower:]')
   OUT="$TAGS/$TAG.json"
   BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
   echo "== #$TAG =="
-  monid_run tikhub /api/v1/tiktok/app/v3/fetch_hashtag_search_result "{\"keyword\":\"$TAG\",\"count\":\"20\",\"offset\":\"0\"}" "$OUT" || continue
+  hashtag_info "$TAG" "$OUT" || continue
   [ "$BEFORE" = 0 ] && CALLS=$((CALLS + 1))
 done
 
@@ -97,4 +99,4 @@ for tag, views, n, using, med, ok in rows[:15]:
     print(f"  #{tag:<22} {big(views) if ok else 'no exact match':>10}  {using:>3} niche posts")
 PY
 
-[ "$CALLS" -gt 0 ] && spend "$SLUG" "$(python3 -c "print(f'{$CALLS * $PER_TAG:.4f}')")" "hashtag pool: $CALLS tags" || true
+[ "$CALLS" -gt 0 ] && spend "$SLUG" "$(monid_cost_total)" "hashtag pool: $CALLS tags (the cost Monid billed)" || true

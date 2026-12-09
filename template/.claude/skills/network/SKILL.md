@@ -166,6 +166,8 @@ For a big post with no evidence in any column, read its comments:
 
 It prints the comments that name the app, ask for one, or were liked by the author —
 the author's own reply naming the app is as good as a caption. Under half a cent a post.
+The comment read is a fallback chain: scraptik first (40 comments with the replies), then
+TikHub, ScrapeCreators and AnyAPI, each in the same comment shape.
 Add the handle with the comment as the evidence, quoted.
 
 ## The user's check, before the harvest

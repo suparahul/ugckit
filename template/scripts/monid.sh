@@ -10,6 +10,10 @@
 #   general_page <keyword> <publish-time> <offset> <outfile>   a fallback chain
 #   account_search <query> <outfile>                a fallback chain
 #   profile_lookup <handle> <outfile>               a fallback chain
+#   user_posts <handle> <popular|latest> <n> <outfile>   a fallback chain (harvest, niche-fetch)
+#   post_detail <post-url> <outfile>                a fallback chain (one post, fresh media links)
+#   comments_read <post-url> <outfile>              a fallback chain
+#   hashtag_info <tag> <outfile>                    a fallback chain (hashtag-pool.sh)
 #   monid_cost_reset, monid_cost_total              the real cost of the calls made
 #   fetch_cdn <url> <outfile>
 #   verify_video <file>
@@ -46,6 +50,17 @@ PER_RESULT=0.00045
 #   /tiktok/search-users ($0.00188). It matches handles and display names, not bios.
 #   a bio: litescrape /tiktok/profile ($0.00015 a call; a missing account is free), then
 #   crawl4ai /tiktok/profile ($0.00025), then anyapi /tiktok.profile (at most $0.0003).
+#   a creator's posts (the harvest, niche-fetch's profiles): apify apidojo (per result),
+#   then tikhub fetch_user_post_videos ($0.001) and scrapecreators /tiktok/profile-videos
+#   ($0.00188); for the popular posts ScrapeCreators comes before TikHub, which cannot sort.
+#   one post by its link, and fresh media links: litescrape /tiktok/video ($0.00015), then
+#   scrapecreators /tiktok/video ($0.00188).
+#   the comments of a post: tikhub fetch_video_comments ($0.0015 in the kit's figures,
+#   billed $0.001), then scrapecreators /tiktok/video-comments ($0.00188), then anyapi
+#   /tiktok.video_comments (at most $0.0006); R2 puts apify scraptik ($0.00375) first.
+#   a hashtag's size: tikhub fetch_hashtag_search_result, then mrscraper /tiktok/hashtag
+#   ($0.001).
+#   The wallet counts as empty below one cent (_wallet_empty).
 POST_WINDOWS="LAST_SIX_MONTHS THIS_MONTH"
 PER_PHOTO_PAGE=0.0015
 PHOTO_PAGES="${PHOTO_PAGES:-25}"
@@ -313,6 +328,13 @@ _monid_collect() {
 # MONID_WAIT (it is paid for: a chain stops and a re-run collects it); 3 for the key or an
 # empty wallet (nothing else can answer either). <how>: "query" for query parameters.
 MONID_TRIES="${MONID_TRIES:-3}"
+# The wallet is empty below one cent: "Balance: $0.00" or "$0.004" is empty, "$0.05" is not.
+_wallet_empty() {
+  local v
+  v=$(printf '%s' "$1" | tr -d '$,' | grep -oE '[-]?[0-9]+(\.[0-9]+)?' | head -1)
+  [ -n "$v" ] && awk -v v="$v" 'BEGIN { exit !(v < 0.01) }'
+}
+
 monid_run() {
   local provider="$1" endpoint="$2" input="$3" out="$4" how="${5:-body}"
 
@@ -369,8 +391,10 @@ monid_run() {
       local bal
       bal=$(NO_COLOR=1 monid balance 2>/dev/null | grep -o 'Balance: .*' || true)
       [ -n "$bal" ] && echo "  wallet: $bal" >&2
-      case "$bal" in *'$0.0'*) echo "  the wallet is empty -- top up at https://app.monid.ai, then re-run" >&2
-                              monid_unlock; rm -f "$tmp"; return 3 ;; esac
+      if _wallet_empty "$bal"; then
+        echo "  the wallet is empty -- top up at https://app.monid.ai, then re-run" >&2
+        monid_unlock; rm -f "$tmp"; return 3
+      fi
     fi
     if [ "$attempt" -ge "$MONID_TRIES" ]; then
       monid_unlock; rm -f "$tmp"
@@ -665,6 +689,109 @@ profile_lookup() {
   done
   return 1
 }
+
+# One chain call, the common part: <out> is written from the leg that answered.
+#   _chain <what> <outfile> <norm-kind> <legs> -- then _leg_<kind>_<tag> <raw> is called per leg
+# Each _leg_ function runs one monid_run into <raw>; the normaliser (search_norm.py
+# <norm-kind> <tag> <raw> <out>) prints the rows it wrote. 0 rows moves on, except at the
+# last leg, whose empty answer is kept. Prints "<what>: <tag> keeps failing; moving on to
+# <next>" once per move.
+_chain() {
+  local what="$1" out="$2" kind="$3" legs="$4" raw pre start t go=0 rc n prev="" empty=""
+  if [ -s "$out" ] && json_rows "$out" >/dev/null; then return 0; fi
+  raw="$(dirname "$out")/.raw"; mkdir -p "$raw"
+  pre="$raw/$(basename "$out" .json)"
+  start=$(_chain_start "$pre" $legs)
+  for t in $legs; do
+    [ "$t" = "$start" ] && go=1
+    [ "$go" = 1 ] || continue
+    [ -n "$prev" ] && echo "  $what: $prev; moving on to $t" >&2
+    rc=0; "_leg_${kind}_$t" "$pre.$t.json" >/dev/null || rc=$?
+    case "$rc" in
+      0) n=$(python3 "$NORM" "$kind" "$t" "$pre.$t.json" "$out.try" 2>/dev/null || echo 0)
+         if [ "${n:-0}" -gt 0 ]; then mv "$out.try" "$out"; return 0; fi
+         [ -n "$empty" ] || { [ -s "$out.try" ] && mv "$out.try" "$out.empty" && empty=1; }
+         rm -f "$out.try"; prev="$t found nothing" ;;
+      2|3) return "$rc" ;;
+      *) prev="$t keeps failing" ;;
+    esac
+  done
+  if [ -n "$empty" ]; then mv "$out.empty" "$out"; return 0; fi
+  echo "  $what: $prev; no endpoint is left. Re-run later: what was paid for is kept." >&2
+  return 1
+}
+
+# A creator's posts (the harvest, niche-fetch): <n> posts, popular (the most liked first)
+# or latest; NOPIN=1 leaves pinned posts out. <outfile> is a list of apidojo-shaped rows,
+# with the video and slide links of the media. apify /apidojo/tiktok-profile-scraper
+# ($0.00045 a result), then tikhub fetch_user_post_videos ($0.001 a call) and
+# scrapecreators /tiktok/profile-videos ($0.00188 a call).
+#   user_posts <handle> <popular|latest> <n> <outfile>
+# TikHub's sort_type 1 ("hot") is not honoured (tested 9 Dec 2026: the page came back
+# newest first), so for the popular posts ScrapeCreators (sort_by popular) comes before it,
+# and TikHub's last resort is its latest 35 posts, sorted by likes in search_norm.py.
+user_posts() {
+  local legs="apidojo tikhub scrapecreators"
+  [ "$2" = popular ] && legs="apidojo scrapecreators tikhub"
+  UP_H="$1" UP_SORT="$2" UP_N="$3" _chain "@$1 $2 posts" "$4" posts_of "$legs"
+}
+_leg_posts_of_apidojo() {
+  # UP_VIA=url: the post scraper with the profile link (niche-fetch's profile read).
+  if [ "${UP_VIA:-}" = url ]; then
+    monid_run apify /apidojo/tiktok-scraper "{\"startUrls\":[\"https://www.tiktok.com/@$UP_H\"],\"maxItems\":$UP_N}" "$1"; return
+  fi
+  monid_run apify /apidojo/tiktok-profile-scraper \
+    "{\"usernames\":[\"$UP_H\"],\"profileSorting\":\"$UP_SORT\"$([ "${NOPIN:-0}" = 1 ] && printf ',"excludePinnedPosts":true'),\"maxPostsPerProfile\":$UP_N,\"maxItems\":$UP_N}" "$1"
+}
+_leg_posts_of_tikhub() {
+  monid_run tikhub /api/v1/tiktok/app/v3/fetch_user_post_videos \
+    "{\"unique_id\":\"$UP_H\",\"sort_type\":0,\"count\":$([ "$UP_SORT" = popular ] && echo 35 || echo $((UP_N + 5))),\"max_cursor\":0}" "$1" query
+}
+_leg_posts_of_scrapecreators() {
+  monid_run scrapecreators /tiktok/profile-videos \
+    "{\"handle\":\"$UP_H\",\"sort_by\":\"$UP_SORT\"$([ "${NOPIN:-0}" = 1 ] && printf ',"include_pinned":false')}" "$1" query
+}
+
+# One post by its link (niche-fetch's links that apidojo did not return, and fresh media
+# links when a CDN link has expired): a list of one apidojo-shaped row. litescrape
+# /tiktok/video ($0.00015), then scrapecreators /tiktok/video ($0.00188).
+#   post_detail <post-url> <outfile>
+post_detail() { PD_URL="$1" _chain "post ${1##*/}" "$2" post_one "litescrape scrapecreators"; }
+_leg_post_one_litescrape() { MONID_TRIES=2 monid_run litescrape /tiktok/video "{\"url\":\"$PD_URL\"}" "$1" query; }
+_leg_post_one_scrapecreators() { monid_run scrapecreators /tiktok/video "{\"url\":\"$PD_URL\"}" "$1" query; }
+
+# The comments of one post: {"comments": [...], "total", "source"}, TikTok's comment shape
+# (text, digg_count, user.unique_id, reply_comment, is_author_digged), whatever endpoint
+# answered. tikhub fetch_video_comments (20, $0.0015), then scrapecreators
+# /tiktok/video-comments ($0.00188), then anyapi /tiktok.video_comments (at most $0.0006).
+# COMMENTS_FIRST=scraptik puts apify /scraptik/tiktok-comments-scraper-api first (R2's
+# comment read: MAXC comments with the replies, $0.00375).
+#   comments_read <post-url> <outfile>
+comments_read() {
+  local legs="tikhub scrapecreators anyapi" id
+  [ "${COMMENTS_FIRST:-}" = scraptik ] && legs="scraptik $legs"
+  id=$(printf '%s' "$1" | sed -E 's#.*/(video|photo)/([0-9]+).*#\2#')
+  CR_URL="$1" CR_ID="$id" _chain "comments of $id" "$2" comments_of "$legs"
+}
+_leg_comments_of_scraptik() {
+  monid_run apify /scraptik/tiktok-comments-scraper-api "{\"listComments_awemeId\":\"$CR_ID\",\"listComments_count\":${MAXC:-40}}" "$1"
+}
+_leg_comments_of_tikhub() {
+  monid_run tikhub /api/v1/tiktok/app/v3/fetch_video_comments "{\"aweme_id\":\"$CR_ID\",\"count\":\"20\",\"cursor\":\"0\"}" "$1"
+}
+_leg_comments_of_scrapecreators() { monid_run scrapecreators /tiktok/video-comments "{\"url\":\"$CR_URL\"}" "$1" query; }
+_leg_comments_of_anyapi() { monid_run anyapi /tiktok.video_comments "{\"url\":\"$CR_URL\",\"max_cost_usd\":0.0006}" "$1"; }
+
+# One hashtag's size (the hashtag pool): TikHub's shape, {"challenge_list": [{"challenge_info":
+# {cha_name, view_count, user_count}}]}. tikhub fetch_hashtag_search_result ($0.0015 in the
+# kit's figures), then mrscraper /tiktok/hashtag ($0.001), when TikHub fails or has no
+# exact match for the tag.
+#   hashtag_info <tag> <outfile>
+hashtag_info() { HT_TAG="$1" _chain "#$1" "$2" hashtag "tikhub mrscraper"; }
+_leg_hashtag_tikhub() {
+  monid_run tikhub /api/v1/tiktok/app/v3/fetch_hashtag_search_result "{\"keyword\":\"$HT_TAG\",\"count\":\"20\",\"offset\":\"0\"}" "$1"
+}
+_leg_hashtag_mrscraper() { monid_run mrscraper /tiktok/hashtag "{\"tag\":\"$HT_TAG\"}" "$1"; }
 
 # The pages one slideshow search may still pay for: 0 when its pages on disk already end
 # (has_more 0, or PHOTO_PAGES pages), else the pages left to PHOTO_PAGES. The worst case,

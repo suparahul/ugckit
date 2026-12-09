@@ -33,6 +33,22 @@ links it will resolve, and the computed cost:
 - the comments: $0.0015 a post (TikHub `fetch_video_comments`, 20 comments)
 - the slides, the videos, the contact sheets and the transcripts: free
 
+Each call has a fallback chain (`scripts/monid.sh`). When an endpoint keeps failing or
+finds nothing, the next one answers, and the run says so in one line:
+
+- a link apidojo does not return: litescrape `/tiktok/video` ($0.00015), then
+  ScrapeCreators `/tiktok/video` ($0.00188), one post at a time
+- a profile: apidojo, then TikHub `fetch_user_post_videos` ($0.001), then ScrapeCreators
+  `/tiktok/profile-videos` ($0.00188)
+- the comments: TikHub, then ScrapeCreators `/tiktok/video-comments` ($0.00188), then
+  AnyAPI `/tiktok.video_comments` (at most $0.0006)
+- slides or a video whose links fail: the post again with fresh links (litescrape, then
+  ScrapeCreators), and one more try
+
+Every endpoint writes the same rows, so `niche-read` and the Atlas read them the same way.
+The raw answers stay in `.raw/` folders. A fallback costs at most about $0.002 more a post.
+The bill gives the cost that Monid billed.
+
 Ten posts and one profile: about $0.03. Say the figure and wait for the yes. Then run
 it in the background; it is serial (rule 13) and resumable (a file that exists and
 parses is reused).
@@ -57,10 +73,10 @@ it is not fetched again.
   tries `curl -sIL`, then unshorten.me (free, ten a day). A link it could not resolve
   is printed by name; ask the user for the full link (long-press → copy link on the
   post page shows the `/photo/<id>` form) and run again.
-- **No slides downloaded.** The urls expired or the CDN host is blocked (rule 12): a
-  VPN or another network, then the same command, soon.
+- **No slides downloaded.** The script already asked for fresh links once. So the CDN
+  host is blocked (rule 12): a VPN or another network, then the same command, soon.
 - **A screenshot matched nothing.** Said by file name; it stays evidence only.
-- **The comments endpoint answered with an error.** The post is still read from its
+- **Every comments endpoint answered with an error.** The post is still read from its
   slides; say the comment read is missing for it.
 
 ## Finish

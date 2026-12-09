@@ -11,12 +11,17 @@
 #   1. short links (tiktok.com/t/...) are resolved: curl -sIL first, then unshorten.me
 #      (free, ten a day) when TikTok is blocked from this network -> resolved.tsv
 #   2. one apidojo call with every post url in startUrls ($0.00045 a post), only the posts
-#      not yet in posts.raw.json; one apidojo call per handle, the profile url, 30 posts
-#      ($0.0135) -> <handle>.profile.raw.json
+#      not yet in posts.raw.json; a link it does not return goes one at a time through the
+#      post chain (monid.sh post_detail: litescrape $0.00015, then ScrapeCreators $0.00188).
+#      One call per handle, the profile url, 30 posts -> <handle>.profile.raw.json, through
+#      the creator-posts chain (monid.sh user_posts: apidojo $0.0135, then TikHub $0.001,
+#      then ScrapeCreators $0.00188)
 #   3. a screenshot row is matched to a profile post by its caption (word overlap); no
 #      match, or no handle on the row, and it stays evidence only, said in the report
-#   4. TikHub fetch_video_comments per post, 20 comments ($0.0015) -> <handle>/<id>/comments.json
-#   5. every slide from the signed urls, now (rule 12) -> slide-NN.jpg; a video post ->
+#   4. the comments of each post, 20 ($0.0015), through the comment chain (monid.sh
+#      comments_read: TikHub, then ScrapeCreators, then AnyAPI) -> <handle>/<id>/comments.json
+#   5. every slide from the signed urls, now (rule 12) -> slide-NN.jpg (when the links
+#      fail, the post is asked for again with fresh links, post_detail); a video post ->
 #      video.mp4 (ffprobed, rule 14) + sheet-N.jpg contact sheets + transcript.txt (local
 #      Whisper, free) + cover.jpg (the Atlas niche page shows it); post.json per post
 #   6. posts.raw.json: the raw record of every post read (the links and the profile picks),
@@ -24,6 +29,7 @@
 #      files the Atlas niche page reads from a batch folder. A post the read drops as
 #      off-niche (niche-raw.py drop -> dropped.tsv) is not read or merged again.
 # Ten posts and one profile: about $0.03. Files that exist are reused; a killed run resumes.
+# The bill is the cost Monid reports for the runs.
 set -euo pipefail
 
 [ $# -ge 2 ] || { sed -n 2,22p "$0"; exit 2; }
@@ -106,11 +112,14 @@ if [ "$PLAN" = 1 ]; then
   echo "plan: $NP posts \$$USD_POSTS + $NH profiles at $PROFILE_ITEMS posts \$$USD_PROF + comments on about $((NP + NH)) posts \$$(python3 -c "print(f'{($NP + $NH) * $PER_COMMENTS:.4f}')") = about \$$(python3 -c "print(f'{$NP * $PER_RESULT + $NH * $PROFILE_ITEMS * $PER_RESULT + ($NP + $NH) * $PER_COMMENTS:.3f}')")"
   [ "$SHORTS" -gt 0 ] && echo "      ($SHORTS short link(s) are resolved at fetch time, free; a link that does not resolve is reported and skipped)"
   echo "      slides, videos, contact sheets and transcripts are free"
+  echo "      a fallback endpoint (a link apidojo does not return, an expired media link) costs"
+  echo "      \$0.00015-0.002 more a post; the bill gives the cost Monid billed"
   exit 0
 fi
 
 # ---------------------------------------------------------------- 2. the calls
 CALLS_RESULTS=0; CALLS_COMMENTS=0
+monid_cost_reset
 if [ "$NP" -gt 0 ]; then
   # posts.raw.json also holds the profile picks of an earlier run (step 6): call only for the links not in it
   URLS=$(printf '%s\n' "${POSTS[@]}" | python3 "$SCRIPTS/niche-raw.py" missing "$B/posts.raw.json")
@@ -123,6 +132,12 @@ if [ "$NP" -gt 0 ]; then
       python3 "$SCRIPTS/niche-raw.py" merge "$B/posts.raw.json" "$OUT"
     fi
     rm -f "$OUT"
+    # The links apidojo did not return: one at a time through the post chain.
+    LEFT=$(printf '%s\n' "${POSTS[@]}" | python3 "$SCRIPTS/niche-raw.py" missing "$B/posts.raw.json" | python3 -c "import json,sys; print(' '.join(json.load(sys.stdin)))")
+    for U in $LEFT; do
+      echo "  ${U##*/}: apidojo did not return it -- asking the post chain"
+      post_detail "$U" "$B/.links/${U##*/}.json" && python3 "$SCRIPTS/niche-raw.py" merge "$B/posts.raw.json" "$B/.links/${U##*/}.json"
+    done
   else
     echo "== $NP posts: all in posts.raw.json already -- skipping =="
   fi
@@ -132,7 +147,7 @@ for H in "${HANDLES[@]:-}"; do
   OUT="$B/$H.profile.raw.json"
   BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
   echo "== @$H profile ($PROFILE_ITEMS posts) =="
-  monid_run apify /apidojo/tiktok-scraper "{\"startUrls\":[\"https://www.tiktok.com/@$H\"],\"maxItems\":$PROFILE_ITEMS}" "$OUT" || true
+  UP_VIA=url user_posts "$H" latest "$PROFILE_ITEMS" "$OUT" || true
   [ "$BEFORE" = 0 ] && [ -s "$OUT" ] && CALLS_RESULTS=$((CALLS_RESULTS + PROFILE_ITEMS))
 done
 
@@ -178,13 +193,41 @@ off = {l.split("\t")[0] for l in open(dp) if l.strip()} if os.path.exists(dp) el
 for pid, (u, r, why) in rows.items():
     if pid in off: continue
     imgs = [i.get("url") for i in (r.get("images") or []) if isinstance(i, dict) and i.get("url")]
-    print("\t".join([u, pid, "photo" if imgs else "video", str(r.get("views") or 0), ((r.get("video") or {}).get("url") or ""), "\x1f".join(imgs), why, ((r.get("video") or {}).get("cover") or "")]))
+    # \x1e between the fields: a tab is whitespace to `read`, which would join two tabs
+    # and move every later field when one is empty (a video has no slides).
+    print("\x1e".join([u, pid, "photo" if imgs else "video", str(r.get("views") or 0), ((r.get("video") or {}).get("url") or ""), "\x1f".join(imgs), why, ((r.get("video") or {}).get("cover") or "")]))
 PY
 
 # ---------------------------------------------------------------- 4 and 5. comments, slides, videos, sheets, transcripts
+# Every slide of a post from its signed urls (\x1f-joined); prints how many are on disk.
+dl_slides() {
+  local P="$1" U SL I=0 OLDIFS=$IFS
+  IFS=$'\x1f'
+  for U in $2; do
+    I=$((I + 1)); SL=$(printf '%s/slide-%02d' "$P" "$I")
+    [ -s "$SL.jpg" ] && continue
+    if fetch_cdn "$U" "$SL.src"; then to_jpg "$SL.src" "$SL.jpg" 1080; fi
+    rm -f "$SL.src"
+  done
+  IFS=$OLDIFS
+  ls "$P"/slide-*.jpg 2>/dev/null | wc -l | tr -d ' ' || true
+}
+# The post again with fresh media links (monid.sh post_detail), when its links failed:
+# prints the video url, then the slide urls (\x1f-joined), on two lines.
+fresh_media() {
+  echo "     asking for fresh media links" >&2
+  post_detail "$1" "$2/.fresh.json" >/dev/null || return 1
+  python3 - "$2/.fresh.json" <<'PY'
+import json, sys
+rows = json.load(open(sys.argv[1])) or [{}]
+r = rows[0] if isinstance(rows, list) else {}
+print(((r.get("video") or {}).get("url")) or "")
+print("\x1f".join(i.get("url") for i in (r.get("images") or []) if isinstance(i, dict) and i.get("url")))
+PY
+}
 NREAD=$(wc -l < "$B/.read.tsv" | tr -d ' ')
 echo "== $NREAD posts to read =="
-while IFS=$'\t' read -r H ID KIND VIEWS VURL IMGS WHY COVER; do
+while IFS=$'\x1e' read -r H ID KIND VIEWS VURL IMGS WHY COVER; do
   P="$B/$H/$ID"; mkdir -p "$P"
   echo "  -- @$H $ID  $KIND  $VIEWS views  ($WHY)"
   # post.json: the raw record of this post, from whichever file holds it
@@ -200,18 +243,13 @@ for f in [f"{b}/posts.raw.json"] + glob.glob(f"{b}/*.profile.raw.json"):
 PY
   OUT="$P/comments.json"
   BEFORE=$([ -s "$OUT" ] && echo 1 || echo 0)
-  monid_run tikhub /api/v1/tiktok/app/v3/fetch_video_comments "{\"aweme_id\":\"$ID\",\"count\":\"20\",\"cursor\":\"0\"}" "$OUT" || true
+  comments_read "https://www.tiktok.com/@$H/$KIND/$ID" "$OUT" || true
   [ "$BEFORE" = 0 ] && [ -s "$OUT" ] && CALLS_COMMENTS=$((CALLS_COMMENTS + 1))
   if [ "$KIND" = photo ]; then
-    I=0; OLDIFS=$IFS; IFS=$'\x1f'
-    for U in $IMGS; do
-      I=$((I + 1)); SL=$(printf '%s/slide-%02d' "$P" "$I")
-      [ -s "$SL.jpg" ] && continue
-      if fetch_cdn "$U" "$SL.src"; then to_jpg "$SL.src" "$SL.jpg" 1080; fi
-      rm -f "$SL.src"
-    done
-    IFS=$OLDIFS
-    NS=$(ls "$P"/slide-*.jpg 2>/dev/null | wc -l | tr -d ' ' || true)
+    NS=$(dl_slides "$P" "$IMGS")
+    if [ "${NS:-0}" = 0 ] && FR=$(fresh_media "https://www.tiktok.com/@$H/photo/$ID" "$P"); then
+      NS=$(dl_slides "$P" "$(printf '%s\n' "$FR" | sed -n 2p)")
+    fi
     BAD=0; for f in "$P"/slide-*.jpg; do [ -e "$f" ] || continue; ffprobe -v error "$f" >/dev/null 2>&1 || { BAD=$((BAD + 1)); rm -f "$f"; }; done
     echo "     ${NS:-0} slides$([ "$BAD" -gt 0 ] && echo ", $BAD not a real image and removed")"
     [ "${NS:-0}" -gt 0 ] || echo "     no slides downloaded -- the urls have expired or the CDN host is blocked (rule 12)"
@@ -221,7 +259,11 @@ PY
       if fetch_cdn "$COVER" "$P/cover.src"; then to_jpg "$P/cover.src" "$P/cover.jpg" 1080; else echo "     cover download failed"; fi
       rm -f "$P/cover.src"
     fi
-    if [ ! -s "$P/video.mp4" ]; then fetch_cdn "$VURL" "$P/video.mp4" || { echo "     video download failed"; continue; }; fi
+    if [ ! -s "$P/video.mp4" ] && ! fetch_cdn "$VURL" "$P/video.mp4"; then
+      FR=$(fresh_media "https://www.tiktok.com/@$H/video/$ID" "$P") \
+        && fetch_cdn "$(printf '%s\n' "$FR" | sed -n 1p)" "$P/video.mp4" \
+        || { echo "     video download failed"; continue; }
+    fi
     verify_video "$P/video.mp4" || continue
     ls "$P"/sheet-*.jpg >/dev/null 2>&1 || ffmpeg -nostdin -y -loglevel error -i "$P/video.mp4" -vf "fps=1,scale=270:480,tile=4x4:padding=4:color=white" "$P/sheet-%d.jpg"
     if [ ! -s "$P/transcript.txt" ] && ! whisper_ready; then
@@ -245,8 +287,9 @@ done < "$B/.read.tsv"
 python3 "$SCRIPTS/niche-raw.py" merge "$B/posts.raw.json" "$B"/*/*/post.json
 rm -f "$B/.rows.tsv" "$B/.read.tsv"
 
-USD=$(python3 -c "print(f'{$CALLS_RESULTS * $PER_RESULT + $CALLS_COMMENTS * $PER_COMMENTS:.4f}')")
-[ "$CALLS_RESULTS" -gt 0 ] || [ "$CALLS_COMMENTS" -gt 0 ] && spend "$SLUG" "$USD" "niche batch $DATE: $CALLS_RESULTS results, $CALLS_COMMENTS comment calls" || true
+USD=$(monid_cost_total)
+python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) > 0 else 1)" "$USD" \
+  && spend "$SLUG" "$USD" "niche batch $DATE: $CALLS_RESULTS results, $CALLS_COMMENTS comment calls (the cost Monid billed)" || true
 echo
 echo "next: the niche-read skill -- read every slide, sheet and transcript under $B from disk;"
 echo "      scripts/niche-stats.py $SLUG $DATE does the counting. Its BATCH.md is the third file"

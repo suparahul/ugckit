@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Stage R3: the harvest. Per creator the user confirmed (state.py checked):
-#   1. the 10 most popular posts (apidojo profileSorting "popular": the most liked first).
+#   1. the 10 most popular posts (the most liked first), through the creator-posts chain
+#      (monid.sh user_posts: apidojo, then TikHub, then ScrapeCreators).
 #      The bar: at least one of them has 10k views or 100 likes (BAR_VIEWS, BAR_LIKES).
 #      Below the bar the creator stops here: posts.json is those 10 posts, the Atlas shows
 #      them marked "below the bar", and nothing else is downloaded.
@@ -9,7 +10,9 @@
 #   3. the promotional posts among them: the caption or a hashtag names the app (free),
 #      or the cover does (one headless read of the covers, promo-covers.tsv).
 #   4. the real content of every promotional post: video.mp4, or every slide of a
-#      slideshow, in <handle>/<post-id>/ (scripts/lib/post-media.sh). Free.
+#      slideshow, in <handle>/<post-id>/ (scripts/lib/post-media.sh), free. When a media
+#      link fails, the post is asked for again with fresh links (monid.sh post_detail:
+#      litescrape $0.00015, then ScrapeCreators $0.00188) and the download is tried once more.
 # The posts are not read here: the teardown step (scripts/teardown.sh) reads the top ones.
 #
 # Usage: scripts/harvest.sh <project>                          every confirmed creator of every
@@ -18,6 +21,8 @@
 #
 # Cost, at the kit's $0.00045 a result (Monid lists $0.0003 in Dec 2026): 10 results
 # ($0.0045) for a creator below the bar, 20 ($0.009) above it. About a cent a creator.
+# A fallback costs less: TikHub $0.001 a call, ScrapeCreators $0.00188 a call. The bill is
+# the cost Monid reports for the runs.
 #
 # A creator already harvested under another app is copied from there, not paid for again.
 # Serial by design (RULE 13) and resumable at every step: a file on disk is not paid for or
@@ -110,6 +115,7 @@ PY
 )
 
 RESULTS=0
+monid_cost_reset
 rows_of() { json_rows "$1" 2>/dev/null || echo 0; }
 
 for HANDLE in $HANDLES; do
@@ -140,9 +146,7 @@ for HANDLE in $HANDLES; do
 
   # 1. The 10 most popular posts, and the bar.
   BEFORE=$([ -s "$H/popular.json" ] && echo 1 || echo 0)
-  monid_run apify /apidojo/tiktok-profile-scraper \
-    "{\"usernames\":[\"$HANDLE\"],\"profileSorting\":\"popular\",\"maxPostsPerProfile\":$POSTS,\"maxItems\":$POSTS}" \
-    "$H/popular.json" || { echo "  skipping $HANDLE"; continue; }
+  user_posts "$HANDLE" popular "$POSTS" "$H/popular.json" || { echo "  skipping $HANDLE"; continue; }
   [ "$BEFORE" = 0 ] && RESULTS=$((RESULTS + $(rows_of "$H/popular.json")))
   BAR=$(python3 - "$H/popular.json" "$BAR_VIEWS" "$BAR_LIKES" <<'PY'
 import json, sys
@@ -165,9 +169,7 @@ PY
   else
     # 2. The 10 latest posts.
     BEFORE=$([ -s "$H/latest.json" ] && echo 1 || echo 0)
-    monid_run apify /apidojo/tiktok-profile-scraper \
-      "{\"usernames\":[\"$HANDLE\"],\"profileSorting\":\"latest\",\"excludePinnedPosts\":true,\"maxPostsPerProfile\":$POSTS,\"maxItems\":$POSTS}" \
-      "$H/latest.json" || { echo "  latest posts failed -- re-run to continue"; continue; }
+    NOPIN=1 user_posts "$HANDLE" latest "$POSTS" "$H/latest.json" || { echo "  latest posts failed -- re-run to continue"; continue; }
     [ "$BEFORE" = 0 ] && RESULTS=$((RESULTS + $(rows_of "$H/latest.json")))
     python3 "$STATE" handle-set "$NAME" "$APP" "$HANDLE" bar pass >/dev/null
   fi
@@ -197,7 +199,7 @@ with open(os.path.join(h, "index.tsv"), "w") as f, open(os.path.join(h, "covers.
     for n, r in enumerate(rows, 1):
         photo = len(r.get("images") or []) > 0
         cap = (r.get("title") or "").replace("\n", " ").replace("\t", " ")
-        text = norm(cap + " " + " ".join(x for x in (r.get("hashtags") or []) if isinstance(x, str)))
+        text = norm(cap + " " + " ".join((x if isinstance(x, str) else (x or {}).get("name") or "") for x in (r.get("hashtags") or [])))
         hit = next((t for t in tokens if t in text), "")
         f.write("\t".join(str(x) for x in [
             n, r["id"], r.get("views") or 0, r.get("likes") or 0, r.get("comments") or 0,
@@ -308,7 +310,17 @@ PY
 
   # 4. The real content of each promotional post.
   for ID in $PROMO; do
-    pull_post "$H/posts.json" "$H" "$ID" || true
+    pull_post "$H/posts.json" "$H" "$ID" && continue
+    # The media links failed: the post again, with fresh links, and one more try.
+    URL=$(python3 - "$H/posts.json" "$ID" <<'PY'
+import json, sys
+r = next((r for r in json.load(open(sys.argv[1])) if isinstance(r, dict) and str(r.get("id")) == sys.argv[2]), {})
+print(r.get("postPage") or "")
+PY
+)
+    [ -n "$URL" ] || continue
+    echo "     $ID: asking for fresh media links"
+    post_detail "$URL" "$H/.fresh/$ID.json" && pull_post "$H/.fresh/$ID.json" "$H" "$ID" || true
   done
 
   python3 "$STATE" handle-set "$NAME" "$APP" "$HANDLE" promo "$NPROMO" >/dev/null
@@ -316,9 +328,9 @@ PY
   echo "  total views of these posts: $VIEWS"
 done
 
-if [ "$RESULTS" -gt 0 ]; then
-  USD=$(python3 -c "print(f'{$RESULTS * $PER_RESULT:.4f}')")
-  spend "$NAME" "$USD" "R3 harvest/$APP: $RESULTS posts"
+USD=$(monid_cost_total)
+if [ "$RESULTS" -gt 0 ] || python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) > 0 else 1)" "$USD"; then
+  spend "$NAME" "$USD" "R3 harvest/$APP: $RESULTS posts (the cost Monid billed)"
 fi
 
 [ -n "${HARVEST_PASS:-}" ] && exit 0   # the whole-project run prints its own next step
