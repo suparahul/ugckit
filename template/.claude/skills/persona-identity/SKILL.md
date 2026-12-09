@@ -57,7 +57,9 @@ and the voice are in progress), `live` (videos may use it), `retired`.
 
 Say once a session: **"The pictures are made by Codex on your Codex plan; the kit does
 not compute that cost."** Then `codex --version` and `codex login status`; not logged in
-→ give the one command, `codex login`, wait for "done", check again.
+→ give the one command, `codex login`, wait for "done", check again. These are the
+first pictures the kit makes today, so this is where the user first logs in to Codex
+(`AGENTS.md`, just-in-time connections).
 
 Write a job file next to the pictures, in the shape of `images-job.json` (`slides` →
 `files`: `[{name, prompt, references}]`): `references/identity-job.json` for the

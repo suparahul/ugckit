@@ -355,7 +355,8 @@ the brain, Node for the Atlas. The Monid key is asked for before the first spend
 (phase 3's first `apps` round, or whichever Monid script runs first: the `setup` skill
 § 4; `scripts/doctor.py --monid` checks it, and a Monid script without it stops before
 any call). The Codex login
-is checked at the first image run (`images`), the posting service is connected at the
+is checked at the first picture the kit makes, wherever that is (today the reference
+pictures of `persona-identity`, at handle creation), the posting service is connected at the
 first send (`posting-provider`), and Supagen, for video generation, after a video plan
 is locked (`supagen-setup`, from `video-lock`); each prints the one command or the one
 recipe and waits. Never ask for any of them earlier.

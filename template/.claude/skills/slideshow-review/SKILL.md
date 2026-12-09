@@ -1,6 +1,6 @@
 ---
 name: slideshow-review
-description: Phase 8, the slideshow check — two passes on one post. Pass 1 checks the deck text (line breaks, titles, subtitles, the callout plan with its product screen and in-app text) before any picture and before the user's review; pass 2 checks the finished pictures and slides before the user sees them. No script, no cost. The `deck` skill runs pass 1; the `images` and `render` skills run pass 2.
+description: Phase 8, the slideshow check — two passes on one post. Pass 1 checks the deck text (line breaks, titles, subtitles, the callout plan with its product screen and in-app text) before any picture and before the user's review; pass 2 checks the final slides, only after the render, before the user approves them. No script, no cost. The `deck` skill runs pass 1; the `render` skill runs pass 2. The `images` skill does not run it.
 ---
 
 # Phase 8 — the slideshow check
@@ -20,7 +20,8 @@ The order of a post (Rahul, 2026-10-09):
    user's go-ahead.
 4. The pictures, the callout and the render are made (`images`, `callout`, `render`),
    exactly as the deck says.
-5. **Pass 2** of this skill runs on the finished slides.
+5. **Pass 2** of this skill runs once, after the render, on the final slides (the
+   `render` skill runs it; `images` does not).
 6. The user approves the final on the post page.
 
 ## Pass 1 — the deck plan, before any picture
@@ -108,7 +109,7 @@ The prompts.
 
 Then report the deck to the user and wait for the go-ahead.
 
-## Pass 2 — the finished pictures and slides
+## Pass 2 — the final slides, after the render
 
 - [ ] `scripts/images.sh <slug> <post> --verify` passes: every slide has a valid file at
       the post's size.

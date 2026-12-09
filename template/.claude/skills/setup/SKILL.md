@@ -190,7 +190,8 @@ preflight and stopped where told. If the link is missing, the one command is
 **Four things are not checked here, on purpose.** The Monid key (the research), the
 Codex login (the pictures), the posting service (Post Bridge or another scheduler) and
 Supagen (video generation) are connected the first time they are needed: § 4 of this
-skill, and the `images`, `posting-provider` and `supagen-setup` skills. `doctor.py`
+skill, the first picture the kit makes (today `persona-identity`), and the
+`posting-provider` and `supagen-setup` skills. `doctor.py`
 prints their state as information only. Do not ask for any of them now; say once that
 "the keys and logins come later, each when we first need it, and I say so first".
 

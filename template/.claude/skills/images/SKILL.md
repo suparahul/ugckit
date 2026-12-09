@@ -1,6 +1,6 @@
 ---
 name: images
-description: Phase 8, the pictures — every candidate picture of one post, from the deck's prompts and the handle's references, made by Codex on the user's Codex plan. Codex as the agent makes them inline; Claude starts one codex exec in the background (the bridge). Just-in-time Codex login check at the first run. No Monid cost.
+description: Phase 8, the pictures — every candidate picture of one post, from the deck's prompts and the handle's references, made by Codex on the user's Codex plan. Codex as the agent makes them inline; Claude starts one codex exec in the background (the bridge). Codex login check at every run (the first check is at the first picture the kit makes, today in persona-identity). No Monid cost.
 ---
 
 # Phase 8 — the pictures (images)
@@ -58,8 +58,8 @@ never stored. A missing `codex` is `npm install -g @openai/codex`.
   log line, and it lists the run's own pictures: put each on its slide by hand, or re-run
   those slides with `--only`.
 
-**Model rule (Rahul, 2026-10-14).** Codex image runs always use `gpt-6-luna` with low
-reasoning. Never run image jobs on the `~/.codex/config.toml` default. Never use `pkill`
+**Model rule (Rahul, 2026-10-14).** The model is the rule: Codex image runs always use
+`gpt-6-luna`, never a `sol` or a `terra` model. The reasoning effort is `medium`. Never run image jobs on the `~/.codex/config.toml` default. Never use `pkill`
 on codex processes. `codex-images.sh` and `character/keyframes.sh` set both and print
 them; `CODEX_MODEL` or `CODEX_EFFORT` override, only when the user asks. When Codex is
 the agent and makes the pictures inline, the same model and effort apply.
@@ -106,7 +106,9 @@ What to look for on a photo handle, before a slide is chosen:
   choose line. A finished slide under another name stays behind the raw picture. Open the
   post page and check each slide before you report.
 
-Then run pass 2 of the `slideshow-review` skill on the post's pictures.
+This skill does not run pass 2 of `slideshow-review`: your own look at each picture (above)
+is its only check. Pass 2 runs once, after the render, on the final slides (the `render`
+skill).
 
 ## Re-run
 
