@@ -41,8 +41,9 @@ setup, right after the install checks, and open no page yet. As soon as the app'
 known, make the app's workspace and open the Atlas on that app's canvas
 (`/app/<slug>/canvas`, the eight phase cards), in the same turn. It is live: it stays on the
 canvas for the competitor search, goes to the Atlas page's flat view for the promoter search
-(`scripts/atlas.sh --open "/atlas?app=<project>#handles"`), to the niche page at each
-niche update, to All Posts while the harvest runs (`/posts?app=<project>`), to the app's
+(`scripts/atlas.sh --open "/atlas?app=<project>#handles"`), to the niche page only
+once, with Edit marks on, when the first small niche search is ready for the user's cleanup
+(`/app/<slug>/niche?edit=1`), to All Posts while the harvest runs (`/posts?app=<project>`), to the app's
 page at a teardown, and to what they ask about.
 
 If this is a fresh checkout, start with the `setup` skill. The app comes first: your

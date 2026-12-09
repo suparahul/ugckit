@@ -198,7 +198,7 @@ fill in. It keeps running, and it is live: it watches `research/` and refreshes 
 as files land. Which page, when: the app's canvas for the whole competitor search (its
 phase 3 card, Competitor apps, fills one of five slots per app found); the Atlas page's flat view
 (`/atlas?app=<project>#handles`) from the user's yes on the app list, for the promoter search;
-the niche page at each niche update; All Posts (`/posts?app=<project>`) while the harvest
+the niche page once, with Edit marks on, when the first small niche search is done and ready for the user's cleanup (the `niche-search` skill, § Finish: the sample marks and the scroll links are asked together); All Posts (`/posts?app=<project>`) while the harvest
 runs, the only time posts show there; then the right page after a teardown and whenever the
 user asks what was found (the `atlas` skill, § The live Atlas). Give them URLs, not lists.
 
@@ -230,7 +230,11 @@ beside it and runs at the same time: the Monid lock gives each script a turn, on
 a time (rule 13; the `network` skill). Its keywords come from R1 (the hashtags and terms
 it found) and `APP.md`; it does not wait for the teardowns or `apps-learnings`. Before the
 user's first cleanup (`niche/CLEANUP.md`) it is small, 1 page a door; after it, full
-depth, cleaned by the rules (the `niche-search` skill).
+depth, cleaned by the rules (the `niche-search` skill). When the first small search is done, the
+handoff: open the niche page once, with Edit marks on (`scripts/atlas.sh --open
+"/app/<slug>/niche?edit=1"`), and ask in one message for a few sample marks (Rule out,
+Study) and for the phone scroll with the recipe, its links sent back. Wait for both;
+then the cleanup on the marks, the fetch of the links, and the read.
 Spend more here than feels natural — a wrong app in the ledger is paid for at every
 stage after it.
 

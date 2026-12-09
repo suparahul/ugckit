@@ -14,7 +14,7 @@ description: Phase 4, the curation of the niche page — the user's Rule out and
                                                              batches/<date>/LINKS.md for niche-fetch
 
 The niche search brings in many posts that are of no use to this app. The user marks some
-on the niche page (http://localhost:3210/app/<slug>/niche, **Edit marks**), and asks you to
+on the niche page (`/app/<slug>/niche`, **Edit marks**), and asks you to
 clean up the rest the same way. Three states a post:
 
 | Mark | On the page | Meaning |
@@ -107,12 +107,18 @@ After a `niche-search` run, a weekly refresh, or any batch `niche-read` has writ
 `apps/<slug>/niche/CLEANUP.md` exists, rebuild the index (`cd atlas && npm run index`),
 then apply it to the unmarked posts (steps 3 and 4) without asking: marking is free. The
 fetch of new Study posts still says its figure and waits for the yes. No `CLEANUP.md`: do
-nothing, and say in one line that the user can mark samples and ask for a cleanup.
+nothing here; the handoff in `niche-search` § Finish asks for the sample marks.
 
 ## Finish
 
 Report: the posts marked, by rule (`out` and `study`), the user marks you skipped, the
 posts left unmarked, the posts under Ask with one line each, the Study posts on disk and
-to fetch, and the change to `CLEANUP.md` if any. Open
-http://localhost:3210/app/<slug>/niche?marks=out for the ruled-out posts and
-`?marks=study` for the Study posts, so the user can check them and take back a mark.
+to fetch, and the change to `CLEANUP.md` if any. At the first cleanup (the one that follows the
+handoff, `niche-search` § Finish), send the Atlas to the ruled-out posts, so the user
+can check them and take back a mark:
+
+    scripts/atlas.sh --open "/app/<slug>/niche?marks=out"
+
+and say that the marks pick on the page shows the Study posts (`?marks=study`). At a
+later cleanup, the one that runs by itself after a search or a refresh, do not open the
+page: give the counts in chat.

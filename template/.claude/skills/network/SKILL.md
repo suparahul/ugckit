@@ -55,21 +55,20 @@ waits for the other to finish and two calls never run together:
    (`network.sh <project> <app> "<keyword>" ...`) in the background too.
 3. While both run, do the free work of each: read every app's `candidates.tsv` and record
    your decisions (`state.py handle`, `state.py reject`); when the niche search ends, its
-   finish, the cleanup when `CLEANUP.md` exists, and the scroll recipe for the user
-   (`niche-hunt`).
+   finish (`niche-search` § Finish): the cleanup when `CLEANUP.md` exists, else the
+   handoff, the one open of the niche page with the request for sample marks and the
+   scroll links together.
 4. Go on the same way, one app after another. A `niche-fetch` of the user's links can run
    beside an app's searches too. Never start a second copy of the same script.
 
 **Short updates on both.** After each step of either, one or two lines in chat: the
 promoters (app, creators found, kept, spend) or the niche (keywords, posts, winners,
-spend). When the update is about the niche, send the Atlas to the niche page so the user
-can look:
-
-    scripts/atlas.sh --open "/app/<project>/niche"
-
-When the next update is about the promoters, send it back to the flat view
-(`/atlas?app=<project>#handles`). Never send it while the user is answering a question
-on the page they are on.
+spend). The Atlas stays on the flat view (`/atlas?app=<project>#handles`): a niche
+update is chat only, because the niche page has nothing to show until the first small
+search is done. The niche page opens once, at the handoff (`niche-search` § Finish).
+After the handoff, send the Atlas back to the flat view at the next promoter update,
+but not while the user is still marking or scrolling. Never send it while the user is
+answering a question on the page they are on.
 
 ## Start from R1
 

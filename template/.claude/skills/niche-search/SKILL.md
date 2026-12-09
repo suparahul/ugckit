@@ -25,11 +25,12 @@ full depth, 5 pages a door, and the `niche-curate` skill cleans the results by i
 (§ Finish). The script chooses the depth by itself; do not set `PAGES` before the first
 cleanup.
 
-**The Atlas.** The promoter search keeps the Atlas on its flat view. When you give the
-user an update about the niche (the run ended, the posts and winners in one or two
-lines), send the Atlas to the niche page so they can look:
-`scripts/atlas.sh --open "/app/<slug>/niche"`. During the harvest, use the short look
-instead (`--for 20`, the `harvest` skill, § The Atlas follows it).
+**The Atlas.** Do not open the niche page when the search starts: there is nothing to
+show on it yet. During the promoter search the Atlas stays on the promoter flat view, and
+a niche update is one or two lines in chat only. The niche page opens once, at the
+handoff (§ Finish), when the first small search is done and ready for the user's
+cleanup. Do not open it at any other niche update, at a later search or during the
+harvest.
 
 It gives the spread of the niche: what exists, sorted by views, slideshows and videos.
 It does not say what wins now; the scroll does that (`niche-hunt`). Say that in one
@@ -104,8 +105,24 @@ Report: keywords, pages, results per door (slideshows, videos, handles), how man
 the covers that could not be fetched.
 If `apps/<slug>/niche/CLEANUP.md` exists (the user's cleanup rules), run the
 `niche-curate` skill now, without asking: the new posts are marked by those rules, so only
-the relevant ones stay on the page. If it does not, this was the small first search: say
-in one line that the user can mark sample posts on the page (Edit marks: Rule out,
-Study) and ask for a cleanup. After that cleanup, the next search runs at full depth.
-Open http://localhost:3210/app/<slug>/niche. Then run the `niche-hunt` skill: the
-recipe, or the hand-in if the user already has links.
+the relevant ones stay on the page. Do not open the niche page.
+
+If it does not, this was the small first search, and this is **the handoff to the
+user**, the one time the niche page opens. Open it with Edit marks already on:
+
+    scripts/atlas.sh --open "/app/<slug>/niche?edit=1"
+
+Then, in the same message, ask for both things together, in plain words:
+
+1. On the niche page, mark a few sample posts **Rule out** (of no use to this app) or
+   **Study** (worth a close read), and save.
+2. On the phone, do the scroll with the recipe (the `niche-hunt` skill, recipe mode;
+   the hand-in if the user already has links), and send back the links.
+
+Say why both: the marks teach the cleanup, and the scroll brings the posts that win
+now; together they give richer niche posts. Then wait. Do not go on when only one of
+the two is done: say in one line which one is still open, and wait again. When both are
+in, go on: run `niche-curate` on the marks (it learns from the samples and writes
+`CLEANUP.md` when the user agrees), write the links in `LINKS.md` (`niche-hunt`), fetch
+them (`niche-fetch`, its figure first) and read them (`niche-read`). After the cleanup,
+the next search runs at full depth.

@@ -27,6 +27,10 @@ Print this, in these words, and stop:
 Then wait. Do not print tests to run or things to count; the scroll is the user's, the
 counting is `niche-stats.py`'s and the judging is yours.
 
+At the first handoff (`niche-search` § Finish), the recipe goes in the same message as
+the request for sample marks on the niche page. Wait for both: the links and the saved
+marks. When only one is in, say in one line which one is still open, and wait again.
+
 ## Hand-in mode
 
 The user searched on their own, before or without the recipe, and hands over links,

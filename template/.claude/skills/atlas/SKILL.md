@@ -63,11 +63,12 @@ Which page, at which step:
 | Setup, as soon as the app's name is known | `/app/<slug>/canvas` (the app's canvas: the eight phase cards) |
 | R1 `apps`, the whole stage | `/app/<project>/canvas`, the canvas: the five slots in the phase 3 card, Competitor apps, searching while a round runs, each filling with an app's icon and name. The searches' posts are shown nowhere |
 | R2 `network`, from the user's yes on the app list | `/atlas?app=<project>#handles` (the flat view: every creator found, for every app, from the free `--free` runs on; state found, kept, to harvest, rejected; a handle opens its TikTok profile) |
-| R2 with the niche search beside it, at each niche update | `/app/<project>/niche`; back to the flat view at the next promoter update |
-| R3 `harvest`, while it runs | `/posts?app=<project>` (posts show in All Posts only from the harvest on); the first niche results that land: `/app/<project>/niche --for 20`, then back by itself |
+| R2 with the niche search beside it | the flat view stays; a niche update is chat only |
+| The niche handoff, once: the first small niche search is done (`niche-search` § Finish) | `/app/<project>/niche?edit=1` (Edit marks on), with the request for sample marks and the scroll links; back to the flat view at the next promoter update after both are in |
+| R3 `harvest`, while it runs | `/posts?app=<project>` (posts show in All Posts only from the harvest on); niche results that land are said in chat only |
 | R4 `deepen`, before it runs | `/posts?app=<project>&brand=<app>&media=1` (only posts whose video or slides are on disk) |
 | R5 `teardown`, at each app | `/brand/<app>` |
-| `niche-search`, `niche-fetch` | `/app/<slug>/niche` |
+| `niche-curate`, the first cleanup | `/app/<slug>/niche?marks=out` (the ruled-out posts, to check) |
 
 Send it once per step, not per file. Do not send it while the user is answering a
 question on another page.
@@ -121,7 +122,7 @@ The slideshow path's pages, the rest of the Organic Factory UI, read `apps/<slug
     takes the next step. The sentence under the title says whose turn it is.
 
 Say which page to open after each phase: the canvas after `product`, the niche page
-after `niche-search` and `niche-read`, the strategy page after `account-architecture`
+once, at the handoff after the first small `niche-search` (`niche-search` § Finish), the strategy page after `account-architecture`
 and `app-fit`, the handle page during `handles`, the studio after `plan`, the post page
 during production. `scripts/atlas.sh --index` rebuilds every index (the research, the
 niche, the production); the handle pages and the log are read live.

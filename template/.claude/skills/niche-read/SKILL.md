@@ -117,10 +117,10 @@ planned from here.
 Rebuild the index (`cd atlas && npm run index`). If `apps/<slug>/niche/CLEANUP.md` exists,
 run the `niche-curate` skill now, without asking, on the new posts (a weekly refresh
 too): they are marked by the user's cleanup rules. Check that the batch folder holds
-`LINKS.md`, `posts.raw.json` and `BATCH.md`, and that the niche page (http://localhost:3210/app/<slug>/niche) shows the batch's posts and
+`LINKS.md`, `posts.raw.json` and `BATCH.md`, and that the niche page (`/app/<slug>/niche`) shows the batch's posts and
 none of the dropped ones.
 Report the batch file, the three findings files with their row counts, and the two or
 three findings the strategy will use (the format that repeats across handles, the
 density-to-saves rule, the app slot the app accounts use). Stage 3 is filled when one
-batch is read and the trio exists. Open http://localhost:3210/app/<slug>/niche. Then
-run the `account-architecture` skill.
+batch is read and the trio exists. Do not open the niche page (it opens once, at the
+handoff). Then run the `account-architecture` skill.
