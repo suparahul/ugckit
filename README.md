@@ -38,13 +38,23 @@ Set up ugckit for me in a new folder called organic-factory, then take me throug
    is only where Claude Code looks. Read the setup one and do everything it
    says, in order. When it is done, go straight on to my app: setup says how.
 
+The key moments. Do not skip any of them:
+- Ask me for my app first, before anything else.
+- As soon as you know my app's name, make its workspace and open the Atlas on
+  my app's tracker. Keep that page open: it follows each step.
+- Explain Monid and get my yes on its spending cap just before the first
+  search, never earlier.
+- Run long searches in the background and keep talking to me while they run.
+- Get my yes on the list of competitor apps before you search for their promoters.
+- At each step, send the Atlas to the page that shows that step.
+
 How to treat me while you do this:
 - Assume I have never used a terminal. Give me ONE command at a time, written out
   exactly as I should type it, and wait until I say it worked.
 - Never ask me to paste my API key into this chat.
 - When I have to click something in a browser or a settings menu, tell me exactly
   where to click.
-- Tell me before anything costs money, and how much.
+- Ask me before anything costs money, and tell me the figure.
 ```
 
 That is all a first-time user needs. Everything below is the manual version.
@@ -67,7 +77,7 @@ Or from a clone:
 
 The installer checks for ffmpeg, python 3.9+, curl and git, scaffolds the project,
 creates a `.venv` with the light dependencies and installs the Atlas packages, so the
-Atlas, which setup opens in its first turn, does not wait for them. The large video packages
+Atlas, whose server setup starts in its first turn, does not wait for them. The large video packages
 (`requirements-video.txt`: faster-whisper, opencv) come later, when a video needs them. It is
 idempotent — re-running upgrades the scripts and skills and never touches your `.env`,
 your prompts, or anything you have generated. Used it before? Do not start a new folder:
