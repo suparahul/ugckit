@@ -15,7 +15,7 @@ against each other.
 
 `teardown.sh` takes, per app, the top N promotional posts (default 10) across **all** the
 app's harvested creators, by views. A post counts when it is in a creator's `promo.tsv`
-and clears the bar itself: at least 10k views or 1k likes (`BAR_VIEWS`, `BAR_LIKES`). A
+and clears the read bar itself: at least 10k views or 100 likes (`READ_VIEWS`, `READ_LIKES`). This is lower than the creator bar of the harvest (10k views or 1k likes). A
 creator marked `bar below` has only its 10 popular posts and is not read.
 
 **The user may name creators; it is optional.** Do not stop to ask. After the harvest

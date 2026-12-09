@@ -12,7 +12,7 @@
 #   --with   creators the user named (optional): their top 3 posts join the read too
 #
 # A post is read when it is in promo.tsv of a creator above the bar and clears the bar
-# itself: at least 10k views or 1k likes (BAR_VIEWS, BAR_LIKES). Resumable: a notes.md on
+# itself: at least 10k views or 100 likes (READ_VIEWS, READ_LIKES; lower than the creator bar of the harvest). Resumable: a notes.md on
 # disk is not read again. Without a claude CLI, <post-id>/notes.todo holds the read for the
 # agent to do itself; re-run the script after it writes notes.md.
 set -euo pipefail
@@ -33,13 +33,13 @@ done
 SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 . "$SCRIPTS/monid.sh"
 RDIR="$(research_dir "$NAME")"
-BAR_VIEWS=${BAR_VIEWS:-10000}
-BAR_LIKES=${BAR_LIKES:-1000}
+READ_VIEWS=${READ_VIEWS:-10000}
+READ_LIKES=${READ_LIKES:-100}
 HEADLESS=1; command -v claude >/dev/null 2>&1 || HEADLESS=0
 
 # The posts to read: app, handle, post id, kind, views, likes; per app the top N good
 # performers by views, then the named creators' top 3 that are not in it yet.
-PICK=$(python3 - "$PROJ_ROOT/pipeline/state/pipeline.json" "$NAME" "$RDIR" "$ONLY_APP" "$TOPN" "$WITH" "$BAR_VIEWS" "$BAR_LIKES" <<'PY'
+PICK=$(python3 - "$PROJ_ROOT/pipeline/state/pipeline.json" "$NAME" "$RDIR" "$ONLY_APP" "$TOPN" "$WITH" "$READ_VIEWS" "$READ_LIKES" <<'PY'
 import csv, json, os, sys
 state, name, rdir, only, topn, withs, bv, bl = sys.argv[1:9]
 topn, bv, bl = int(topn), int(bv), int(bl)
