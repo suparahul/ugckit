@@ -113,12 +113,9 @@ nothing here; the handoff in `niche-search` § Finish asks for the sample marks.
 
 Report: the posts marked, by rule (`out` and `study`), the user marks you skipped, the
 posts left unmarked, the posts under Ask with one line each, the Study posts on disk and
-to fetch, and the change to `CLEANUP.md` if any. At the first cleanup (the one that follows the
-handoff, `niche-search` § Finish), send the Atlas to the ruled-out posts, so the user
-can check them and take back a mark:
+to fetch, and the change to `CLEANUP.md` if any. Do not send the Atlas anywhere: it stays where it
+is. Give the two views as links in chat, so the user can check them and take back a
+mark if they want:
 
-    scripts/atlas.sh --open "/app/<slug>/niche?marks=out"
-
-and say that the marks pick on the page shows the Study posts (`?marks=study`). At a
-later cleanup, the one that runs by itself after a search or a refresh, do not open the
-page: give the counts in chat.
+    http://localhost:3210/app/<slug>/niche?marks=out      the ruled-out posts
+    http://localhost:3210/app/<slug>/niche?marks=study    the Study posts

@@ -68,7 +68,7 @@ Which page, at which step:
 | R3 `harvest`, while it runs | `/posts?app=<project>` (posts show in All Posts only from the harvest on); niche results that land are said in chat only |
 | R4 `deepen`, before it runs | `/posts?app=<project>&brand=<app>&media=1` (only posts whose video or slides are on disk) |
 | R5 `teardown`, at each app | `/brand/<app>` |
-| `niche-curate`, the first cleanup | `/app/<slug>/niche?marks=out` (the ruled-out posts, to check) |
+| `niche-curate`, every cleanup | no change: the Atlas stays where it is; the ruled-out (`?marks=out`) and Study (`?marks=study`) views go in chat as links |
 
 Send it once per step, not per file. Do not send it while the user is answering a
 question on another page.
