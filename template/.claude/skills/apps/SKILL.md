@@ -128,9 +128,14 @@ own yes on its figure.
 
 ## While round 1 runs: the rivals the user already knows
 
-Round 1 takes a while: eighteen searches or so, one at a time (rule 13). Start it in the
-background (in Claude Code, a background Bash command; in Codex, a background shell) so
-the conversation stays open. Then, in the same turn, ask the user one question:
+Round 1 takes a while: eighteen searches or so, one at a time (rule 13), and one search
+can take four minutes at a busy moment (measured Dec 2026). Always start it in the
+background (in Claude Code, a background Bash command; in Codex, a background shell),
+never in the foreground, so neither the conversation nor your own tool call times out.
+A line "the run ... is still going at Monid" is not a failure: the script waits up to 15
+minutes for that run (`MONID_WAIT`) and collects it. If it stops after that, re-run the
+same command: it collects the same run by its id and does not pay again. Then, in the
+same turn, ask the user one question:
 
 > While this runs: which competitor apps do you already know about? Names are enough.
 > Apps your users mention, apps you compare yourself with, apps you saw promoted on

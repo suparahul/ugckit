@@ -137,6 +137,81 @@ monid_ready() {
   fi
 }
 
+# A run is started without a wait and then collected by its run id. Measured Dec 2026 (the
+# last 100 runs of this kit): the apify tiktok-scraper at 40 results took 4-24 s, the
+# Photo tab 4-17 s. A busy moment at the actor can take minutes. The CLI's own wait
+# (`monid run -w`) ends with "Polling timed out" and no run id, and a retry then pays for a
+# second run. So the run id is kept in <outfile>.run until the run ends: a script that
+# stops, or is killed, collects that run on its next start (`monid runs get -r <id>`).
+# MONID_WAIT is how long one call waits for its run, in seconds (15 minutes by default).
+MONID_WAIT="${MONID_WAIT:-900}"
+_MONID_ENDED=" COMPLETED FAILED BLOCKED STOPPED TIME_OUT "
+
+# Reads one JSON answer of `monid run -j` or `monid runs get -j`. Prints "<status> <run id>
+# <message>". For an ended run, writes its result to <tmp>, as `monid run -o` does.
+_monid_read() {
+  python3 - "$1" "$2" <<'PY'
+import json, sys
+src, tmp = sys.argv[1], sys.argv[2]
+try:
+    d = json.loads(open(src, encoding="utf-8").read(), strict=False)
+except Exception:
+    print("BAD - the CLI's answer is not JSON"); sys.exit(0)
+if not isinstance(d, dict):
+    print("BAD - the CLI's answer is not a run"); sys.exit(0)
+if d.get("error") and not d.get("runId"):
+    e = d["error"] if isinstance(d["error"], dict) else {"message": str(d["error"])}
+    print("ERROR -", " ".join(str(e.get("message") or e.get("code") or "error").split())[:160]); sys.exit(0)
+st, rid = d.get("status") or "UNKNOWN", d.get("runId") or "-"
+if st in ("COMPLETED", "FAILED", "BLOCKED", "STOPPED", "TIME_OUT"):
+    pr = d.get("providerResponse") or {}
+    res = pr.get("data")
+    if res is None: res = pr.get("error")
+    if res is None: res = d.get("output")
+    if res:
+        json.dump(res, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
+print(st, rid, "-")
+PY
+}
+
+# Starts one run. Prints its run id when it is still going (and keeps it in <out>.run);
+# prints nothing when it ended at once (its result is in <tmp>) or did not start (<err>).
+_monid_start() {
+  local provider="$1" endpoint="$2" input="$3" out="$4" tmp="$5" err="$6" st rid why
+  NO_COLOR=1 monid run -p "$provider" -e "$endpoint" -i "$input" -j >"$out.resp" 2>"$err" || true
+  read -r st rid why <<< "$(_monid_read "$out.resp" "$tmp")"
+  rm -f "$out.resp"
+  case "$st" in
+    ERROR|BAD) echo "$why" >> "$err" ;;
+    *) case "$_MONID_ENDED" in
+         *" $st "*) [ -s "$tmp" ] || echo "the run ended $st with no result" >> "$err" ;;
+         *) echo "$rid" > "$out.run"; echo "  run $rid started" >&2; printf '%s' "$rid" ;;
+       esac ;;
+  esac
+}
+
+# Waits for a run that is going, up to MONID_WAIT seconds, a minute at a time. 0: it ended
+# (its result, if any, is in <tmp>). 2: it is still going; <out>.run keeps its id.
+_monid_collect() {
+  local rid="$1" out="$2" tmp="$3" err="$4" start=$SECONDS st _r why
+  while :; do
+    NO_COLOR=1 monid runs get -r "$rid" -w 60 -j >"$out.resp" 2>>"$err" || true
+    read -r st _r why <<< "$(_monid_read "$out.resp" "$tmp")"
+    rm -f "$out.resp"
+    case "$_MONID_ENDED" in
+      *" $st "*)
+        rm -f "$out.run"
+        [ -s "$tmp" ] || echo "the run $rid ended $st with no result" >> "$err"
+        return 0 ;;
+    esac
+    [ $((SECONDS - start)) -ge "$MONID_WAIT" ] && return 2
+    case "$why" in
+      *"timed out"*|-) echo "  the run $rid is still going at Monid ($((SECONDS - start)) s so far). It is paid for once and will be collected; waiting." >&2 ;;
+      *) echo "  could not read the run $rid ($why); trying again in 10 s. The run is not started again." >&2; sleep 10 ;;
+    esac
+  done
+}
+
 monid_run() {
   local provider="$1" endpoint="$2" input="$3" out="$4"
 
@@ -155,10 +230,27 @@ monid_run() {
   # mistaken for a bad moment (rule 13).
   while :; do
     rm -f "$tmp"
-    # -o writes the file AND echoes the whole payload; a 50-post scrape down the terminal
-    # is thousands of lines of noise in the agent's context. The file is the output.
-    if NO_COLOR=1 monid run -p "$provider" -e "$endpoint" -i "$input" -w 120 -o "$tmp" >/dev/null 2>"$err" \
-       && [ -s "$tmp" ] && json_rows "$tmp" >/dev/null; then
+    # Started, then collected by its run id (_monid_start, _monid_collect). The answer
+    # goes to a file, not the terminal: a 50-post scrape is thousands of lines of noise in
+    # the agent's context.
+    local rid="" rc=0
+    if [ -s "$out.run" ]; then
+      rid=$(cat "$out.run")
+      echo "  collecting run $rid: it started earlier and was not finished. No new run, no new cost."
+    else
+      rid=$(_monid_start "$provider" "$endpoint" "$input" "$out" "$tmp" "$err")
+    fi
+    if [ -n "$rid" ]; then
+      _monid_collect "$rid" "$out" "$tmp" "$err" || rc=$?
+      if [ "$rc" = 2 ]; then
+        monid_unlock; rm -f "$tmp"
+        echo "  the run $rid is still going at Monid after $((MONID_WAIT / 60)) minutes. Monid did not fail." >&2
+        echo "  It is paid for once. Re-run this exact command: it collects that run and does not start" >&2
+        echo "  a new one. Everything already downloaded is kept." >&2
+        return 1
+      fi
+    fi
+    if [ -s "$tmp" ] && json_rows "$tmp" >/dev/null; then
       rm -f "$err"
       break
     fi
